@@ -1,15 +1,15 @@
-// Touch controls. Touch or drag the field to aim; tap the aimed spot again, or
-// press Throw, to throw. The pad moves. Two fingers zoom.
+// Touch controls. Tap an explosive to pick it up, which marks every tile it can
+// be thrown to, then tap one of those. The pad moves. Two fingers zoom.
 const $ = (s) => document.querySelector(s);
 const MOVES = { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0] };
-const SLOP = 12;                       // pixels a finger may wander and still count as a tap
 
 export class Touch {
   // game: { world(), playing(), throwAt(x, y) }
   constructor(canvas, stage, game) {
     this.stage = stage;
     this.game = game;
-    this.aimed = null;                 // the tile being aimed at
+    this.holding = false;              // picked an explosive, and now picking a tile
+    this.aimed = null;                 // the marked tile under the finger
     this.chosen = 0;                   // zoom set by pinching
     this.fingers = new Map();
     this.use(matchMedia('(hover: none) and (pointer: coarse)').matches);
@@ -27,13 +27,12 @@ export class Touch {
 
     for (const b of document.querySelectorAll('#pad button')) {
       b.addEventListener('click', () => {
-        this.aimed = null;
+        this.drop();
         const w = game.world();
         if (b.dataset.move) w.press(MOVES[b.dataset.move]); else w.stay();
         b.blur();
       });
     }
-    $('#throw').addEventListener('click', (e) => { e.currentTarget.blur(); this.fire(); });
     $('#more').addEventListener('click', (e) => { this.showMore(!document.body.classList.contains('more')); e.currentTarget.blur(); });
     $('#options').addEventListener('click', () => this.showMore(false));
   }
@@ -41,7 +40,7 @@ export class Touch {
   use(on) {
     if (on === this.on) return;
     this.on = on;
-    this.aimed = null;
+    this.drop();
     document.body.classList.toggle('touch', on);
     this.world = null;
     if (!on) { this.stage.close = 1; this.stage.frame = null; }
@@ -55,21 +54,40 @@ export class Touch {
   tile(e) { return this.stage.pick((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); }
   spread() { const [a, b] = [...this.fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }
 
+  drop() { this.holding = false; this.aimed = null; }
+
+  // An explosive was tapped. Tapping the one in hand puts it away. Returns
+  // false if it can't be thrown this turn.
+  pick(id) {
+    const w = this.game.world();
+    const again = this.holding && w.selected === id;
+    this.drop();
+    if (again) return true;
+    if (w.myTurn && !w.readyToThrow(id)) return false;
+    this.holding = true;
+    return true;
+  }
+
+  // The tile under the finger, if the explosive in hand can go there.
+  target(e) {
+    const t = this.tile(e);
+    const w = this.game.world();
+    return w.landings(w.selected).some((o) => o.x === t.x && o.y === t.y) ? t : null;
+  }
+
+  // Touching a marked tile previews the blast and lifting throws, so a finger
+  // can slide to correct itself, or off the marked tiles to change its mind.
   down(e) {
     this.showMore(false);
     if (!this.game.playing()) return;
     this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.fingers.size === 2) {
-      this.aimed = this.before;        // the first finger wasn't aiming after all
-      this.tap = null;
+      this.aimed = null;
       this.pinch = { from: this.spread(), close: this.stage.close };
+    } else if (this.fingers.size === 1) {
+      this.pinch = null;
+      if (this.holding) this.aimed = this.target(e);
     }
-    if (this.fingers.size > 1) return;
-    const t = this.tile(e);
-    this.before = this.aimed;
-    this.pinch = null;
-    this.tap = { x: e.clientX, y: e.clientY, again: this.sameShot(t) };
-    if (!this.tap.again) this.aimed = t;
   }
 
   move(e) {
@@ -79,34 +97,17 @@ export class Touch {
     f.y = e.clientY;
     if (this.pinch) {
       if (this.fingers.size === 2) this.stage.close = this.chosen = Math.min(3, Math.max(1, this.pinch.close * this.spread() / Math.max(1, this.pinch.from)));
-      return;
-    }
-    if (this.tap && Math.hypot(e.clientX - this.tap.x, e.clientY - this.tap.y) < SLOP) return;
-    this.tap = null;
-    this.aimed = this.tile(e);
+    } else if (this.holding) this.aimed = this.target(e);
   }
 
   up(e, lifted) {
     if (!this.fingers.delete(e.pointerId)) return;
-    if (lifted && this.tap?.again) this.fire();
-    this.tap = null;
-    if (!this.fingers.size) this.pinch = null;
-  }
-
-  // Would aiming here throw exactly what is already being shown?
-  sameShot(t) {
-    const w = this.game.world();
-    if (!this.aimed) return false;
-    const a = w.aim(w.selected, t.x, t.y);
-    const b = w.aim(w.selected, this.aimed.x, this.aimed.y);
-    return !!a && !!b && a.x === b.x && a.y === b.y && String(a.dir) === String(b.dir)
-      && (!!a.dir || Math.hypot(t.x - b.x, t.y - b.y) < 1.5);
-  }
-
-  fire() {
-    if (!this.aimed) return;
-    this.game.throwAt(this.aimed.x, this.aimed.y);
+    if (lifted && !this.pinch && this.holding && this.aimed && this.game.world().readyToThrow(this.game.world().selected)) {
+      this.game.throwAt(this.aimed.x, this.aimed.y);
+      this.drop();
+    }
     this.aimed = null;
+    if (!this.fingers.size) this.pinch = null;
   }
 
   // Dim whatever can't be used just now.
@@ -114,7 +115,7 @@ export class Touch {
     if (!this.on) return;
     if (this.world !== world || world.phase !== 'play') {
       this.world = world;
-      this.aimed = null;
+      this.drop();
       // Phones start closer in; a pinch overrides that from then on.
       this.stage.close = this.chosen || (Math.min(innerWidth, innerHeight) < 600 ? 1.5 : 1.15);
       // Fit the field between the controls. On its side, the top corners are free.
@@ -129,7 +130,6 @@ export class Touch {
       const off = !mine || (!!m && (world.moves < 1 || !world.canEnter(x + m[0], y + m[1])));
       if (b.classList.contains('off') !== off) b.classList.toggle('off', off);
     }
-    const ready = !!this.aimed && world.readyToThrow(world.selected);
-    if ($('#throw').disabled === ready) $('#throw').disabled = !ready;
+    if (this.holding && mine && !world.readyToThrow(world.selected)) this.drop();
   }
 }

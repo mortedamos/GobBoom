@@ -20,6 +20,12 @@ export class AimView {
     this.zones = layer(0.38);     // tiles that lit or about-to-be-lit explosives will hit
     this.tiles = layer(0.7);     // tiles this throw will hit
     this.danger = layer(0.75);    // tiles an enemy is about to hit
+    // Touch: every tile the explosive in hand can go to, as a tint and an outline
+    // that still shows over a danger tile.
+    this.range = layer(0.26);
+    this.edges = layer(0.9);
+    this.edges.geometry = new THREE.RingGeometry(0.54, 0.64, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2);
+    this.edges.renderOrder = 2;
     this.light = new THREE.Color(0xff8a5c);
     this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), 12);
     this.dots.frustumCulled = false;
@@ -40,7 +46,7 @@ export class AimView {
     this.tmp = new THREE.Color();
   }
 
-  setPen(color) { this.steps.material.color.set(color); this.dots.material.color.set(color); }
+  setPen(color) { this.range.material.color.set(color); this.edges.material.color.set(color); this.steps.material.color.set(color); this.dots.material.color.set(color); }
 
   put(mesh, i, x, y, height, color, size = 1) {
     this.o.position.set(this.stage.x(x), height, this.stage.x(y));
@@ -56,9 +62,22 @@ export class AimView {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 
-  update(world, cursor, time) {
+  // holding: a touch player has picked an explosive and is choosing a tile.
+  update(world, cursor, time, holding) {
     let n = 0;
-    if (world.myTurn) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (holding && world.myTurn) {
+      for (const t of world.landings(world.selected)) {
+        if (n >= MAX) break;
+        this.put(this.range, n, t.x, t.y, 0.018, 0xffffff);
+        this.put(this.edges, n++, t.x, t.y, 0.045, 0xffffff);
+      }
+      this.range.material.opacity = 0.34 + Math.sin(time * 4) * 0.08;
+    }
+    this.done(this.range, n);
+    this.done(this.edges, n);
+
+    n = 0;
+    if (world.myTurn && !holding) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const { x, y } = world.goblin;
       if (world.canEnter(x + dx, y + dy)) this.put(this.steps, n++, x + dx, y + dy, 0.05);
     }

@@ -14,6 +14,18 @@ test('the meadow is 12 by 12 and has one goblin', () => {
   assert.equal(MEADOW.join('').split('G').length, 2);
 });
 
+test('the tiles marked for a throw are exactly where it lands', () => {
+  const w = hush(new World(['......T', '..G....', '...O...', '.......']));
+  for (const type of ['gob', 'barrel']) {
+    const marked = w.landings(type);
+    assert.ok(marked.length > 10);
+    for (const t of marked) assert.deepEqual([w.aim(type, t.x, t.y).x, w.aim(type, t.x, t.y).y], [t.x, t.y]);
+    assert.ok(!marked.some((t) => !w.canLand(type, t.x, t.y)));
+  }
+  const lines = w.landings('rocket');
+  assert.ok(lines.length && lines.every((t) => t.x === 2 || t.y === 1));
+});
+
 test('fields come in many shapes, about as big as 12 by 12, with every tile reachable', () => {
   const { random } = randomizer(11);
   const seenTerrain = new Set(); let rivers = 0;

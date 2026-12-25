@@ -328,6 +328,20 @@ export class World {
     return best && { type, x: best.x, y: best.y, dir: null };
   }
 
+  // Every tile the player can point at to throw this: where it can land, or for
+  // rockets, the tiles along each of the four lines.
+  landings(type) {
+    const g = this.goblin;
+    const def = EXPLOSIVES[type];
+    if (def.shape === 'line') return [[1, 0], [-1, 0], [0, 1], [0, -1]].flatMap((dir) => this.blast(type, g.x, g.y, dir));
+    const R = def.range || T.THROW_RANGE;
+    const list = [];
+    for (let y = g.y - R; y <= g.y + R; y++) {
+      for (let x = g.x - R; x <= g.x + R; x++) if (Math.hypot(x - g.x, y - g.y) <= R && this.canLand(type, x, y)) list.push({ x, y });
+    }
+    return list;
+  }
+
   reachOf(type) { return EXPLOSIVES[type].reach + (this.drinking('boom') ? 1 : 0); }
 
   // Every tile a blast covers, and what it does to obstacles in the way.

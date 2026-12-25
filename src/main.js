@@ -73,7 +73,9 @@ const KEYS = {
   KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
 };
 function choose(id) {
-  if (world.selected !== id) sound.select();
+  if (touch.on) {
+    if (touch.pick(id)) { sound.select(); haptics.buzz(8); } else react.noThrow();
+  } else if (world.selected !== id) sound.select();
   world.select(id);
 }
 window.addEventListener('keydown', (e) => {
@@ -394,7 +396,7 @@ function step(real) {
   weather.update(dt, time);
   windBlows(time);
   wildlife.update(dt, time);
-  aim.update(world, cursor, time);
+  aim.update(world, cursor, time, touch.on && touch.holding);
   fx.update(dt);
   stage.updateTufts(dt);
   const chain = Math.max(0, ...[...world.liveChains].map((c) => c.count));

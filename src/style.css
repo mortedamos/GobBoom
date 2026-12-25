@@ -181,7 +181,7 @@ kbd { font: 700 14px/1.6 Georgia, serif; display: inline-block; min-width: 1.75e
 
 /* ---- touch ---- */
 #prompt em { display: none; }
-body:not(.touch) :is(#pad, #throw, #more, .full, .bytouch), body[data-mode=menu] :is(#pad, #throw, #more, #full) { display: none !important; }
+body:not(.touch) :is(#pad, #more, .full, .bytouch), body[data-mode=menu] :is(#pad, #more, #full) { display: none !important; }
 .touch .bykeys, .touch #stay, .touch #best { display: none !important; }
 .touch {
   --gap: 12px; --left: max(12px, env(safe-area-inset-left)); --right: max(12px, env(safe-area-inset-right)); --low: max(12px, env(safe-area-inset-bottom));
@@ -203,12 +203,9 @@ body:not(.touch) :is(#pad, #throw, #more, .full, .bytouch), body[data-mode=menu]
 #pad svg { width: 34px; fill: var(--gold-hi); }
 #pad #padstay { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 56px; height: 56px; border-radius: 50%; background: var(--raised); border-color: var(--gold); font: 700 13px var(--title); color: var(--gold-hi); }
 #pad .off { opacity: .45; }
-#pad button:active, #throw:active { background: #3a4250; border-color: var(--gold-hi); }
-#throw { position: fixed; left: var(--left); bottom: var(--above); min-width: 118px; height: 66px; padding: 0 16px; font: 900 21px var(--title); color: #1a1a1a; background: var(--gold); border: 2px solid var(--ink); border-radius: 10px; }
-#throw:disabled { background: rgb(29 33 40 / .9); color: var(--dim); border-color: var(--border); opacity: .75; }
-#throw:active { color: var(--gold-hi); }
+#pad button:active { background: #3a4250; border-color: var(--gold-hi); }
 #more { right: var(--right); top: calc(max(12px, env(safe-area-inset-top)) + 88px); }
-#full { left: var(--left); bottom: calc(var(--above) + 74px); }            /* above Throw */
+#full { left: var(--left); bottom: var(--above); }
 #more, #full { position: fixed; width: 46px; height: 46px; padding: 9px; background: rgb(29 33 40 / .94); border: 1px solid var(--border); border-radius: 8px; }
 #more svg, .full svg { display: block; fill: none; stroke: var(--gold-hi); stroke-width: 2.6; stroke-linecap: round; }
 .full .in, .isfull .full .out { display: none; } .isfull .full .in { display: inline; }

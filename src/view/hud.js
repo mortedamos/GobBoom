@@ -66,7 +66,7 @@ export class Hud {
       if (s.key.textContent !== `${place + 1}`) s.key.textContent = place + 1;
       if (s.ammo.textContent !== count) s.ammo.textContent = count;
       if (s.note.textContent !== note) s.note.textContent = note;
-      s.b.classList.toggle('on', world.selected === id);
+      s.b.classList.toggle('on', world.selected === id && (!touch.on || touch.holding));
       s.b.classList.toggle('empty', !have);
       const turns = next ? `${next}` : '';
       if ((s.b.dataset.next || '') !== turns) s.b.dataset.next = turns;     // shown where there is no room for words
@@ -78,13 +78,15 @@ export class Hud {
     const armed = world.unlocked.some((id) => world.ammo[id] > 0);
     const step = world.moves > 1 ? `move up to ${world.moves} tiles` : 'move';
     const { held, chilled } = world.goblin;
-    const prompt = !world.myTurn ? '' : held ? `Snared! ${world.throws ? 'Throw if you like, then stay' : 'Stay'} put this turn`
+    const pick = touch.on && world.throws && armed && !chilled;      // touch: first a bomb, then a tile
+    const prompt = !world.myTurn ? '' : pick && touch.holding ? 'Tap a marked tile to throw' : pick ? `Pick a bomb, or ${held ? 'stay put' : step}`
+      : held ? `Snared! ${world.throws ? 'Throw if you like, then stay' : 'Stay'} put this turn`
       : chilled ? `Frozen hands! No throwing: ${step}, or stay put` : world.throws && !armed ? `Nothing ready to throw: ${step}, or stay put`
       : world.throws > 1 ? `Throw up to ${world.throws} bombs, then ${step}`
         : world.throws ? `Throw a bomb if you like, then ${step}` : `Now ${step}, or stay put`;
     // Small screens have no names under the explosives, so name the one in hand.
     const hand = EXPLOSIVES[world.selected];
-    const name = touch.on ? `${hand.name} \u00b7 ${touch.aimed && world.throws ? 'tap again to throw' : hand.blurb}` : '';
+    const name = !touch.on ? '' : touch.holding ? `${hand.name} \u00b7 ${hand.blurb}` : 'Your turn';
     if (name !== this.hand) { this.hand = name; $('#prompt em').textContent = name; }
     if (prompt !== this.prompt) {
       this.prompt = prompt;
