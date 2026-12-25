@@ -1,6 +1,6 @@
-// Draws a new battlefield each round, as { terrain, rows }. Same letters as
-// meadow.js, plus ~ for river and = for a bridge over it.
-import { RIVER_CHANCE, TERRAINS } from './tuning.js';
+// Draws a new battlefield each round, as { terrain, rows, huts }. Same letters as
+// meadow.js, plus ~ for river, = for a bridge over it and H under a hut.
+import { HUT_CHANCE, HUT_COUNTS, HUT_SIZES, RIVER_CHANCE, TERRAINS } from './tuning.js';
 
 // About 12 by 12 tiles of ground, but anything from square to long and narrow.
 const AREA = [128, 150];
@@ -99,11 +99,23 @@ export function makeField(random = Math.random, last = null, wanted = null) {
       s.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') cells.push([x0 + x, y0 + y, c]); }));
       // Leave the goblin elbow room, and don't run into other things.
       if (cells.some(([x, y]) => field[y][x] !== '.' || Math.max(Math.abs(x - gx), Math.abs(y - gy)) < 2 || byBridge(x, y))) continue;
+      // A keg behind a hut couldn't be seen.
+      if (cells.some(([x, y, c]) => c === 'K' && [[0, 1], [1, 1], [1, 0]].some(([dx, dy]) => field[y + dy]?.[x + dx] === 'H'))) continue;
       for (const [x, y, c] of cells) field[y][x] = c;
-      if (connected(field)) return;
+      if (connected(field)) return cells;
       for (const [x, y] of cells) field[y][x] = '.';
     }
   };
+  // Huts first, while there is room for the big ones.
+  const huts = [];
+  for (let n = random() < HUT_CHANCE ? pick(HUT_COUNTS) : 0; n > 0; n--) {
+    const [a, b] = pick(HUT_SIZES);
+    const cells = stamp([Array(b).fill('H'.repeat(a))]);
+    if (!cells) continue;
+    const [x, y] = cells[0];
+    const [x2, y2] = cells.at(-1);
+    huts.push({ x, y, w: x2 - x + 1, h: y2 - y + 1 });
+  }
   for (const [shapes, n] of PLENTY[terrain]) for (let i = 0; i < n; i++) stamp(shapes);
-  return { terrain, rows: field.map((row) => row.join('')) };
+  return { terrain, rows: field.map((row) => row.join('')), huts };
 }

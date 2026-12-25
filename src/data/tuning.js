@@ -67,6 +67,25 @@ export const OBSTACLES = {
   wall: { toughness: 3, points: 20, regrow: 15 },
 };
 
+// ---- sheds and outhouses ----
+export const HUT_CHANCE = 0.6;       // of a round having any at all
+export const HUT_COUNTS = [1, 1, 1, 2, 2, 3];
+export const HUT_SIZES = [[1, 1], [1, 1], [2, 1], [2, 1], [2, 2], [3, 2]];     // turned at random
+export const HUT_POINTS = 25;        // for each tile it stands on
+export const HUT_REGROW = 14;        // practice only
+// Toughness and the chance of a treasure chest, by the number of tiles.
+export const HUTS = {
+  1: { toughness: 1, chest: 0.35 },
+  2: { toughness: 2, chest: 0.45 },
+  4: { toughness: 3, chest: 0.6 },
+  6: { toughness: 3, chest: 0.75 },
+};
+// What is in a chest, and how often. A drawn prize that would be no use, such
+// as hearts at full health, becomes gold.
+export const CHEST = { gold: 36, drink: 20, unlock: 16, hearts: 15, trap: 7, keg: 6 };
+export const CHEST_GOLD = (tiles, luck) => Math.round(18 + tiles * 5 + luck * 14);
+export const CHEST_HEARTS = 2;
+
 // ---- terrain ----
 export const TERRAINS = ['meadow', 'castle', 'winter', 'graveyard', 'jungle'];     // one at random each round
 export const RIVER_CHANCE = 0.5;     // never in a castle

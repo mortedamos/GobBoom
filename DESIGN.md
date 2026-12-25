@@ -1,6 +1,6 @@
 # GobBoom! design
 
-*Draft 5, 24 December 2026: five terrains, rivers, traps and new enemies. Steps 1 to 3 of the build order are playable. All numbers are starting points to tune by playing.*
+*Draft 6, 25 December 2026: five terrains, rivers, traps, sheds and treasure chests. Steps 1 to 3 of the build order are playable. All numbers are starting points to tune by playing.*
 
 You are a goblin with too many explosives. Hop around a small, colorful battlefield, set up chain reactions, grab the gold, drink whatever the enemies drop, and buy worse ideas between rounds.
 
@@ -49,6 +49,24 @@ Each round has a new field, about as big as 12×12 tiles but anywhere from squar
 - An obstacle has toughness: crate 1, tree 2, stone wall 3.
 - A blast destroys an obstacle if its power is at least the toughness. Otherwise the obstacle cracks, losing that much toughness, and stops the blast in that direction.
 - A line or cross blast continues past an obstacle it destroys.
+- A powder keg is never placed behind a shed, where it couldn't be seen.
+
+### Sheds, outhouses and treasure
+
+About 6 rounds in 10 have one to three small buildings, in the style of the terrain.
+
+| Size | Toughness | Chest inside |
+|---|---|---|
+| 1×1 outhouse | 1 | 35% |
+| 2×1 shed | 2 | 45% |
+| 2×2 shed | 3 | 60% |
+| 2×3 shed | 3 | 75% |
+
+- One blast damages a building once, however many of its tiles it covers. A damaged one loses planks and part of its roof.
+- A destroyed one flies apart: its own walls, door and roof spin away end over end. The debris is only for show and hurts nobody.
+- A building turns see-through when the goblin, a pickup, a trap or a bomb is behind it.
+- Nothing hints at a chest beforehand. Step on it to open it: gold (36%), a drink (20%), an explosive unlocked for the round (16%), up to 2 hearts (15%), a trap (7%) or a lit powder keg (6%).
+- Chests left when a round is won are opened for you. Nasty ones become gold, and an unlock counts for the next round.
 - Powder kegs are already on the map. They act like Big Barrels, whoever sets them off. New ones appear in random places.
 
 ## 4. Chains and scoring

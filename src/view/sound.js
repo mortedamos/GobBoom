@@ -241,6 +241,18 @@ export class Sound {
   nope() { this.tone('square', 170, 130, 0.08, 0.12); }
   crack() { this.hiss('bandpass', 1600, 700, 0.3, 0.1, { q: 3 }); }
   smash() { for (let i = 0; i < 4; i++) this.hiss('bandpass', 900 + Math.random() * 1500, 400, 0.24, 0.07, { delay: i * 0.035, q: 5 }); }
+  // A building coming apart: splintering, a low whump, then bits landing.
+  wreck(n) {
+    for (let i = 0; i < 5 + n; i++) this.hiss('bandpass', 700 + Math.random() * 1700, 350, 0.26, 0.09, { delay: i * 0.035, q: 5 });
+    this.tone('sine', 120, 38, 0.4, 0.35);
+    this.hiss('lowpass', 1300, 120, 0.4, 0.4, { echo: true });
+    for (let i = 0; i < 4 + n; i++) {
+      const delay = 0.9 + Math.random() * 0.9;
+      this.tone('triangle', 260 + Math.random() * 260, 120, 0.12, 0.06, { delay });
+      this.hiss('bandpass', 900 + Math.random() * 900, 500, 0.12, 0.05, { delay, q: 4 });
+    }
+  }
+  fuse() { this.hiss('highpass', 3500, 5500, 0.2, 0.7, { attack: 0.05 }); }
   down() { this.tone('sine', 520, 1250, 0.14, 0.32, { delay: 0.03 }); this.hiss('highpass', 3000, 1200, 0.1, 0.18); }
   fling() {
     this.tone('sine', 420, 1500, 0.24, 0.28);

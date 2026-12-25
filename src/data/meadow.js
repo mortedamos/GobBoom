@@ -15,3 +15,5 @@ export const MEADOW = [
   '.d..D.K..d..',
   'TT....K.D..T',
 ];
+// Something to demolish while practising. They stand on the grass above.
+export const MEADOW_HUTS = [{ x: 0, y: 7, w: 1, h: 1 }, { x: 9, y: 3, w: 3, h: 2 }];

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CHAIN_DELAY, EXPLOSIVES, FLIGHT_TIME } from '../data/tuning.js';
 import { makeCoins, makeDrink, makeExplosive, makeTarget, makeTrap, obstacleModels } from './models.js';
+import { Wreckage, hides, hutModel, makeChest, makeOpenChest, middle } from './huts.js';
 import { flashMat, toonMat } from './toon.js';
 import { PITCH, YAW } from './stage.js';
 
@@ -15,13 +16,13 @@ function numeral(n) {
   const g = c.getContext('2d');
   g.beginPath();
   g.arc(32, 32, 27, 0, 7);
-  g.fillStyle = n === 1 ? '#c92f35' : '#1d2128';
+  g.fillStyle = n === 1 ? '#e0323f' : '#2a1b2e';
   g.fill();
   g.lineWidth = 5;
-  g.strokeStyle = n === 1 ? '#ffe0a0' : '#e0bc6a';
+  g.strokeStyle = n === 1 ? '#fff6df' : '#ffd23e';
   g.stroke();
   g.fillStyle = '#fff';
-  g.font = '900 40px Cinzel, Georgia, serif';
+  g.font = "42px 'Lilita One', sans-serif";
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(n, 32, 34);
@@ -53,6 +54,8 @@ export class Actors {
     this.fx = fx;
     this.views = new Map();
     this.flying = [];
+    this.wreckage = new Wreckage(stage, fx);
+    this.opened = [];        // chests standing open for a moment
   }
 
   add(id, make, kind) {
@@ -67,8 +70,21 @@ export class Actors {
     const seen = new Set();
     const X = (t) => this.stage.x(t);
     for (const o of world.obstacles.values()) {
+      if (seen.has(o.id)) continue;          // a hut is listed under each of its tiles
       seen.add(o.id);
       let v = this.views.get(o.id);
+      if (o.type === 'hut') {
+        if (!v) {
+          v = this.add(o.id, () => hutModel(o, world.terrain), 'hut');
+          const mid = middle(o);
+          v.root.position.set(X(mid.x), 0, X(mid.y));
+        }
+        v.root.userData.show();
+        v.root.userData.fade([world.goblin, ...world.coins, ...world.bottles, ...world.chests, ...world.traps, ...world.bombs].some((t) => hides(o, t)), dt);
+        this.pose(v, dt);
+        v.root.rotation.z *= 0.35 / Math.max(o.w, o.h);
+        continue;
+      }
       if (!v) {
         const kinds = obstacleModels(o.type, world.terrain);
         v = this.add(o.id, kinds[o.id % kinds.length], 'obstacle');
@@ -100,6 +116,25 @@ export class Actors {
       v.root.rotation.y = time * 1.5 + c.id;
       v.root.visible = c.left > 3 || Math.sin(time * 22) > -0.2;
     }
+    for (const c of world.chests) {
+      seen.add(c.id);
+      const v = this.views.get(c.id) || this.add(c.id, makeChest, 'chest');
+      this.pose(v, dt, 1.1);
+      // Tumbles out of the wreck, then sits there glinting.
+      const k = Math.min(1, v.age / 0.9);
+      v.root.position.set(X(c.x), k < 1 ? Math.abs(Math.sin(k * Math.PI * 1.5)) * 2.6 * (1 - k) + 0.02 : 0, X(c.y));
+      v.root.rotation.y = YAW + (1 - k) * 12;
+      if (k === 1) v.root.rotation.z = Math.max(0, Math.sin(time * 2.2) - 0.93) * Math.sin(time * 45) * 1.6;
+      this.fx.glint(v.root.position.x, v.root.position.z, dt);
+    }
+    this.opened = this.opened.filter((o) => {
+      o.t += dt;
+      o.root.scale.setScalar(1.1 * Math.max(0.01, Math.min(1, (1.7 - o.t) * 4)) * (1 + Math.max(0, 0.25 - o.t)));
+      if (o.t < 1.7) return true;
+      this.stage.scene.remove(o.root);
+      return false;
+    });
+    this.wreckage.update(dt);
     for (const b of world.bottles) {
       seen.add(b.id);
       const v = this.views.get(b.id) || this.add(b.id, makeDrink[b.type], 'drink');
@@ -184,13 +219,23 @@ export class Actors {
   }
 
   clear() {
-    for (const v of [...this.views.values(), ...this.flying]) this.stage.scene.remove(v.root);
+    for (const v of [...this.views.values(), ...this.flying, ...this.opened]) this.stage.scene.remove(v.root);
+    this.opened = [];
+    this.wreckage.clear();
     this.views.clear();
     this.flying = [];
   }
 
   skipIntro() { for (const v of this.views.values()) v.age = 1; }
   wobble(id) { const v = this.views.get(id); if (v) v.wobble = 0; }
+
+  openChest({ x, y }) {
+    const root = makeOpenChest();
+    root.position.set(this.stage.x(x), 0, this.stage.x(y) - 0.1);
+    root.rotation.y = YAW;
+    this.stage.scene.add(root);
+    this.opened.push({ root, t: 0 });
+  }
 
   // Send a beaten dummy sailing off in a cartoon arc.
   launch(target, from) {

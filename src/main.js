@@ -3,7 +3,7 @@ import './style.css';
 import * as THREE from 'three';
 import { World } from './sim/world.js';
 import { makeField } from './data/fields.js';
-import { MEADOW } from './data/meadow.js';
+import { MEADOW, MEADOW_HUTS } from './data/meadow.js';
 import { DRINKS, EXPLOSIVES, FALL_TIME, SPREAD_DELAY, TRAPS } from './data/tuning.js';
 import { Stage } from './view/stage.js';
 import { Effects } from './view/fx.js';
@@ -22,6 +22,7 @@ import { Haptics } from './view/haptics.js';
 import { Touch } from './view/touch.js';
 import { Hud } from './view/hud.js';
 import { Sound } from './view/sound.js';
+import { hutColors, middle } from './view/huts.js';
 import { makeDrink, makeExplosive, modelIcons } from './view/models.js';
 
 const $ = (s) => document.querySelector(s);
@@ -31,7 +32,8 @@ const art = Object.fromEntries(await Promise.all(
     .map(async (n) => [n, await loader.loadAsync(`${import.meta.env.BASE_URL}art/${n}.png`)]),
 ));
 
-let world = new World(MEADOW);
+const PRACTICE = { terrain: 'meadow', rows: MEADOW, huts: MEADOW_HUTS };
+let world = new World(PRACTICE);
 const stage = new Stage($('#game'), world);
 const fx = new Effects(stage);
 const actors = new Actors(stage, fx, { fire: art.trap_fire, ice: art.trap_frost });
@@ -142,7 +144,7 @@ $('#buzz').addEventListener('click', (e) => {
   e.target.blur();
 });
 function setCalm(on) {
-  stage.calm = fx.calm = haptics.calm = on;
+  stage.calm = fx.calm = haptics.calm = actors.wreckage.calm = on;
   $('#calm').textContent = on ? 'Gentle shake' : 'Full shake';
   $('#calm').setAttribute('aria-pressed', on);
 }
@@ -155,7 +157,7 @@ $('#reset').addEventListener('click', (e) => {
 });
 function begin(mode) {
   const wanted = $('[name=terrain]:checked').value || null;      // null: a new one each round
-  world = new World(mode === 'practice' ? MEADOW : (random, last) => makeField(random, last, wanted), { mode });
+  world = new World(mode === 'practice' ? PRACTICE : (random, last) => makeField(random, last, wanted), { mode });
   dress();
   sound.setSong('field');
   actors.clear();
@@ -241,6 +243,46 @@ const react = {
     fx.shatter(stage.x(obstacle.x), stage.x(obstacle.y), chunksOf(obstacle), 16, dist * SPREAD_DELAY);
     wait(dist * SPREAD_DELAY, () => sound.smash());
   },
+  hutCracked({ hut, dist, from }) {
+    const mid = middle(hut);
+    wait(dist * SPREAD_DELAY, () => {
+      actors.wobble(hut.id);
+      if (!hut.shed) actors.wreckage.blow(hut, from, world, true);
+      sound.crack();
+      sound.creak();
+      fx.shatter(stage.x(mid.x), stage.x(mid.y), hutColors(world.terrain), 8, 0);
+    });
+  },
+  hutBroken({ hut, from }) {
+    const n = hut.cells.length;
+    const mid = middle(hut);
+    const [x, z] = [stage.x(mid.x), stage.x(mid.y)];
+    actors.wreckage.blow(hut, from, world);
+    for (const [cx, cy] of hut.cells) {
+      fx.shatter(stage.x(cx), stage.x(cy), hutColors(world.terrain), 14, 0);
+      for (let i = 0; i < 3; i++) fx.smoke(stage.x(cx), stage.x(cy), 0.5);
+    }
+    fx.ring(x, z, 1.6 + n * 0.35, 0xfff6df, 0.7);
+    fx.flash(x, 0.9, z, 3 + n * 0.5);
+    sound.wreck(n);
+    haptics.buzz(60 + n * 15, 40, 40, 30, 25);
+    stage.shake(0.3 + n * 0.07);
+    // A beat of slow motion to watch the roof go.
+    if (!stage.calm) slow = Math.max(slow, 0.25 + n * 0.09);
+    hud.floater(n === 1 ? 'Privy party!' : n < 4 ? 'Shed-splosion!' : 'Demolished!', x, 2, z, 0xffd23e, 1 + n * 0.07);
+  },
+  chest() { wait(0.75, () => { sound.thud(); sound.clink(); }); },
+  opened({ chest, prize, id, next }) {
+    const [x, z] = [stage.x(chest.x), stage.x(chest.y)];
+    actors.openChest(chest);
+    sound.shop();
+    const nasty = prize === 'trap' || prize === 'keg';
+    haptics.buzz(...(nasty ? [70, 40, 70] : [25, 30, 25]));
+    fx.poof(x, z, nasty ? 0x8a7f96 : 0xffe08a, 9);
+    if (prize === 'unlock') hud.floater(`${EXPLOSIVES[id].name} ${next ? 'for next round' : 'unlocked'}!`, x, 1.8, z, EXPLOSIVES[id].tint, 1);
+    else if (prize === 'keg') { hud.floater('It\u2019s lit! Run!', x, 1.8, z, 0xff6a5a, 1.2); sound.fuse(); }
+    else if (prize === 'trap') hud.floater('It\u2019s a trap!', x, 2.2, z, 0xff6a5a, 1.1);
+  },
   targetHit({ target }) { actors.wobble(target.id); sound.crack(); },
   targetDown({ target, from }) {
     const x = stage.x(target.x);
@@ -300,6 +342,7 @@ const react = {
     stage.shake(0.3);
     const o = world.obstacleAt(x, y);
     if (o) actors.wobble(o.id);
+    if (o?.type === 'hut') sound.creak();
     fx.shatter(stage.x(x), stage.x(y), [0xb9c4dc, 0xfff2a0], 8, 0);
   },
   shot({ enemy, to }) {
@@ -417,5 +460,5 @@ stage.renderer.setAnimationLoop((now) => {
 });
 
 if (import.meta.env.DEV) {
-  window.gob = { haptics, get world() { return world; }, step, stage, fx, sound, foes, wildlife, dress, begin, stop: () => stage.renderer.setAnimationLoop(null) };
+  window.gob = { actors, haptics, get world() { return world; }, step, stage, fx, sound, foes, wildlife, dress, begin, stop: () => stage.renderer.setAnimationLoop(null) };
 }

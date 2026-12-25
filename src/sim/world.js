@@ -68,7 +68,7 @@ export class World {
 
   // Set out the map and the goblin; a new field if there is one to draw.
   layOut() {
-    // A source is rows of letters, { terrain, rows }, or a function that draws one.
+    // A source is rows of letters, { terrain, rows, huts }, or a function that draws one.
     const drawn = typeof this.source === 'function' ? this.source(this.random, this.drawn) : this.source;
     this.drawn = Array.isArray(drawn) ? { terrain: 'meadow', rows: drawn } : drawn;
     this.map = this.drawn.rows;
@@ -85,6 +85,8 @@ export class World {
     this.bombs = [];
     this.coins = [];
     this.bottles = [];
+    this.chests = [];        // { id, x, y, tiles }
+    this.blow = 0;           // counts blasts, so one hurts a hut once however many tiles it covers
     this.regrowing = [];
     this.map.forEach((row, y) => [...row].forEach((c, x) => {
       if (c === 'G') start = [x, y];
@@ -93,6 +95,7 @@ export class World {
       const entry = LEGEND[c];
       if (entry) this.place(entry[0], entry[1], x, y);
     }));
+    for (const h of this.drawn.huts || []) this.build(h);
     this.pendingThrow = this.queued = null;
     this.fires = [];         // burning tiles: { x, y, left }
     this.recharging = [];
@@ -137,6 +140,8 @@ export class World {
       this.endTimer = T.ROUND_END / 2;
       for (const c of this.coins) this.takeCoins(c);
       this.coins = [];
+      for (const c of this.chests) this.openChest(c);
+      this.chests = [];
     } else if (this.swept && this.bottles.length) {
       const b = this.bottles.shift();
       if (!b.asked) this.pickUp(b);
@@ -157,7 +162,7 @@ export class World {
     const drinks = Object.keys(T.DRINKS);
     const fresh = drinks.filter((id) => !this.drinking(id));
     this.offers = [
-      ...some(T.THROWABLE.filter((id) => id !== 'gob'), T.SHOP_SLOTS.explosives).map((id) => ({ kind: 'explosive', id })),
+      ...some(T.THROWABLE.filter((id) => id !== 'gob' && !this.bought.includes(id)), T.SHOP_SLOTS.explosives).map((id) => ({ kind: 'explosive', id })),
       ...some(fresh.length >= T.SHOP_SLOTS.drinks ? fresh : drinks, T.SHOP_SLOTS.drinks).map((id) => ({ kind: 'drink', id })),
     ].map((o) => ({ ...o, price: T.PRICES[o.id], sold: false }));
   }
@@ -192,14 +197,16 @@ export class World {
   maybeDropDrink(x, y) {
     if (this.random() >= T.DRINK_CHANCE && ++this.dry <= T.DRINK_DROUGHT) return;
     this.dry = 0;
+    this.bottles.push({ id: this.nextId++, type: this.someDrink(), x, y, left: T.COIN_TURNS });
+    this.emit('bottle', { x, y });
+  }
+
+  someDrink() {
     const all = Object.keys(T.DRINKS);
     const taken = (id) => this.drinking(id) || this.bottles.some((b) => b.type === id);
     const fresh = all.filter((id) => !taken(id));
     const from = fresh.length ? fresh : all;
-    this.bottles.push({
-      id: this.nextId++, type: from[Math.floor(this.random() * from.length)], x, y, left: T.COIN_TURNS,
-    });
-    this.emit('bottle', { x, y });
+    return from[Math.floor(this.random() * from.length)];
   }
 
   // One turn less of everything the goblin is on.
@@ -267,6 +274,65 @@ export class World {
       this.targets.push({ id, type, x, y, health: TARGETS[type].health });
     } else {
       this.bombs.push({ id, type, x, y, state: 'armed', timer: Infinity, fuse: null, chain: null });
+    }
+  }
+
+  // ---- sheds and outhouses ----
+  // One obstacle that fills several tiles.
+  build({ x, y, w, h }) {
+    const cells = [];
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) cells.push([x + i, y + j]);
+    const { toughness } = T.HUTS[w * h];
+    const hut = { id: this.nextId++, type: 'hut', x, y, w, h, cells, toughness, full: toughness, blow: 0 };
+    for (const c of cells) this.obstacles.set(key(...c), hut);
+  }
+
+  // Hidden from the player's view, so no place for a keg.
+  behindHut(x, y) { return [[0, 1], [1, 1], [1, 0]].some(([dx, dy]) => this.obstacleAt(x + dx, y + dy)?.type === 'hut'); }
+
+  hitHut(hut, power, source, chain, dist) {
+    if (hut.blow === this.blow) return;
+    hut.blow = this.blow;
+    hut.toughness -= power;
+    const from = { x: source.x, y: source.y };
+    if (hut.toughness > 0) { this.emit('hutCracked', { hut, dist, from }); return; }
+    for (const c of hut.cells) this.obstacles.delete(key(...c));
+    const tiles = hut.cells.length;
+    chain.pot += tiles * T.HUT_POINTS;
+    if (!this.fight) this.regrow('hut', 'hut', hut.x, hut.y, T.HUT_REGROW, hut);
+    this.emit('hutBroken', { hut, dist, from });
+    if (!this.fight || this.random() >= T.HUTS[tiles].chest) return;
+    const [x, y] = hut.cells[Math.floor(this.random() * tiles)];
+    const chest = { id: this.nextId++, x, y, tiles };
+    this.chests.push(chest);
+    this.emit('chest', { chest });
+  }
+
+  // Nobody knows what is inside until now. One left over at the end of a round
+  // is opened too, but its nasty surprises are kindly overlooked.
+  openChest(chest) {
+    const over = this.phase !== 'play';
+    const locked = T.THROWABLE.filter((id) => !this.unlocked.includes(id) && !this.bought.includes(id));
+    let roll = this.random() * Object.values(T.CHEST).reduce((a, b) => a + b);
+    let prize = Object.keys(T.CHEST).find((k) => (roll -= T.CHEST[k]) < 0) || 'gold';
+    if ((prize === 'hearts' && this.hearts >= T.HEARTS) || (prize === 'unlock' && !locked.length)
+      || (over && (prize === 'trap' || prize === 'keg'))) prize = 'gold';
+    const { x, y } = chest;
+    const id = prize === 'unlock' ? locked[Math.floor(this.random() * locked.length)] : null;
+    this.emit('opened', { chest, prize, id, next: over });
+    if (prize === 'gold') this.takeCoins({ x, y, amount: T.CHEST_GOLD(chest.tiles, this.random()) });
+    else if (prize === 'hearts') this.heal(T.CHEST_HEARTS);
+    else if (prize === 'drink') this.bottles.push({ id: this.nextId++, type: this.someDrink(), x, y, left: T.COIN_TURNS });
+    else if (prize === 'trap') {
+      const kinds = Object.keys(T.TRAPS);
+      this.spring({ type: kinds[Math.floor(this.random() * kinds.length)], x, y });
+    } else if (prize === 'keg') {
+      // Lit, but with just enough turns to walk clear of it.
+      this.bombs.push({ id: this.nextId++, type: 'keg', x, y, state: 'armed', timer: Infinity, fuse: 2 + this.reachOf('keg'), chain: null, stray: true });
+    } else if (over) this.bought.push(id);           // for the round to come
+    else {
+      this.unlocked = T.THROWABLE.filter((t) => t === id || this.unlocked.includes(t));
+      this.ammo[id] = this.capacity(id);
     }
   }
 
@@ -450,7 +516,8 @@ export class World {
     chain.blasts++;
     const tiles = this.blast(bomb.type, bomb.x, bomb.y, bomb.dir);
     this.emit('explode', { bomb, tiles, chain, count: chain.count });
-    if (EXPLOSIVES[bomb.type].native) this.regrow('keg', 'keg', bomb.x, bomb.y, T.KEG_REGROW);
+    if (EXPLOSIVES[bomb.type].native && !bomb.stray) this.regrow('keg', 'keg', bomb.x, bomb.y, T.KEG_REGROW);
+    this.blow++;
     for (const tile of tiles) this.hitTile(tile, bomb, chain);
     this.soak(chain);
     const { burns } = EXPLOSIVES[bomb.type];
@@ -527,6 +594,7 @@ export class World {
   burn() {
     if (!this.fires.length) return;
     const chain = this.newChain();
+    this.blow++;
     for (const f of this.fires) {
       const obstacle = this.obstacleAt(f.x, f.y);
       const tile = { x: f.x, y: f.y, dist: 0, obstacle, breaks: !!obstacle && obstacle.toughness <= FLAMES.power };
@@ -549,7 +617,9 @@ export class World {
       chain.pot += T.TRAP_POINTS;
       this.emit('trapBroken', { trap });
     }
-    if (obstacle && def.power) {
+    if (obstacle?.type === 'hut') {
+      if (def.power) this.hitHut(obstacle, def.power, source, chain, dist);
+    } else if (obstacle && def.power) {
       if (breaks) {
         this.obstacles.delete(key(x, y));
         chain.pot += OBSTACLES[obstacle.type].points;
@@ -635,7 +705,7 @@ export class World {
   }
 
   // ---- turns ----
-  regrow(kind, type, x, y, wait) { this.regrowing.push({ kind, type, x, y, wait: Math.ceil(wait * this.slowdown) }); }
+  regrow(kind, type, x, y, wait, hut) { this.regrowing.push({ kind, type, x, y, hut, wait: Math.ceil(wait * this.slowdown) }); }
 
   dropCoins(x, y, amount, chain) {
     const coin = { id: this.nextId++, x, y, amount, left: T.COIN_TURNS, ready: false };
@@ -659,6 +729,12 @@ export class World {
       this.takeCoins(c);
       return false;
     });
+    // Opened only once everything is still, never while flying past.
+    const chest = this.settled && this.phase === 'play' && this.chests.find(here);
+    if (chest) {
+      this.chests = this.chests.filter((c) => c !== chest);
+      this.openChest(chest);
+    }
     this.bottles = this.bottles.filter((b) => {
       if (!here(b)) { b.asked = false; return true; }
       if (b.asked || this.offer) return true;
@@ -823,13 +899,13 @@ export class World {
       if (--r.wait > 0) continue;
       // Kegs turn up somewhere new; everything else grows back where it was.
       if (r.type === 'keg') {
-        const spot = this.foes.randomSpot((x, y) => this.foes.distance(x, y) >= 2);
+        const spot = this.foes.randomSpot((x, y) => this.foes.distance(x, y) >= 2 && !this.behindHut(x, y));
         if (!spot) continue;
         [r.x, r.y] = spot;
       }
-      if (!this.isEmpty(r.x, r.y)) continue;
+      if (!(r.hut?.cells || [[r.x, r.y]]).every((c) => this.isEmpty(...c))) continue;
       this.regrowing.splice(this.regrowing.indexOf(r), 1);
-      this.place(r.kind, r.type, r.x, r.y);
+      if (r.hut) this.build(r.hut); else this.place(r.kind, r.type, r.x, r.y);
       this.emit('regrow', { x: r.x, y: r.y });
     }
     for (const r of this.river.values()) {
@@ -853,7 +929,7 @@ export class World {
     const g = this.goblin;
     if ((g.x === x && g.y === y) || (Math.round(g.fromX) === x && Math.round(g.fromY) === y)) return false;
     return !this.river.has(key(x, y)) && !this.trapAt(x, y) && !this.obstacleAt(x, y) && !this.targetAt(x, y) && !this.bombAt(x, y)
-      && !this.foes.at(x, y) && ![...this.coins, ...this.bottles].some((c) => c.x === x && c.y === y);
+      && !this.foes.at(x, y) && ![...this.coins, ...this.bottles, ...this.chests].some((c) => c.x === x && c.y === y);
   }
 
   updateGoblin(dt) {
