@@ -17,7 +17,7 @@ import { makeDrink, makeExplosive, modelIcons } from './view/models.js';
 const $ = (s) => document.querySelector(s);
 const loader = new THREE.ImageLoader();
 const [image, knight, dwarf, wizard] = await Promise.all(
-  ['goblin', 'knight', 'dwarf', 'wizard'].map((n) => loader.loadAsync(`/art/${n}.png`)),
+  ['goblin', 'knight', 'dwarf', 'wizard'].map((n) => loader.loadAsync(`${import.meta.env.BASE_URL}art/${n}.png`)),
 );
 
 let world = new World(MEADOW);

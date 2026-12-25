@@ -13,6 +13,8 @@ The game is turn-based: throw a bomb if you like, then move one tile. Then bombs
 
 Then open http://localhost:5183.
 
+Every push to `main` is tested, built and published to https://mortedamos.github.io/GobBoom/ by `.github/workflows/pages.yml`.
+
 | Control | Does |
 |---|---|
 | W A S D or arrows | Move one tile, ending your turn |
