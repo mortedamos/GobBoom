@@ -11,18 +11,27 @@ const CORNERS = [
   { x: 0, y: 1, lean: 34 }, { x: 1, y: 1, lean: -34 },
   { x: 0, y: 0, lean: 142 }, { x: 1, y: 0, lean: -142 },     // hanging by the toes
 ];
+// Once the title has landed, explosions go off behind it and knock its letters loose.
+const HUSH = 380;                      // milliseconds between the landing and the first bang
+const GAP = 170;                       // and from one bang to the next
+// Which letter each bang goes off behind, how far below its middle (of the letter's
+// height), and the size of it in tiles.
+const BANGS = [{ at: 1, down: 0.55, size: 2 }, { at: 3, down: -0.5, size: 1 }, { at: 5, down: 0.6, size: 2 }, { at: 7, down: -0.1, size: 2 }];
+// How each letter of the name ends up: degrees of turn, then right and down in ems.
+const LOOSE = [[-8, -0.03, 0.03], [9, 0, -0.05], [-6, -0.02, 0.03], [6, 0.01, -0.03], [-11, 0, 0.05], [9, 0, -0.045], [-5, 0, 0.045], [15, 0.05, -0.02]];
 const ART = `${import.meta.env.BASE_URL}art/`;
 const between = ([a, b]) => a + Math.random() * (b - a);
 const oneOf = (list, not) => { const rest = list.filter((x) => x !== not); return rest[Math.floor(Math.random() * rest.length)]; };
 const at = (shown, more = '') => ({ transform: `translateY(${-shown * 100}%) ${more}` });
 
 export class Splash {
-  // onLeave: bring on the menu.
-  constructor(onLeave) {
+  // onLeave: bring on the menu. onBang(x, y, size): an explosion behind that spot on the page.
+  constructor(onLeave, onBang) {
     this.root = document.querySelector('#splash');
     this.box = this.root.querySelector('.peek');
     this.calm = matchMedia('(prefers-reduced-motion: reduce)');
     this.onLeave = onLeave;
+    this.onBang = onBang;
     this.open = true;
     this.root.classList.add('ready');
     this.root.addEventListener('click', () => this.leave());
@@ -32,6 +41,45 @@ export class Splash {
       this.leave();
     });
     this.wait(FIRST);
+    this.knock(this.spell());
+  }
+
+  // Splits the name into letters that can move. Each is there twice, all the outlines
+  // lying under all the faces, so that no letter's outline cuts into its neighbour.
+  spell() {
+    const letters = [];
+    for (const word of this.root.querySelectorAll('.logo > *')) {
+      const layers = ['rim', 'face'].map((kind) => {
+        const layer = Object.assign(document.createElement('span'), { className: kind });
+        layer.append(...[...word.textContent].map((c) => Object.assign(document.createElement('b'), { textContent: c })));
+        return layer;
+      });
+      word.replaceChildren(...layers);
+      [...layers[0].children].forEach((rim, i) => letters.push([rim, layers[1].children[i]]));
+    }
+    return letters;
+  }
+
+  async knock(letters) {
+    const pose = (i, much = 1, up = 0) => {
+      const [turn, x, y] = LOOSE[i];
+      return { transform: `translate(${x * much}em, ${y * much - up}em) rotate(${turn * much}deg)` };
+    };
+    if (this.calm.matches) { letters.forEach((pair, i) => pair.forEach((b) => Object.assign(b.style, pose(i)))); return; }
+    const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+    await Promise.all([...this.root.querySelectorAll('.logo > *')].flatMap((w) => w.getAnimations()).filter((a) => a.animationName === 'slam').map((a) => a.finished.catch(() => {})));       // cut short if the player is already off to the menu
+    await pause(HUSH);
+    for (const { at: near, down, size } of BANGS) {
+      if (!this.open) return;
+      const box = letters[near][1].getBoundingClientRect();
+      this.onBang(box.left + box.width / 2, box.top + box.height * (0.5 + down), size);
+      // The letters on either side of the bang jump, and come down crooked.
+      for (const i of [near - 1, near]) {
+        const frames = [{ transform: 'none' }, { ...pose(i, 2.6, 0.17), offset: 0.24 }, { ...pose(i, 0.3, -0.02), offset: 0.52 }, { ...pose(i, 1.35), offset: 0.74 }, pose(i)];
+        for (const b of letters[i]) b.animate(frames, { duration: 760, easing: 'ease-out', fill: 'forwards' });
+      }
+      await pause(GAP);
+    }
   }
 
   wait(range) { this.timer = setTimeout(() => this.peek(), between(range) * 1000); }

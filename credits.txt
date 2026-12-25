@@ -11,7 +11,6 @@
 
 # GOBBOOM!
 A game by Shawn Nicolen
-The eight goblins first caused trouble in a tabletop game.
 
 ; To thank your playtesters, take the semicolons off the next lines and fill in the names:
 ; ## Playtesters
@@ -39,7 +38,7 @@ https://suno.com/@abstractchord957
 ---
 
 # SOUND EFFECTS
-The recorded sounds come from Kingdom Marches, which drew on these libraries. The other sounds are made in code.
+The recorded sounds from these libraries. The other sounds are made in code.
 
 ## Pixabay
 https://pixabay.com/

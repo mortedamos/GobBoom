@@ -406,6 +406,8 @@ body:not(.touch) :is(#pad, #more, .full, .bytouch), body[data-mode=menu] :is(#pa
 #splash .logo { --big: min(20vw, 44vh); position: relative; display: flex; font-size: var(--big); -webkit-text-stroke-width: .17em; transform: rotate(-4deg); filter: drop-shadow(0 .05em 0 rgb(29 20 34 / .55)); }
 #splash .logo > * { animation: slam .5s cubic-bezier(.3, 1.6, .5, 1) backwards, bob 3.4s ease-in-out .5s infinite; }
 #splash .logo i { animation-delay: .28s, 1s; }
+#splash .logo > * { position: relative; } #splash .logo b { display: inline-block; font-weight: 400; }
+#splash .rim { position: absolute; inset: 0; } #splash .face { position: relative; -webkit-text-stroke-width: 0; }
 #splash button { position: relative; margin-top: 5vh; padding: 9px 22px; font-size: 24px; color: var(--text); background: var(--panel); border-radius: 12px; opacity: 0; pointer-events: none; transition: opacity .4s 1s; }
 #splash.ready button { opacity: 1; pointer-events: auto; }
 #splash button span { animation: beckon 2.2s ease-in-out infinite; } body:not(.touch) #splash .bykeys, .touch #splash .bytouch { display: inline-block; }
