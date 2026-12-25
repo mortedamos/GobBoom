@@ -114,17 +114,17 @@ Each round picks one of five terrains at random, or the start screen can fix one
 - Coin piles stay where enemies fell. Hop over one to collect it. Piles blink and vanish after 15 turns, which pulls you into danger.
 - About 1 enemy in 7 drops a drink, and at most 6 in a row drop nothing. It is usually a drink you aren't already on.
 
-| Drink | Effect for 30 turns |
+| Drink | Effect for 15 turns |
 |---|---|
 | **Liquid Gold** | Double gold |
 | **Big Boom Brew** | All blasts reach 1 tile further |
 | **Fireproof Stout** | Immune to your own explosions |
-| **Hearty Mead** | Restores 2 hearts now, and 1 every 10 turns |
+| **Hearty Mead** | Restores 2 hearts now, and 1 every 5 turns |
 | **Quickstep Cider** | Move twice a turn |
 | **Two-Fisted Punch** | Throw twice a turn |
 | **Trow Tonic** | A treasure trow runs out and fetches gold within 3 tiles of you |
 
-- Drinking the same drink again resets its 30 turns. Time in the shop doesn't count.
+- Drinking the same drink again resets its 15 turns. Time in the shop doesn't count.
 - Only three drinks work at once. A fourth replaces the oldest.
 - Each drink's tile on screen is filled to show the turns left.
 - **Beverage Goblin:** with any three drinks active, each chain step adds +2 instead of +1, and you get an extra throw each turn. The goblin wobbles and hiccups bubbles.
