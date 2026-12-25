@@ -50,7 +50,7 @@ test('fields come in many shapes, about as big as 12 by 12, with every tile reac
     last = field;
   }
   assert.ok(shapes.size > 10);
-  assert.equal(seenTerrain.size, 4);
+  assert.equal(seenTerrain.size, TERRAINS.length);
   assert.ok(rivers > 80 && rivers < 190, `${rivers} rivers`);
   assert.ok(kegs / 400 >= 5, `${kegs / 400} kegs a field`);
 });

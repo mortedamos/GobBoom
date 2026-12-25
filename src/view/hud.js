@@ -40,7 +40,7 @@ export class Hud {
   save(k, v) { try { localStorage.setItem(k, v); } catch { /* fine */ } }
   showBest() { $('#best').textContent = `Best chain ×${this.best}`; }
 
-  update(dt, world) {
+  update(dt, world, touch) {
     const gap = world.score - this.shown;
     if (gap) this.shown = Math.abs(gap) < 2 ? world.score : this.shown + gap * (1 - Math.exp(-dt * 9));
     $('#score').textContent = Math.round(this.shown).toLocaleString('en-US');
@@ -67,6 +67,8 @@ export class Hud {
       if (s.note.textContent !== note) s.note.textContent = note;
       s.b.classList.toggle('on', world.selected === id);
       s.b.classList.toggle('empty', !have);
+      const turns = next ? `${next}` : '';
+      if ((s.b.dataset.next || '') !== turns) s.b.dataset.next = turns;     // shown where there is no room for words
       const wait = next / d.recharge;
       s.b.classList.toggle('spent', world.phase === 'play' && world.throws < 1);
       s.wait.style.transform = `scaleY(${wait})`;
@@ -79,6 +81,10 @@ export class Hud {
       : chilled ? `Frozen hands! No throwing: ${step}, or stay put` : world.throws && !armed ? `Nothing ready to throw: ${step}, or stay put`
       : world.throws > 1 ? `Throw up to ${world.throws} bombs, then ${step}`
         : world.throws ? `Throw a bomb if you like, then ${step}` : `Now ${step}, or stay put`;
+    // Small screens have no names under the explosives, so name the one in hand.
+    const hand = EXPLOSIVES[world.selected];
+    const name = touch.on ? `${hand.name} \u00b7 ${touch.aimed && world.throws ? 'tap again to throw' : hand.blurb}` : '';
+    if (name !== this.hand) { this.hand = name; $('#prompt em').textContent = name; }
     if (prompt !== this.prompt) {
       this.prompt = prompt;
       if (prompt) $('#prompt span').textContent = prompt;

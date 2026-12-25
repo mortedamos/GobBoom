@@ -10,6 +10,8 @@ const WALLS = [['WWW', 'W..'], ['WWW'], ['WWWW'], ['WWW', 'W.W'], ['WW', 'W.', '
 const CRATES = [['.C.', 'CKC', '.C.'], ['CC', 'CK'], ['CC'], ['CKC']];
 const KEGS = [['K.K'], ['K..', '..K'], ['K.', '.K'], ['KK'], ['K'], ['K.K', '...', '.K.']];
 const GRAVES = [['C.C', '...', 'C.C'], ['C.C.C'], ['C.C', '...', 'C.K'], ['C.W', '...', 'C.C']];      // crates, drawn as headstones here
+const RUINS = [['W.W', '...', 'W.W'], ['WW', 'W.'], ['WWW'], ['W.W.W'], ['WKW'], ['CWC']];       // broken colonnades around idols
+const IDOLS = [['C'], ['C.C'], ['CKC'], ['.C.', 'C.C']];
 const TREES = [['T'], ['T'], ['T.', '.T'], ['TT']];
 
 // How many of each to put down.
@@ -17,6 +19,7 @@ const PLENTY = {
   meadow: [[WALLS, 2], [CRATES, 2], [KEGS, 4], [TREES, 4]],
   winter: [[WALLS, 2], [CRATES, 2], [KEGS, 4], [TREES, 4]],
   graveyard: [[GRAVES, 4], [WALLS, 1], [KEGS, 4], [TREES, 3]],
+  jungle: [[RUINS, 4], [IDOLS, 3], [KEGS, 4], [TREES, 4]],
   castle: [[WALLS, 6], [CRATES, 3], [KEGS, 4]],
 };
 

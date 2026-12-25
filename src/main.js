@@ -16,6 +16,8 @@ import { Wildlife } from './view/wildlife.js';
 import { TrowView } from './view/trow.js';
 import { windBlows } from './view/banners.js';
 import { LOOKS } from './view/ground.js';
+import { Haptics } from './view/haptics.js';
+import { Touch } from './view/touch.js';
 import { Hud } from './view/hud.js';
 import { Sound } from './view/sound.js';
 import { makeDrink, makeExplosive, modelIcons } from './view/models.js';
@@ -87,15 +89,18 @@ window.addEventListener('keydown', (e) => {
 });
 const canvas = $('#game');
 const track = (e) => { pointer = [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2]; };
-canvas.addEventListener('pointermove', track);
+canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') track(e); });
 canvas.addEventListener('pointerleave', () => { pointer = null; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
-  if (!playing || e.button !== 0) return;
+  if (!playing || e.button !== 0 || e.pointerType === 'touch') return;
   track(e);
   const t = stage.pick(...pointer);
   world.requestThrow(t.x, t.y);
 });
+const touch = new Touch(canvas, stage, { world: () => world, playing: () => playing, throwAt: (x, y) => world.requestThrow(x, y) });
+// Phones can stop the sound when a call or another app cuts in.
+window.addEventListener('pointerdown', () => sound.wake(), true);
 let wheel = 0;
 window.addEventListener('wheel', (e) => {
   if (!playing) return;
@@ -117,8 +122,17 @@ function toggleMute() {
 const checkAway = () => sound.setAway(document.hidden || !document.hasFocus());
 for (const type of ['blur', 'focus']) window.addEventListener(type, checkAway);
 document.addEventListener('visibilitychange', checkAway);
+const haptics = new Haptics();
+$('#buzz').hidden = !haptics.able;
+$('#buzz').addEventListener('click', (e) => {
+  haptics.set(!haptics.on);
+  haptics.buzz(40);
+  e.target.textContent = haptics.on ? 'Vibration on' : 'Vibration off';
+  e.target.setAttribute('aria-pressed', !haptics.on);
+  e.target.blur();
+});
 function setCalm(on) {
-  stage.calm = fx.calm = on;
+  stage.calm = fx.calm = haptics.calm = on;
   $('#calm').textContent = on ? 'Gentle shake' : 'Full shake';
   $('#calm').setAttribute('aria-pressed', on);
 }
@@ -175,8 +189,10 @@ $('#menu').addEventListener('click', menu);
 // ---- what the player sees and hears for each thing that happens ----
 const CHUNKS = {
   crate: [0xa87b4c, 0x71502f], tree: [0x4a8a3c, 0x2c6633, 0x6b4238], wall: [0xb3afc4, 0xa29eb5, 0xdcd9e6],
+  idol: [0x5f9c86, 0x4b8070, 0xf0b23c],
   straw: [0xc9a659, 0xdcc07c, 0x8d6236], helmet: [0xa3a9b5, 0xc9a659, 0x4b678f],
 };
+const chunksOf = ({ type }) => (type === 'crate' && world.terrain === 'jungle' ? CHUNKS.idol : CHUNKS[type]);
 const wait = (delay, run) => (delay > 0 ? later.push({ t: delay, run }) : run());
 const react = {
   hop() { sound.hop(); },
@@ -187,8 +203,8 @@ const react = {
     fx.dust(stage.x(world.goblin.x), stage.x(world.goblin.y), was === 'fling' ? 12 : 3);
     if (was === 'fling') { sound.thud(); stage.shake(0.25); }
   },
-  throw() { goblin.onThrow(); sound.toss(); },
-  noThrow() { sound.nope(); },
+  throw() { goblin.onThrow(); sound.toss(); haptics.buzz(12); },
+  noThrow() { sound.nope(); haptics.buzz(8, 40, 8); },
   land({ bomb }) { sound.thud(); fx.dust(stage.x(bomb.x), stage.x(bomb.y), 5); },
   explode({ bomb, tiles, chain, count }) {
     const def = EXPLOSIVES[bomb.type];
@@ -196,6 +212,7 @@ const react = {
     const z = stage.x(bomb.y);
     fx[def.dazzle ? 'firework' : 'explosion']({ tiles, tint: def.tint, x, z, reach: def.shape === 'line' ? 1 : world.reachOf(bomb.type), count });
     sound.boom(bomb.type, count, tiles.length);
+    haptics.blast(tiles.length, def.power, count);
     wildlife.spook(x, z, tiles.length);
     stage.shake(0.3 + tiles.length * 0.024 + def.power * 0.04 + Math.min(0.3, count * 0.02));
     if (sinceFreeze > 0.3) { freeze = 0.04; sinceFreeze = 0; }
@@ -206,11 +223,11 @@ const react = {
     wait(dist * SPREAD_DELAY, () => {
       actors.wobble(obstacle.id);
       sound.crack();
-      fx.shatter(stage.x(obstacle.x), stage.x(obstacle.y), CHUNKS[obstacle.type], 4, 0);
+      fx.shatter(stage.x(obstacle.x), stage.x(obstacle.y), chunksOf(obstacle), 4, 0);
     });
   },
   obstacleBroken({ obstacle, dist }) {
-    fx.shatter(stage.x(obstacle.x), stage.x(obstacle.y), CHUNKS[obstacle.type], 16, dist * SPREAD_DELAY);
+    fx.shatter(stage.x(obstacle.x), stage.x(obstacle.y), chunksOf(obstacle), 16, dist * SPREAD_DELAY);
     wait(dist * SPREAD_DELAY, () => sound.smash());
   },
   targetHit({ target }) { actors.wobble(target.id); sound.crack(); },
@@ -224,6 +241,7 @@ const react = {
   fling() { goblin.onFling(); sound.fling(); },
   hurt({ cost }) {
     sound.hurt();
+    haptics.buzz(90, 50, 60);
     hud.hurt();
     stage.shake(0.35);
     hud.floater(`-${cost}`, goblin.pos.x, 1.2, goblin.pos.z, 0xff4256, 1.3);
@@ -232,6 +250,7 @@ const react = {
     const ended = world;
     slow = 0.9;
     sound.kaput();
+    haptics.buzz(180, 70, 120, 70, 260);
     // Let the last chain finish paying before the results.
     const show = () => {
       if (world !== ended) return;
@@ -265,6 +284,7 @@ const react = {
   gallop({ enemy }) { sound.gallop(); fx.dust(stage.x(enemy.fromX), stage.x(enemy.fromY), 5); },
   crash({ x, y }) {
     sound.crash();
+    haptics.buzz(45);
     stage.shake(0.3);
     const o = world.obstacleAt(x, y);
     if (o) actors.wobble(o.id);
@@ -280,6 +300,7 @@ const react = {
       tint: 0x2fe08a, x: stage.x(x), z: stage.x(y), reach: 1, count: 1,
     });
     sound.fireball();
+    haptics.blast(tiles.length, 1, 1);
     stage.shake(0.5);
     wildlife.spook(stage.x(x), stage.x(y), tiles.length);
   },
@@ -303,7 +324,7 @@ const react = {
   chainEnd({ count, pot, total }) {
     runBest = Math.max(runBest, count);
     if (count >= 6) slow = 0.55;
-    wait(0.3, () => { hud.pay(count, pot, total); if (total && count > 1) sound.payout(count); });
+    wait(0.3, () => { hud.pay(count, pot, total); if (total && count > 1) { sound.payout(count); haptics.buzz(...Array(Math.min(5, count)).fill([14, 45]).flat()); } });
   },
   loose({ enemy, tiles }) {
     sound.bow(tiles.length);
@@ -314,13 +335,14 @@ const react = {
   trapSprung({ trap }) {
     const [x, z] = [stage.x(trap.x), stage.x(trap.y)];
     sound.snap(trap.type);
+    haptics.buzz(60, 30, 30);
     hud.floater(TRAPS[trap.type].name, x, 1.7, z, 0xffb45e, 1);
     if (trap.type === 'ice') fx.splash(x, z, true); else fx.shatter(x, z, trap.type === 'snare' ? [0xc9a45e, 0xa9844a] : [0x7d818f, 0xd4d7e0], 9, 0);
   },
   trapBroken({ trap }) { sound.crack(); fx.shatter(stage.x(trap.x), stage.x(trap.y), [0x7d818f, 0xd4d7e0, 0x9c4a34], 8, 0); },
   stuck() { sound.nope(); hud.floater('Snared!', goblin.pos.x, 1.3, goblin.pos.z, 0xffb45e, 0.9); },
   bridgeShaken({ x, y }) { river.shake(x, y); sound.creak(); fx.shatter(stage.x(x), stage.x(y), [0x9a7046, 0x6e4f33], 4, 0); },
-  bridgeBroken({ x, y }) { sound.smash(); sound.splash(); fx.shatter(stage.x(x), stage.x(y), [0x9a7046, 0x87603b, 0x6e4f33], 20, 0); fx.splash(stage.x(x), stage.x(y), false, 8); },
+  bridgeBroken({ x, y }) { haptics.buzz(120, 30, 60); sound.smash(); sound.splash(); fx.shatter(stage.x(x), stage.x(y), [0x9a7046, 0x87603b, 0x6e4f33], 20, 0); fx.splash(stage.x(x), stage.x(y), false, 8); },
   bridgeBuilt({ x, y }) { sound.regrow(); fx.dust(stage.x(x), stage.x(y), 6, 0x9a7046); },
   iceBroken({ x, y }) { sound.ice(); fx.splash(stage.x(x), stage.x(y), true, 9); },
   splash({ x, y }) { sound.splash(); fx.splash(stage.x(x), stage.x(y), false, 18); hud.floater('Splash!', stage.x(x), 1.4, stage.x(y), 0xa9d8ee, 1); },
@@ -337,7 +359,8 @@ function step(real) {
   if (freeze > 0) { freeze -= real; speed = 0; }
   const dt = real * speed;
   time += real;
-  cursor = playing && !world.over && world.phase !== 'shop' && pointer ? stage.pick(...pointer) : null;
+  const look = touch.on ? null : pointer;
+  cursor = !playing || world.over || world.phase === 'shop' ? null : touch.on ? touch.aimed : look && stage.pick(...look);
   if (playing) world.update(dt);
   for (const e of world.drain()) react[e.type]?.(e);
   const due = later.filter((l) => (l.t -= dt) <= 0);
@@ -366,8 +389,9 @@ function step(real) {
   fx.update(dt);
   stage.updateTufts(dt);
   const chain = Math.max(0, ...[...world.liveChains].map((c) => c.count));
-  stage.updateCamera(real, goblin.pos, cursor && pointer, chain);
-  hud.update(real, world);
+  stage.updateCamera(real, goblin.pos, cursor && look, chain);
+  touch.sync(world);
+  hud.update(real, world, touch);
   sound.setFizz(world.bombs.filter((b) => b.state === 'armed' && b.fuse !== null).length);
   stage.renderer.render(stage.scene, stage.camera);
 }
@@ -381,5 +405,5 @@ stage.renderer.setAnimationLoop((now) => {
 });
 
 if (import.meta.env.DEV) {
-  window.gob = { get world() { return world; }, step, stage, fx, sound, foes, wildlife, dress, begin, stop: () => stage.renderer.setAnimationLoop(null) };
+  window.gob = { haptics, get world() { return world; }, step, stage, fx, sound, foes, wildlife, dress, begin, stop: () => stage.renderer.setAnimationLoop(null) };
 }

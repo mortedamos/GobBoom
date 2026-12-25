@@ -77,6 +77,18 @@ const pine = model([
   part(cone(0.29, 0.52), 0x447d42, { p: [0, 1.4, 0] }),
 ]);
 
+const bricks = (v, stone, mortar, extra = []) => model([
+  part(box(0.86, 0.8, 0.86), mortar, { p: [0, 0.42, 0] }),
+  ...[0, 1, 2].flatMap((row) => {
+    const cut = (row + v) % 2 ? [[-0.32, 0.29], [0.155, 0.61]] : [[-0.155, 0.61], [0.32, 0.29]];
+    return cut.flatMap(([x, w], i) => [-0.235, 0.235].map((z, j) => part(
+      box(w, 0.25, 0.44), stone[(row * 2 + i * 3 + j + v) % stone.length], { p: [x, 0.14 + row * 0.275, z] },
+    )));
+  }),
+  ...[-0.27, 0.27].flatMap((x, i) => [-0.27, 0.27].map((z, j) => part(box(0.34, 0.22, 0.34), stone[(i + j + v) % 2 + 3], { p: [x, 0.94, z] }))),
+  ...extra,
+], 0.02);
+
 export const makeObstacle = {
   tree: [tree(0x2c6633, 0x4a8a3c), tree(0x336b2f, 0x5a9440), pine],
   crate: [model([
@@ -85,16 +97,7 @@ export const makeObstacle = {
     part(box(0.6, 0.11, 0.74), 0x71502f, { p: [0, 0.36, 0], r: [0, 0, 0.6] }),
     part(box(0.74, 0.11, 0.6), 0x71502f, { p: [0, 0.36, 0], r: [0.6, 0, 0] }),
   ])],
-  wall: [0, 1, 2].map((v) => model([
-    part(box(0.86, 0.8, 0.86), 0x4a4658, { p: [0, 0.42, 0] }),       // mortar
-    ...[0, 1, 2].flatMap((row) => {
-      const cut = (row + v) % 2 ? [[-0.32, 0.29], [0.155, 0.61]] : [[-0.155, 0.61], [0.32, 0.29]];
-      return cut.flatMap(([x, w], i) => [-0.235, 0.235].map((z, j) => part(
-        box(w, 0.25, 0.44), STONE[(row * 2 + i * 3 + j + v) % STONE.length], { p: [x, 0.14 + row * 0.275, z] },
-      )));
-    }),
-    ...[-0.27, 0.27].flatMap((x, i) => [-0.27, 0.27].map((z, j) => part(box(0.34, 0.22, 0.34), STONE[(i + j + v) % 2 + 3], { p: [x, 0.94, z] }))),
-  ], 0.02)),
+  wall: [0, 1, 2].map((v) => bricks(v, STONE, 0x4a4658)),
 };
 
 const dummy = (extra) => model([
@@ -154,9 +157,107 @@ const graves = [
     part(box(0.24, 0.05, 0.03), 0x5d5e6c, { p: [0.05, 0.5, 0.075], r: [-0.1, 0, -0.16] }),
   ]),
 ];
+
+// ---- jungle temple ----
+const OLD = [0x9a9c80, 0x8b8f74, 0xa6a78a, 0xb3b394, 0xbdbb9c];         // weathered sandstone
+const MOSS = 0x5f8a3a;
+const LEAF = [0x2f7a3a, 0x4d9a3e, 0x246636];
+const vine = (x, z, len, top) => [
+  part(box(0.07, len, 0.05), LEAF[2], { p: [x, top - len / 2, z] }),
+  part(ball(0.075, 1), LEAF[1], { p: [x + 0.04, top - len * 0.45, z] }), part(ball(0.065, 1), LEAF[1], { p: [x - 0.03, top - len, z] }),
+];
+const mossy = [0, 1, 2].map((v) => bricks(v, OLD, 0x4c5040, [
+  part(ball(0.24, 1), MOSS, { p: [v === 1 ? 0.22 : -0.22, 1.05, 0.18], s: [1.1, 0.35, 1] }),
+  ...vine(v === 2 ? -0.24 : 0.26, 0.47, 0.5 + v * 0.12, 0.98),
+  ...(v ? vine(0.02, 0.47, 0.34, 0.98) : []),
+]));
+// A leaf reaching out at an angle, drooping toward its tip.
+const frond = (y, turn, color, len = 0.5, droop = 0.35) => {
+  const out = [Math.cos(turn), Math.sin(turn)];
+  return [
+    part(ball(1, 1), color, { p: [out[0] * len * 0.5, y, out[1] * len * 0.5], r: [0, -turn, -droop * 0.3], s: [len * 0.62, 0.05, 0.13] }),
+    part(ball(1, 1), color, { p: [out[0] * len * 1.15, y - len * droop * 0.75, out[1] * len * 1.15], r: [0, -turn, -droop * 2.4], s: [len * 0.42, 0.045, 0.1] }),
+  ];
+};
+const around = (n, start, make) => Array.from({ length: n }, (_, i) => make(start + (i / n) * Math.PI * 2, i)).flat();
+const palm = (lean) => model([
+  ...[0, 1, 2, 3, 4].map((i) => part(tube(0.075, 0.1, 0.29, 7), i % 2 ? 0x8a6a46 : 0x7a5b3b, { p: [lean * (i * i) * 0.018, 0.14 + i * 0.26, 0], r: [0, 0, -lean * i * 0.05] })),
+  ...around(7, 0.2, (a, i) => frond(1.42, a, LEAF[i % 2], 0.5, 0.42).map((g) => g.translate(lean * 0.3, 0, 0))),
+  ...[[0.08, 0.06], [-0.07, 0.08], [0, -0.09]].map(([x, z]) => part(ball(0.08, 1), 0x6b4a2c, { p: [lean * 0.3 + x, 1.3, z] })),
+], 0.022);
+const broadleaf = model([
+  part(tube(0.09, 0.17, 0.95, 8), 0x6a5240, { p: [0, 0.46, 0] }),
+  part(cone(0.1, 0.4, 5), 0x6a5240, { p: [0.17, 0.14, 0.1], r: [0.3, 0, 0.5] }), part(cone(0.1, 0.4, 5), 0x6a5240, { p: [-0.17, 0.14, 0.08], r: [0.3, 0, -0.5] }),
+  part(ball(0.46, 2), LEAF[2], { p: [-0.2, 1.1, 0.02], s: [1, 0.6, 1] }), part(ball(0.46, 2), LEAF[2], { p: [0.24, 1.06, -0.08], s: [1, 0.6, 1] }),
+  part(ball(0.46, 2), LEAF[0], { p: [0.02, 1.3, 0], s: [1.05, 0.6, 1.05] }),
+  ...vine(-0.42, 0.2, 0.5, 1.0), ...vine(0.44, 0.16, 0.38, 0.98), ...vine(0.06, 0.4, 0.42, 1.0),
+]);
+const JADE = [0x5f9c86, 0x4b8070, 0x86bda4];
+const idol = model([                                          // a squat, scowling stone head
+  part(box(0.76, 0.14, 0.7), JADE[1], { p: [0, 0.07, 0] }),
+  part(box(0.62, 0.62, 0.52), JADE[0], { p: [0, 0.44, 0] }),
+  part(box(0.72, 0.15, 0.6), JADE[1], { p: [0, 0.79, 0] }),
+  part(box(0.5, 0.09, 0.12), JADE[1], { p: [0, 0.62, 0.26] }),
+  part(box(0.15, 0.22, 0.14), JADE[2], { p: [0, 0.48, 0.29] }),
+  part(box(0.13, 0.1, 0.03), 0xf0b23c, { p: [-0.17, 0.53, 0.27] }), part(box(0.13, 0.1, 0.03), 0xf0b23c, { p: [0.17, 0.53, 0.27] }),
+  part(box(0.4, 0.12, 0.03), 0x3b3a30, { p: [0, 0.27, 0.27] }),
+  ...[-0.12, 0, 0.12].map((x) => part(box(0.07, 0.07, 0.03), JADE[2], { p: [x, 0.29, 0.285] })),
+  part(ball(0.18, 1), MOSS, { p: [0.2, 0.88, 0], s: [1.1, 0.4, 1] }),
+], 0.022);
+const urn = model([
+  part(ball(0.33), 0xb8683c, { p: [0, 0.36, 0], s: [1, 1.02, 1] }),
+  part(tube(0.16, 0.2, 0.16, 12), 0xa35a34, { p: [0, 0.72, 0] }), part(ring(0.18, 0.04), 0xc97c4a, { p: [0, 0.8, 0], r: FLAT }),
+  part(ring(0.32, 0.035), 0x2f8f86, { p: [0, 0.42, 0], r: FLAT }), part(ring(0.29, 0.03), 0xe8c05a, { p: [0, 0.28, 0], r: FLAT }),
+]);
+export const makeFern = model([
+  ...around(7, 0, (a, i) => frond(0.3, a, LEAF[i % 2], 0.32, 0.5)),
+  ...around(4, 0.4, (a) => frond(0.42, a, LEAF[1], 0.2, 0.3)),
+], 0.02);
+const bloom = (color) => model([
+  ...around(5, 0.3, (a, i) => frond(0.16, a, LEAF[i % 2], 0.28, 0.3)),
+  ...[[0, 0.42, 0], [0.18, 0.32, 0.12], [-0.17, 0.34, 0.08]].flatMap(([x, y, z]) => [
+    part(tube(0.02, 0.02, y, 5), LEAF[0], { p: [x, y / 2, z] }), part(ball(0.1, 1), color, { p: [x, y, z], s: [1, 0.75, 1] }), part(ball(0.04, 1), 0xffe08a, { p: [x, y + 0.05, z + 0.06] }),
+  ]),
+], 0.02);
+export const makeBlooms = [bloom(0xd9485f), bloom(0xe58a2e), bloom(0xb45bc4)];
+export const makeMossRock = model([
+  part(new THREE.DodecahedronGeometry(0.34), OLD[1], { p: [0, 0.18, 0], s: [1.1, 0.8, 1] }),
+  part(ball(0.26, 1), MOSS, { p: [0.02, 0.36, 0], s: [1.15, 0.42, 1.05] }),
+]);
+// A tumbled-down kerb around the plaza, each piece one tile long.
+export const makeKerb = [
+  model([part(box(0.62, 0.34, 0.26), OLD[0], { p: [0.32, 0.17, 0] }), part(box(0.34, 0.26, 0.26), OLD[2], { p: [0.82, 0.13, 0] }), part(ball(0.13, 1), MOSS, { p: [0.3, 0.35, 0], s: [1.5, 0.4, 1] })], 0.022),
+  model([part(box(0.36, 0.24, 0.26), OLD[2], { p: [0.19, 0.12, 0] }), part(box(0.56, 0.38, 0.26), OLD[1], { p: [0.69, 0.19, 0] })], 0.022),
+  model([part(box(0.44, 0.3, 0.26), OLD[1], { p: [0.23, 0.15, 0] }), part(box(0.4, 0.16, 0.26), OLD[3], { p: [0.74, 0.08, 0], r: [0, 0.15, 0.08] }), ...vine(0.2, 0.15, 0.24, 0.3)], 0.022),
+];
+export const makeBrazier = model([
+  part(box(0.56, 0.16, 0.56), OLD[1], { p: [0, 0.08, 0] }), part(box(0.38, 0.62, 0.38), OLD[2], { p: [0, 0.45, 0] }),
+  part(tube(0.34, 0.2, 0.18, 10), OLD[0], { p: [0, 0.84, 0] }),
+], 0.025);
+// The stepped pyramid that looms behind the plaza, its stair facing +z.
+const TIERS = 5;
+export const makeTemple = model([
+  ...Array.from({ length: TIERS }, (_, i) => {
+    const w = 6.6 - i * 1.08;
+    return [
+      part(box(w, 0.62, w), OLD[i % 2 ? 1 : 0], { p: [0, i * 0.76 + 0.31, 0] }),
+      part(box(w + 0.16, 0.15, w + 0.16), OLD[3], { p: [0, i * 0.76 + 0.69, 0] }),
+      ...[-1, 1].map((s) => part(box(0.42, 0.28, 0.06), i % 2 ? 0x2f8f86 : 0xb4563c, { p: [s * w * 0.34, i * 0.76 + 0.33, w / 2 + 0.01] })),
+      part(ball(0.4, 1), MOSS, { p: [(i % 2 ? 1 : -1) * w * 0.42, i * 0.76 + 0.78, w * 0.42], s: [1.3, 0.3, 0.7] }),
+      ...vine((i % 2 ? -1 : 1) * w * 0.45, w / 2 + 0.09, 0.55, i * 0.76 + 0.72),
+    ];
+  }).flat(),
+  ...Array.from({ length: 13 }, (_, i) => part(box(1.4, 0.3 * (i + 1), 0.24), OLD[i % 2 ? 2 : 4], { p: [0, 0.15 * (i + 1), 3.72 - i * 0.2] })),
+  ...[-0.82, 0.82].map((x) => part(box(0.26, 0.5, 0.5), OLD[1], { p: [x, 0.25, 3.6] })),
+  part(box(1.9, 1.05, 1.5), OLD[2], { p: [0, 4.3, -0.1] }), part(box(0.62, 0.8, 0.06), 0x2a2a24, { p: [0, 4.18, 0.66] }),
+  part(box(2.2, 0.2, 1.8), OLD[3], { p: [0, 4.92, -0.1] }), part(box(1.3, 0.5, 0.3), OLD[1], { p: [0, 5.26, -0.1] }),
+  part(box(0.3, 0.3, 0.34), 0xf0b23c, { p: [0, 5.26, -0.08] }),
+], 0.035);
+
 const WEAR = {
   winter: { tree: [snowTree(0x3b6a52, 0x4b7d60), snowPine, snowPine] },
   graveyard: { tree: [deadTree(1), deadTree(-1)], crate: graves },
+  jungle: { tree: [palm(1), palm(-1), broadleaf], crate: [idol, urn], wall: mossy },
 };
 // The models for an obstacle in this terrain.
 export const obstacleModels = (type, terrain) => WEAR[terrain]?.[type] || makeObstacle[type];

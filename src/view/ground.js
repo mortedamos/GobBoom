@@ -84,6 +84,49 @@ function paintBrick(w, h, rnd, grid) {
   return c;
 }
 
+// Worn flagstones: one great slab to a tile, some cracked, some carved, with
+// moss creeping in from the joints.
+function paintFlags(w, h, rnd) {
+  const c = document.createElement('canvas');
+  c.width = w * PX;
+  c.height = h * PX;
+  const g = c.getContext('2d');
+  g.fillStyle = '#58663c';
+  g.fillRect(0, 0, c.width, c.height);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const X = x * PX;
+      const Y = y * PX;
+      const v = rnd() * 12 - 6 + ((x + y) % 2 ? -7 : 0);
+      g.fillStyle = `rgb(${151 + v} ${152 + v} ${122 + v})`;
+      g.fillRect(X + 3, Y + 3, PX - 6, PX - 6);
+      g.fillStyle = 'rgba(255,250,214,.16)';
+      g.fillRect(X + 3, Y + 3, PX - 6, 5);
+      g.lineWidth = 4;
+      if (rnd() < 0.13) {                      // a carved key pattern
+        g.strokeStyle = 'rgba(82,84,62,.5)';
+        g.strokeRect(X + 17, Y + 17, 62, 62);
+        g.beginPath();
+        [[30, 66], [30, 30], [66, 30], [66, 56], [44, 56], [44, 44], [54, 44]].forEach(([a, b], i) => (i ? g.lineTo(X + a, Y + b) : g.moveTo(X + a, Y + b)));
+        g.stroke();
+      } else if (rnd() < 0.2) {                // a crack
+        g.strokeStyle = 'rgba(74,78,56,.55)';
+        g.lineWidth = 2.5;
+        g.beginPath(); g.moveTo(X + 20 + rnd() * 40, Y + 4); g.lineTo(X + 34 + rnd() * 20, Y + 44); g.lineTo(X + 22 + rnd() * 50, Y + PX - 5); g.stroke();
+      }
+      for (let i = 0; i < 4; i++) {            // moss
+        if (rnd() < 0.45) continue;
+        g.fillStyle = rnd() > 0.5 ? 'rgba(98,138,62,.55)' : 'rgba(78,114,52,.5)';
+        const along = rnd() * PX;
+        const near = rnd() < 0.5 ? 5 : PX - 5;
+        const [mx, my] = i % 2 ? [along, near] : [near, along];
+        g.beginPath(); g.ellipse(X + mx, Y + my, i % 2 ? 9 + rnd() * 14 : 5 + rnd() * 5, i % 2 ? 5 + rnd() * 5 : 9 + rnd() * 14, 0, 0, 7); g.fill();
+      }
+    }
+  }
+  return c;
+}
+
 const GRASS = {
   base: [112, 163, 72], mottle: ['rgba(132,176,84,.16)', 'rgba(82,132,56,.14)'], line: 'rgba(160,190,118,.55)',
   blades: ['#456632', '#5b8840'], bladeChance: 0.7, specks: 0.22, speck: '#e2d5ab',
@@ -97,7 +140,12 @@ const GRAVE = {
   blades: ['#3d4a35', '#55603f'], bladeChance: 0.6, specks: 0.16, speck: '#cfc8b0',
 };
 
-// tufts: how thickly grass grows. pen: colour of the markers drawn on the ground.
+const JUNGLE = {
+  base: [74, 122, 58], mottle: ['rgba(112,150,66,.2)', 'rgba(38,80,46,.24)'], line: 'rgba(0,0,0,0)',
+  blades: ['#2f5c30', '#4b8a3a'], bladeChance: 0.85, specks: 0.2, speck: '#c98a4a',
+};
+
+// wild: how to paint the land outside, where that differs. tufts: how thickly grass grows. pen: colour of the markers drawn on the ground.
 export const LOOKS = {
   meadow: {
     paint: (...a) => paintEarth(...a, GRASS), sky: 0x5b8a3c, outer: 0xd2d8c4, tufts: 0.55, pen: 0xffe9a8, dirt: [0x6b4a35, 0x5b8840],
@@ -110,6 +158,10 @@ export const LOOKS = {
   graveyard: {
     paint: (...a) => paintEarth(...a, GRAVE), sky: 0x3f4a3c, outer: 0xa9b0b4, tufts: 0.4, pen: 0xf4e7b0, dirt: [0x4e4238, 0x5b6048],
     blade: [0.22, 0.2, 0.2], sun: [0xc4d2ff, 1.5], air: [0xc9d3f0, 0x5d5f80, 1.6], water: [0x3c5a4a, 0x6d8f68, 0x2b4238], bank: 0x4a4034,
+  },
+  jungle: {
+    paint: paintFlags, wild: (...a) => paintEarth(...a, JUNGLE), sky: 0x2f5a34, outer: 0xc6d2b4, tufts: 0.3, pen: 0xfff0a8, dirt: [0x8b8f74, 0x5f8a3a],
+    blade: [0.27, 0.45, 0.24], sun: [0xffe6b0, 2.1], air: [0xeaf6d8, 0x5f7a68, 1.7], water: [0x2b8a7c, 0x7accae, 0x1d675f], bank: 0x7f8468,
   },
   castle: {
     paint: paintBrick, sky: 0x7f9c86, outer: 0xb9cbc4, tufts: 0, pen: 0x2c3f78, dirt: [0x8f8aa2, 0xb3afc4],

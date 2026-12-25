@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { makeBanner } from './banners.js';
 import { groundTexture, LOOKS } from './ground.js';
 import {
-  makeBush, makeGrave, makeLowTower, makeObstacle, makeParapet, makePost, makeRailing, makeRock,
-  makeSnowBush, makeSnowRock, makeTower, makeWindow, obstacleModels,
+  makeBlooms, makeBrazier, makeBush, makeFern, makeGrave, makeKerb, makeLowTower, makeMossRock, makeObstacle, makeParapet,
+  makePost, makeRailing, makeRock, makeSnowBush, makeSnowRock, makeTemple, makeTower, makeWindow, obstacleModels,
 } from './models.js';
 
 export const YAW = THREE.MathUtils.degToRad(35);
@@ -43,7 +43,9 @@ export class Stage {
     const sun = new THREE.DirectionalLight(0xffedcf, 2.1);
     sun.position.set(-9, 16, 7);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    // Lighter work for phones.
+    this.small = matchMedia('(pointer: coarse)').matches;
+    sun.shadow.mapSize.setScalar(this.small ? 1024 : 2048);
     Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 45 });
     sun.shadow.bias = -0.0015;
     sun.shadow.normalBias = 0.03;
@@ -53,6 +55,8 @@ export class Stage {
     this.beyond = {};        // the ground outside, painted once for each terrain
     this.seed = 11;
     this.build(world);
+    this.frame = null;       // [top, bottom] of the space between touch controls, 0..1 down the screen
+    this.close = 1;          // pinched in, up to 2.5 times
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -138,7 +142,7 @@ export class Stage {
   // and the country far below.
   buildBeyond(world, rnd) {
     const castle = this.terrain === 'castle';
-    const map = this.beyond[this.terrain] ||= groundTexture(castle ? LOOKS.meadow : this.look, 12, 12, random(23), false);
+    const map = this.beyond[this.terrain] ||= groundTexture(castle ? LOOKS.meadow : { paint: this.look.wild || this.look.paint }, 12, 12, random(23), false);
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
     map.repeat.set(7, 7);
     const outer = new THREE.Mesh(new THREE.PlaneGeometry(84, 84), new THREE.MeshLambertMaterial({ map, color: this.look.outer }));
@@ -222,6 +226,8 @@ export class Stage {
       return p;
     };
     this.spots = [];
+    this.temple = null;
+    this.flames = [];
     // Where the river leaves the field nothing else may stand.
     this.streams = [...world.river.values()].flatMap(({ x, y }) => {
       const [X, Z] = [this.x(x), this.x(y) - this.mid];
@@ -240,12 +246,13 @@ export class Stage {
       }
       return;
     }
+    if (this.terrain === 'jungle') this.buildTemple(world, rnd, put);
     const fence = this.terrain === 'graveyard' ? makeRailing : makePost;
-    for (let i = 0; i < world.w; i++) for (const z of [-ez, ez]) put(fence, i - world.w / 2, z);
-    for (let i = 0; i < world.h; i++) for (const x of [-ex, ex]) put(fence, x, i + 1 - world.h / 2, true);
+    if (!this.temple) for (let i = 0; i < world.w; i++) for (const z of [-ez, ez]) put(fence, i - world.w / 2, z);
+    if (!this.temple) for (let i = 0; i < world.h; i++) for (const x of [-ex, ex]) put(fence, x, i + 1 - world.h / 2, true);
     const trees = obstacleModels('tree', this.terrain);
-    const [low, rock] = { winter: [makeSnowBush, makeSnowRock], graveyard: [null, makeRock] }[this.terrain] || [makeBush, makeRock];
-    const shrub = () => (low || makeGrave[Math.floor(rnd() * 3)])();
+    const [low, rock] = { winter: [makeSnowBush, makeSnowRock], graveyard: [null, makeRock], jungle: [makeFern, makeMossRock] }[this.terrain] || [makeBush, makeRock];
+    const shrub = () => (this.temple && rnd() < 0.3 ? makeBlooms[Math.floor(rnd() * 3)] : low || makeGrave[Math.floor(rnd() * 3)])();
     for (let tries = 0; tries < 900 && this.spots.length < 115; tries++) {
       const x = (rnd() - 0.5) * 34;
       const z = (rnd() - 0.5) * 34;
@@ -263,10 +270,30 @@ export class Stage {
     }
   }
 
+  // A broken kerb with a brazier at each corner, and a stepped pyramid behind,
+  // on whichever far side the river doesn't leave by.
+  buildTemple(world, rnd, put) {
+    const { ex, ez } = this;
+    const wet = (x, z) => this.streams.some(([a, b, flat]) => (flat ? a * x > 0 && Math.abs(x) >= ex && Math.abs(b - z) < 0.9 : b * z > 0 && Math.abs(z) >= ez && Math.abs(a - x) < 0.9));
+    const kerb = () => makeKerb[Math.floor(rnd() * makeKerb.length)];
+    for (let i = 0; i < world.w; i++) for (const z of [-ez, ez]) if (!wet(i + 0.5 - world.w / 2, z)) put(kerb(), i - world.w / 2, z);
+    for (let i = 0; i < world.h; i++) for (const x of [-ex, ex]) if (!wet(x, i + 0.5 - world.h / 2)) put(kerb(), x, i + 1 - world.h / 2, true);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+      put(makeBrazier, x * (ex + 0.25), z * (ez + 0.25));
+      this.flames.push([x * (ex + 0.25), 0.95, this.mid + z * (ez + 0.25)]);
+    }
+    const left = this.streams.some(([, b, flat]) => !flat && b < 0);
+    const at = left ? [-ex - 4.6, 0] : [0, -ez - 4.6];
+    put(makeTemple, ...at, left);
+    this.temple = { x: at[0], z: at[1], room: 4.1 };
+  }
+
   // Is there open ground here (a world position), outside the arena?
   isClear(x, z, room) {
     z -= this.mid;
     if (Math.abs(x) < this.ex + 0.9 && Math.abs(z) < this.ez + 0.9) return false;
+    const t = this.temple;
+    if (t && Math.abs(x - t.x) < t.room + room / 2 && Math.abs(z - t.z) < t.room + room / 2) return false;
     if (this.streams.some(([a, b, flat]) => (flat ? Math.abs(z - b) < 1.1 && x * a > 0 : Math.abs(x - a) < 1.1 && z * b > 0))) return false;
     return !this.spots.some((s) => Math.hypot(s[0] - x, s[1] - z) < room);
   }
@@ -283,7 +310,7 @@ export class Stage {
 
   resize() {
     const { innerWidth: w, innerHeight: h } = window;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.small ? 1.75 : 2));
     this.renderer.setSize(w, h, false);
     this.aspect = w / Math.max(1, h);
   }
@@ -302,8 +329,9 @@ export class Stage {
     const [lx, ly] = look || [0, 0];
     const right = lx * 1.3;
     const down = -ly * 1.1;
-    const wantX = goblin.x * 0.2 + Math.cos(YAW) * right + Math.sin(YAW) * down;
-    const wantZ = this.mid + (goblin.z - this.mid) * 0.2 - Math.sin(YAW) * right + Math.cos(YAW) * down;
+    const near = Math.max(0.2, 1.12 - 1 / this.close);       // zoomed in, it follows the goblin, but never far past the field's edge
+    const wantX = goblin.x * near + Math.cos(YAW) * right + Math.sin(YAW) * down;
+    const wantZ = this.mid + (goblin.z - this.mid) * near - Math.sin(YAW) * right + Math.cos(YAW) * down;
     const k = snap ? 1 : 1 - Math.exp(-dt * 4);
     this.focus.x += (wantX - this.focus.x) * k;
     this.focus.z += (wantZ - this.focus.z) * k;
@@ -318,12 +346,14 @@ export class Stage {
     const sx = Math.sin(t) * s + Math.sin(t * 1.7 + 1) * s * 0.5;
     const sy = Math.cos(t * 1.3) * s + Math.sin(t * 2.1) * s * 0.5;
     const c = this.camera;
-    const h = Math.max(this.fit.tall * 1.36, this.fit.wide / this.aspect) * this.zoom;
-    Object.assign(c, { top: h, bottom: -h, left: -h * this.aspect, right: h * this.aspect });
+    const [from, to] = this.frame || [0, 1];
+    const h = Math.max(this.fit.tall * (this.frame ? 1.2 : 1.36) / (to - from), this.fit.wide / this.aspect) * this.zoom / this.close;
+    const top = this.frame ? h * (from + to) : h;
+    Object.assign(c, { top, bottom: top - 2 * h, left: -h * this.aspect, right: h * this.aspect });
     c.position.copy(this.back).applyAxisAngle(UP, this.turn).multiplyScalar(45).add(this.focus);
     c.lookAt(this.focus);
     c.translateX(sx);
-    c.translateY(sy - h * 0.12);   // keep the field clear of the hotbar
+    c.translateY(sy - (this.frame ? 0 : h * 0.12));   // keep the field clear of the hotbar
     c.rotateZ(s * 0.05 * Math.sin(t * 0.9));
     c.updateProjectionMatrix();
     c.updateMatrixWorld();

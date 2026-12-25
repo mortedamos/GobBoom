@@ -1,6 +1,6 @@
 # GobBoom! design
 
-*Draft 5, 24 December 2026: four terrains, rivers, traps and new enemies. Steps 1 to 3 of the build order are playable. All numbers are starting points to tune by playing.*
+*Draft 5, 24 December 2026: five terrains, rivers, traps and new enemies. Steps 1 to 3 of the build order are playable. All numbers are starting points to tune by playing.*
 
 You are a goblin with too many explosives. Hop around a small, colorful battlefield, set up chain reactions, grab the gold, drink whatever the enemies drop, and buy worse ideas between rounds.
 
@@ -74,7 +74,7 @@ Paying at the end means the first kill in a long chain is worth as much as the l
 
 ## 6. Terrain and enemies
 
-Each round picks one of four terrains at random, or the start screen can fix one for the whole run:
+Each round picks one of five terrains at random, or the start screen can fix one for the whole run:
 
 | Terrain | What is different |
 |---|---|
@@ -82,6 +82,7 @@ Each round picks one of four terrains at random, or the start screen can fix one
 | **Castle** | Brick floor and far more walls. No trees or rivers. Parapets instead of a fence, and a sheer drop beyond them, with windows and banners on the walls. |
 | **Winter** | Snow and falling flakes. The river is frozen and can be walked on. |
 | **Graveyard** | Headstones instead of crates, bare trees, iron railings and mist. Enemies are undead versions with the same rules. |
+| **Jungle temple** | A mossy flagstone plaza below a stepped pyramid. Broken colonnades stand in for long walls, and jade idols and clay urns for crates. Palms, parrots, fireflies and burning braziers. |
 
 - **Rivers** cross about half the fields, except castles. Nobody can walk on water and bombs can't land in it, but shots and blasts cross it. Every river has two bridges.
 - **Bridges** break only when one chain lands 8 blast power on them, such as three Big Barrels. They are rebuilt after 14 turns.
@@ -176,7 +177,9 @@ The music is `audio/music/music.mp3` in the field and `level_between.mp3` in the
 ## 11. How it is built
 
 - three.js with Vite and plain JavaScript, running entirely in the browser.
-- The rules (grid, turns, fuses, chains, enemies, scoring) are kept separate from the graphics and sound. That allows automatic tests of chains, and makes touch controls easier to add later.
+- The rules (grid, turns, fuses, chains, enemies, scoring) are kept separate from the graphics and sound. That allows automatic tests of chains, and lets mouse and touch share the same rules.
+- **Touch:** touch or drag the field to aim, then tap the aimed spot again or press Throw. A four-arrow pad moves and its middle button stays put. Phones start zoomed in 1.5 times and tablets 1.15, and the view follows the goblin; pinching goes from the whole field to 3 times.
+- **Vibration:** blasts buzz longer the bigger they are and the longer the chain; being hurt, traps, payouts and going Kaput have their own patterns. It can be turned off, and iPhones don't support it in the browser. The layout adapts to phones and tablets either way up.
 - Explosives, enemies, drinks and rounds live in data files, so tuning and additions are simple.
 
 ## 12. Build order

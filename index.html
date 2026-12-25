@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#14171c">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>GobBoom!</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💣</text></svg>">
 </head>
@@ -22,10 +26,20 @@
   <div id="ouch"></div>
   <div id="banner"></div>
   <div id="chain" aria-live="off"></div>
-  <div id="prompt"><span></span><button id="stay">Stay put <kbd>Space</kbd></button></div>
+  <div id="prompt"><em></em><span></span><button id="stay">Stay put <kbd>Space</kbd></button></div>
   <nav id="hotbar" aria-label="Explosives"></nav>
+  <div id="pad" aria-label="Move">
+    <button data-move="a" aria-label="Move up and left"><svg viewBox="0 0 24 24" style="rotate:-58deg"><path d="M12 3l8 9h-5v9H9v-9H4z"/></svg></button>
+    <button data-move="w" aria-label="Move up and right"><svg viewBox="0 0 24 24" style="rotate:45deg"><path d="M12 3l8 9h-5v9H9v-9H4z"/></svg></button>
+    <button data-move="s" aria-label="Move down and left"><svg viewBox="0 0 24 24" style="rotate:-135deg"><path d="M12 3l8 9h-5v9H9v-9H4z"/></svg></button>
+    <button data-move="d" aria-label="Move down and right"><svg viewBox="0 0 24 24" style="rotate:122deg"><path d="M12 3l8 9h-5v9H9v-9H4z"/></svg></button>
+    <button id="padstay">Stay</button>
+  </div>
+  <button id="throw" disabled>Throw</button>
+  <button id="more" aria-label="Menu" aria-expanded="false" aria-controls="options"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <div id="options">
     <button id="mute" aria-pressed="false">Sound on</button>
+    <button id="buzz" aria-pressed="false" hidden>Vibration on</button>
     <button id="calm" aria-pressed="false">Full shake</button>
     <button id="reset">Restart</button>
     <button id="menu">Main menu</button>
@@ -34,11 +48,18 @@
     <div class="card">
       <h2 class="logo">Gob<i>Boom!</i></h2>
       <p>Every explosive set off by another adds to the multiplier. Nothing moves until you do. Each turn, throw a bomb if you like, then move one tile. Big red tiles are hit this turn, small ones later.</p>
-      <ul>
+      <ul class="bykeys">
         <li><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> Move one tile, ending your turn</li>
         <li><span><kbd>Space</kbd></span> Stay put, ending your turn</li>
         <li><span>Mouse</span> Aim, click to throw before you move</li>
         <li><span><kbd>1</kbd>–<kbd>6</kbd> or wheel</span> Switch explosive</li>
+      </ul>
+      <ul class="bytouch">
+        <li><span>Touch or drag</span> Aim on the field</li>
+        <li><span>Tap again</span> Throw there, before you move</li>
+        <li><span>Arrows</span> Move one tile, ending your turn</li>
+        <li><span>Stay</span> Stay put, ending your turn</li>
+        <li><span>Pinch</span> Zoom in and out</li>
       </ul>
       <fieldset id="terrain"><legend>Terrain</legend>
         <label><input type="radio" name="terrain" value="" checked><span>Random</span></label>
@@ -46,6 +67,7 @@
         <label><input type="radio" name="terrain" value="castle"><span>Castle</span></label>
         <label><input type="radio" name="terrain" value="winter"><span>Winter</span></label>
         <label><input type="radio" name="terrain" value="graveyard"><span>Graveyard</span></label>
+        <label><input type="radio" name="terrain" value="jungle"><span>Jungle Temple</span></label>
       </fieldset>
       <div class="row"><button class="main" data-play="clear">Clear ’Em Out<small>Beat every wave to win the round</small><em></em></button>
         <button class="main" data-play="survival">Last Goblin Standing<small>Survive 20 turns a round</small><em></em></button>

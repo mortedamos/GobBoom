@@ -74,7 +74,7 @@ export class Actors {
         v = this.add(o.id, kinds[o.id % kinds.length], 'obstacle');
         v.root.position.set(X(o.x), 0, X(o.y));
         if (o.type === 'tree') v.root.rotation.y = o.id * 1.7;
-        else if (o.type === 'crate' && world.terrain === 'graveyard') v.root.rotation.y = YAW;
+        else if (o.type === 'crate' && ['graveyard', 'jungle'].includes(world.terrain)) v.root.rotation.y = YAW;
       }
       this.pose(v, dt);
     }

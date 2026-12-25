@@ -4,7 +4,7 @@ You are a goblin with too many explosives. See [DESIGN.md](DESIGN.md) for the fu
 
 The game is turn-based: throw a bomb if you like, then move one tile. Then bombs and enemies take their turn.
 
-**Now playable:** build steps 1 to 3. Play Clear 'Em Out or Last Goblin Standing across four terrains and six kinds of enemy, with a shop between rounds, six explosives, seven drinks and high scores for each mode. You can also practice on dummies.
+**Now playable:** build steps 1 to 3. Play Clear 'Em Out or Last Goblin Standing across five terrains and six kinds of enemy, with a shop between rounds, six explosives, seven drinks and high scores for each mode. You can also practice on dummies.
 
 ## Play
 
@@ -20,6 +20,9 @@ Every push to `main` is tested, built and published to https://mortedamos.github
 | W A S D or arrows | Move one tile, ending your turn |
 | Space | Stay put, ending your turn |
 | Mouse, left click | Aim, throw (before you move) |
+| Touch or drag, then tap again or press Throw | Aim, throw on a touch screen |
+| On-screen arrows, Stay | Move or stay put on a touch screen |
+| Pinch | Zoom on a touch screen |
 | 1–6 or wheel | Switch explosive |
 | M | Sound on/off |
 

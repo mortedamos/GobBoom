@@ -10,9 +10,9 @@ const KINDS = {
   stag: { size: 1.75, foot: 14 / 128, run: 6, room: 1.1 },
   rabbit: { size: 0.62, foot: 8 / 128, run: 4.5, room: 0.7 },
 };
-const HERDS = { meadow: ['deer', 'deer', 'stag', 'rabbit', 'rabbit'], winter: ['stag', 'deer', 'rabbit'], graveyard: [], castle: [] };
-const FLOCKS = { meadow: 3, winter: 2, graveyard: 3, castle: 2 };
-const FEATHERS = { meadow: 0x6b5444, winter: 0xb5493a, graveyard: 0x23222a, castle: 0x8d92a3 };
+const HERDS = { meadow: ['deer', 'deer', 'stag', 'rabbit', 'rabbit'], winter: ['stag', 'deer', 'rabbit'], graveyard: [], castle: [], jungle: [] };
+const FLOCKS = { meadow: 3, winter: 2, graveyard: 3, castle: 2, jungle: 4 };
+const FEATHERS = { meadow: 0x6b5444, winter: 0xb5493a, graveyard: 0x23222a, castle: 0x8d92a3, jungle: [0xd8382f, 0x2f7fd0, 0x3fae49] };       // parrots
 
 export class Wildlife {
   constructor(stage, images) {
@@ -75,7 +75,8 @@ export class Wildlife {
   }
 
   bird(at) {
-    const root = makeBird(FEATHERS[this.terrain]);
+    const colors = [FEATHERS[this.terrain]].flat();
+    const root = makeBird(colors[Math.floor(R() * colors.length)]);
     root.position.set(at[0] + (R() - 0.5) * 0.9, at[2] || 0, at[1] + (R() - 0.5) * (at[2] ? 0.1 : 0.9));
     root.rotation.y = R() * 6;
     this.stage.scene.add(root);

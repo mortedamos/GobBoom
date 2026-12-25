@@ -68,7 +68,7 @@ export const OBSTACLES = {
 };
 
 // ---- terrain ----
-export const TERRAINS = ['meadow', 'castle', 'winter', 'graveyard'];     // one at random each round
+export const TERRAINS = ['meadow', 'castle', 'winter', 'graveyard', 'jungle'];     // one at random each round
 export const RIVER_CHANCE = 0.5;     // never in a castle
 export const BRIDGE_TOUGHNESS = 8;   // blast power one chain must land on it: three barrels, say
 export const BRIDGE_REBUILD = 14;    // turns

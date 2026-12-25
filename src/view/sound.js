@@ -156,8 +156,9 @@ export class Sound {
 
   // Muted by the player, or because the window isn't the one in use.
   get silent() { return this.muted || this.away; }
+  wake() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); }
   setMuted(m) { this.muted = m; this.level(); }
-  setAway(a) { this.away = a; this.level(); }
+  setAway(a) { this.away = a; if (!a) this.wake(); this.level(); }
   level() {
     if (!this.ctx) return;
     this.master.gain.setTargetAtTime(this.silent ? 0 : 0.75, this.ctx.currentTime, 0.02);
@@ -299,7 +300,7 @@ export class Sound {
 // Shift the pitch of every effect a little each time it plays. One shift covers
 // the whole effect, so chords stay chords.
 for (const name of Object.getOwnPropertyNames(Sound.prototype)) {
-  if (/^(constructor|silent|setAway|level|start|playMusic|setSong|loadBooms|clip|setMuted|env|tone|hiss|setFizz)$/.test(name)) continue;
+  if (/^(constructor|silent|setAway|wake|level|start|playMusic|setSong|loadBooms|clip|setMuted|env|tone|hiss|setFizz)$/.test(name)) continue;
   const play = Sound.prototype[name];
   Sound.prototype[name] = function varied(...args) {
     const before = this.pitch;
