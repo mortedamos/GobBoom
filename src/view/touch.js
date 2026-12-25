@@ -33,6 +33,13 @@ export class Touch {
         b.blur();
       });
     }
+    // Touching anywhere else puts the menu away, without also aiming or moving.
+    document.body.addEventListener('pointerdown', (e) => { if (e.target === document.body) this.showMore(false); });
+    $('#how').addEventListener('click', (e) => {
+      const open = $('#start .card').classList.toggle('howto');
+      e.currentTarget.setAttribute('aria-expanded', open);
+      if (open) $('#start p').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    });
     $('#more').addEventListener('click', (e) => { this.showMore(!document.body.classList.contains('more')); e.currentTarget.blur(); });
     $('#options').addEventListener('click', () => this.showMore(false));
   }
@@ -117,7 +124,7 @@ export class Touch {
       this.world = world;
       this.drop();
       // Phones start closer in; a pinch overrides that from then on.
-      this.stage.close = this.chosen || (Math.min(innerWidth, innerHeight) < 600 ? 1.5 : 1.15);
+      this.stage.close = this.chosen || (Math.min(innerWidth, innerHeight) < 600 ? 1.8 : 1.15);
       // Fit the field between the controls. On its side, the top corners are free.
       const y = (q, edge) => $(q).getBoundingClientRect()[edge] / innerHeight;
       const tall = innerHeight > innerWidth;

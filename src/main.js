@@ -1,3 +1,4 @@
+import '@fontsource/lilita-one';
 import './style.css';
 import * as THREE from 'three';
 import { World } from './sim/world.js';
@@ -291,7 +292,7 @@ const react = {
   woreOff({ drink }) { hud.floater(`${DRINKS[drink].name} wears off`, goblin.pos.x, 1.7, goblin.pos.z, 0xb9b3c4, 0.7); },
   heal({ amount }) { hud.floater(`+${amount} heart${amount > 1 ? 's' : ''}`, goblin.pos.x, 1.8, goblin.pos.z, 0xe58a9a, 0.9); },
   arrived({ enemy }) { fx.poof(stage.x(enemy.x), stage.x(enemy.y), 0xffffff, 6); sound.thud(); },
-  windup({ enemy }) { ({ knight: () => sound.neigh(), dwarf: () => sound.cock(), wizard: () => sound.cast(), archer: () => sound.draw(), longbow: () => sound.draw() })[enemy.type]?.(); },
+  windup({ enemy }) { ({ knight: () => sound.hooves(), dwarf: () => sound.cock(), wizard: () => sound.cast(), archer: () => sound.draw(), longbow: () => sound.draw() })[enemy.type]?.(); },
   gallop({ enemy }) { sound.gallop(); fx.dust(stage.x(enemy.fromX), stage.x(enemy.fromY), 5); },
   crash({ x, y }) {
     sound.crash();

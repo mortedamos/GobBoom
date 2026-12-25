@@ -249,8 +249,9 @@ export class Sound {
   }
   musket() { if (this.clip('musket', 0.6)) return; this.hiss('highpass', 2500, 700, 0.5, 0.09, { echo: true }); this.tone('square', 210, 50, 0.22, 0.12); this.hiss('lowpass', 1500, 200, 0.4, 0.25, { echo: true }); }
   cock() { this.hiss('bandpass', 2600, 2600, 0.25, 0.03, { q: 6 }); this.hiss('bandpass', 1700, 1700, 0.25, 0.04, { delay: 0.11, q: 6 }); }
-  neigh() { if (this.clip('horse', 0.4, 1, 1.3)) return; for (let i = 0; i < 7; i++) this.tone('sawtooth', 900 - i * 55 + (i % 2) * 160, 760 - i * 60, 0.06, 0.07, { delay: i * 0.055 }); }
-  gallop() { this.tone('sine', 130, 55, 0.26, 0.07); this.hiss('lowpass', 700, 200, 0.12, 0.05); }
+  // A knight's horse: hooves shifting as it readies, then faster in the charge.
+  hooves() { this.clip('hooves', 0.3, 1.15, 1.2); }
+  gallop() { this.clip('hooves', 0.36, 1.7, 0.9); this.tone('sine', 130, 55, 0.2, 0.07); }
   crash() { if (this.clip('clash', 0.45)) return; for (let i = 0; i < 5; i++) this.tone('square', 500 + Math.random() * 1400, 300, 0.06, 0.18, { delay: i * 0.03, echo: true }); this.hiss('lowpass', 1200, 150, 0.5, 0.2); }
   cast() { if (this.clip('cast', 0.3, 1, 1.4)) return; for (let i = 0; i < 6; i++) this.tone('sine', 380 * 1.19 ** i, 400 * 1.19 ** i, 0.07, 0.3, { delay: i * 0.09, echo: true }); }
   fireball() { if (this.ctx && this.clip('fireball', 0.9, 1)) return; this.hiss('lowpass', 1800, 110, 0.7, 0.5, { echo: true }); this.tone('sawtooth', 300, 45, 0.2, 0.4); }

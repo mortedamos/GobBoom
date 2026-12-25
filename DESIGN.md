@@ -146,7 +146,7 @@ Rounds get harder by adding more enemies, new mixes and shorter gaps, not by giv
 - **Fixed isometric camera** that shows the whole field, leans slightly toward the goblin and the pointer, turns up to 0.5° with the pointer, shakes with blasts (more tiles and longer chains shake harder), and widens for long chains.
 - **Characters** are painted sprites from Kingdom Marches standing upright in the 3D scene. **Terrain, obstacles, explosives and explosions** are real 3D, with flat bright shading and dark outlines to match the sprites.
 - **Everything follows the Kingdom Marches style:** flat olive grass with dark tufts, clumped deep-green trees, pale lavender brickwork, weathered wood, dull gold, flat shading and dark outlines. Explosions are the brightest thing on screen.
-- **Menus** use its slate panels, antique gold, Cinzel lettering and the orc frame with its row of teeth.
+- **Menus** have their own look instead: flat plum panels with round corners, Lilita One lettering, and goblin green for the main buttons.
 - The goblin is small, about 60% of its first size. Every 6 to 11 seconds while you think, it dances, twirls, cartwheels, moonwalks, juggles explosives or stands on its head, and it nods off after 75 seconds. Gentle shake reduces this to a small sway.
 - A gold ring under the goblin makes it easy to find on the grass.
 - **Explosions** combine a white flash, a fireball that burns from white through orange to soot, a shockwave ring, billowing smoke, flying debris, scorched ground that smokes for a few seconds, and a very brief freeze on impact. Each explosive has its own color.
@@ -178,7 +178,7 @@ The music is `audio/music/music.mp3` in the field and `level_between.mp3` in the
 
 - three.js with Vite and plain JavaScript, running entirely in the browser.
 - The rules (grid, turns, fuses, chains, enemies, scoring) are kept separate from the graphics and sound. That allows automatic tests of chains, and lets mouse and touch share the same rules.
-- **Touch:** tap an explosive to pick it up, which marks every tile it can be thrown to, then tap a marked tile to throw. Holding a finger down previews the blast, and sliding off the marked tiles cancels. Tapping the explosive again puts it away. A four-arrow pad moves and its middle button stays put. Phones start zoomed in 1.5 times and tablets 1.15, and the view follows the goblin; pinching goes from the whole field to 3 times.
+- **Touch:** tap an explosive to pick it up, which marks every tile it can be thrown to, then tap a marked tile to throw. Holding a finger down previews the blast, and sliding off the marked tiles cancels. Tapping the explosive again puts it away. A four-arrow pad moves and its middle button stays put. Phones start zoomed in 1.8 times and tablets 1.15, and the view follows the goblin; pinching goes from the whole field to 3 times.
 - **Full screen:** touch devices have a button for it on the start screen and during play. iPhones don't allow it in the browser, so there it explains adding the game to the Home Screen.
 - **Vibration:** blasts buzz longer the bigger they are and the longer the chain; being hurt, traps, payouts and going Kaput have their own patterns. It can be turned off, and iPhones don't support it in the browser. The layout adapts to phones and tablets either way up.
 - Explosives, enemies, drinks and rounds live in data files, so tuning and additions are simple.

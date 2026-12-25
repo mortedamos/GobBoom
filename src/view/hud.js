@@ -175,7 +175,7 @@ export class Hud {
   drinkList(drinks) {
     const list = Object.entries(drinks).map(([id, left]) => {
       const turns = Math.min(left, DRINK_TURNS);
-      return `<li><span class="wait" style="transform:scaleY(${turns / DRINK_TURNS})"></span><img alt="" src="${this.icons[`drink-${id}`]}"><div><strong>${DRINKS[id].name}</strong><small>${DRINKS[id].blurb} \u00b7 ${turns} turn${turns > 1 ? 's' : ''}</small></div></li>`;
+      return `<li><span class="wait" style="transform:scaleX(${turns / DRINK_TURNS})"></span><img alt="" src="${this.icons[`drink-${id}`]}"><div><strong>${DRINKS[id].name}</strong><small>${DRINKS[id].blurb} \u00b7 ${turns} turn${turns > 1 ? 's' : ''}</small></div></li>`;
     }).join('');
     const party = Object.keys(drinks).length >= PARTY ? '<li class="party"><div><strong>Beverage Goblin!</strong><small>Chains +2 a link, an extra throw a turn</small></div></li>' : '';
     return party + list;
@@ -205,7 +205,7 @@ export class Hud {
       b.disabled = sold || world.gold < price;
       b.classList.toggle('sold', sold);
       b.querySelector('.own').textContent = sold ? 'Yours!' : kind === 'drink'
-        ? (pushedOut && !world.drinking(id) ? `Replaces ${pushedOut}` : `Lasts ${DRINK_TURNS} turns`) : `Unlocks for round ${world.round + 1}`;
+        ? (pushedOut && !world.drinking(id) ? `Replaces ${pushedOut}` : `Lasts ${DRINK_TURNS} turns`) : `For round ${world.round + 1}`;
     }
     $('#bar').innerHTML = this.drinkList(world.drinks);
     $('#bar').hidden = !active.length;
