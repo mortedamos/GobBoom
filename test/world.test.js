@@ -108,10 +108,10 @@ test('a Gob Bomb goes off at the end of the next turn, in a plus', () => {
 });
 
 test('aim stays in range and slides back off occupied tiles', () => {
-  const w = new World(['G...T...........']);
+  const w = new World(['G..T............']);
   assert.equal(w.aim('barrel', 15, 0).x, THROW_RANGE);
-  assert.equal(w.aim('gob', 15, 0).x, THROW_RANGE - 1);     // Gob Bombs fall a tile shorter
-  assert.equal(w.aim('gob', 4, 0).x, 5);                    // the far side of the tree is safer
+  assert.equal(w.aim('gob', 15, 0).x, THROW_RANGE - 2);     // Gob Bombs fall two tiles shorter
+  assert.equal(w.aim('gob', 3, 0).x, 4);                    // the far side of the tree is safer
   assert.deepEqual([w.aim('barrel', 0, 0).x, w.aim('barrel', 0, 0).y], [1, 0]);
   assert.deepEqual(w.aim('rocket', 9, 0).dir, [1, 0]);
 });

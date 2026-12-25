@@ -23,7 +23,7 @@ Each round has a new field, about as big as 12×12 tiles but anywhere from squar
 
 ## 2. Throwing
 
-- The mouse picks a target tile up to 6 tiles away, or 5 for a Gob Bomb. A bomb can't land on an enemy, so it slides to the nearest free tile. The grid shows the exact tiles the blast will cover.
+- The mouse picks a target tile up to 6 tiles away, or 4 for a Gob Bomb. A bomb can't land on an enemy, so it slides to the nearest free tile. The grid shows the exact tiles the blast will cover.
 - Left click throws. Keys 1–6 or the mouse wheel switch explosives.
 - Throwing comes before moving, so you can throw and step away.
 

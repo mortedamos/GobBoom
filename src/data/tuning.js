@@ -23,7 +23,7 @@ export const FLING_TILES = 2;
 // The order here is the order of the hotbar.
 export const EXPLOSIVES = {
   gob: {
-    name: 'Gob Bomb', shape: 'cross', reach: 1, power: 1, range: 5,
+    name: 'Gob Bomb', shape: 'cross', reach: 1, power: 1, range: 4,
     fuse: 2, recharge: 2, tint: 0xf07c1e,
     blurb: 'Small plus · 2 turns',
   },

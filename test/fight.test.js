@@ -134,10 +134,10 @@ test('bombs cannot land on an enemy', () => {
 });
 
 test('a bomb thrown as a dwarf starts aiming goes off before it fires', () => {
-  const [w, d] = fight(['G......', '.......'], ['dwarf', 4, 0]);
+  const [w, d] = fight(['G......', '.......'], ['dwarf', 3, 0]);
   turn(w);
   assert.equal(d.state, 'windup');
-  w.throwNow('gob', 4, 1);
+  w.throwNow('gob', 3, 1);
   const e = turns(w, 2);
   assert.equal(of(e, 'enemyHit').length, 1);
   assert.equal(of(e, 'shot').length, 0);
