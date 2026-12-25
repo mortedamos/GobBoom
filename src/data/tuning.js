@@ -105,9 +105,9 @@ export const ROUND_END = 2.2;        // seconds to enjoy the last boom before th
 // ---- drinks ----
 export const DRINK_TURNS = 15;
 export const MEAD_EVERY = 5;         // turns between Hearty Mead's hearts
-export const MAX_DRINKS = 3;         // at once; another pushes out the oldest
-export const DRINK_CHANCE = 1 / 7;
-export const DRINK_DROUGHT = 6;      // after this many dry enemies the next one always drops
+export const MAX_DRINKS = 3;         // at once; another takes the place of the oldest, if the player agrees
+export const DRINK_CHANCE = 1 / 4;
+export const DRINK_DROUGHT = 3;      // after this many dry enemies the next one always drops
 export const PARTY = 3;              // drinks at once for Beverage Goblin
 export const DRINKS = {
   gold: { name: 'Liquid Gold', blurb: 'Double gold', tint: 0xe0a92e },

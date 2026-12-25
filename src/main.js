@@ -77,6 +77,11 @@ function choose(id) {
 }
 window.addEventListener('keydown', (e) => {
   if (!playing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (world.offer) {
+    if (e.code === 'KeyE' || e.code === 'KeyQ' || e.code === 'Escape') world.answer(e.code === 'KeyE');
+    else if (e.code === 'Space' || KEYS[e.code]) e.preventDefault();
+    return;
+  }
   if (KEYS[e.code]) {
     e.preventDefault();
     if (e.repeat) return;
@@ -174,6 +179,7 @@ $('#goods').addEventListener('click', (e) => {
   if (world.buy(id)) sound.buy(); else sound.nope();
   hud.updateShop(world);
 });
+for (const [q, yes] of [['#swapyes', true], ['#swapno', false]]) $(q).addEventListener('click', (e) => { e.currentTarget.blur(); world.answer(yes); });
 $('#next').addEventListener('click', () => {
   $('#shop').hidden = true;
   document.activeElement?.blur();
@@ -268,6 +274,7 @@ const react = {
   retreat({ enemy }) { if (enemy.state !== 'arrive') fx.poof(stage.x(enemy.x), stage.x(enemy.y), 0xd8d0e8); },
   shop() { hud.openShop(world); sound.shop(); sound.setSong('shop'); },
   bottle() { sound.clink(); },
+  offer() { sound.clink(); haptics.buzz(25); },
   drink({ bottle, lost, party }) {
     const { name, tint } = DRINKS[bottle.type];
     sound.gulp();

@@ -112,7 +112,7 @@ Each round picks one of five terrains at random, or the start screen can fix one
 ## 7. Gold and drinks
 
 - Coin piles stay where enemies fell. Hop over one to collect it. Piles blink and vanish after 15 turns, which pulls you into danger.
-- About 1 enemy in 7 drops a drink, and at most 6 in a row drop nothing. It is usually a drink you aren't already on.
+- About 1 enemy in 4 drops a drink, and at most 3 in a row drop nothing. It is usually a drink you aren't already on.
 
 | Drink | Effect for 15 turns |
 |---|---|
@@ -125,7 +125,7 @@ Each round picks one of five terrains at random, or the start screen can fix one
 | **Trow Tonic** | A treasure trow runs out and fetches gold within 3 tiles of you |
 
 - Drinking the same drink again resets its 15 turns. Time in the shop doesn't count.
-- Only three drinks work at once. A fourth replaces the oldest.
+- Only three drinks work at once. Picking up a fourth pauses the game and asks whether to swap it for the oldest. A drink turned down stays on the ground. Drinks left at the end of a round are offered the same way, and the shop says which drink a purchase would replace.
 - Each drink's tile on screen is filled to show the turns left.
 - **Beverage Goblin:** with any three drinks active, each chain step adds +2 instead of +1, and you get an extra throw each turn. The goblin wobbles and hiccups bubbles.
 - There are seven drinks so that Beverage Goblin doesn't need one exact set.

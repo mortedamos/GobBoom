@@ -41,6 +41,7 @@ export class Hud {
   showBest() { $('#best').textContent = `Best chain ×${this.best}`; }
 
   update(dt, world, touch) {
+    this.updateSwap(world);
     const gap = world.score - this.shown;
     if (gap) this.shown = Math.abs(gap) < 2 ? world.score : this.shown + gap * (1 - Math.exp(-dt * 9));
     $('#score').textContent = Math.round(this.shown).toLocaleString('en-US');
@@ -151,6 +152,22 @@ export class Hud {
     if (key === this.lastDrinks) return;
     this.lastDrinks = key;
     $('#drinks').innerHTML = this.drinkList(world.drinks);
+  }
+
+  // Shown for as long as the world is waiting for an answer.
+  updateSwap(world) {
+    if (world.offer === this.lastOffer) return;
+    this.lastOffer = world.offer;
+    $('#swap').hidden = !world.offer;
+    if (!world.offer) return;
+    const { bottle: { type }, lost } = world.offer;
+    const left = world.drinks[lost];
+    [[type, `${DRINKS[type].blurb} \u00b7 ${DRINK_TURNS} turns`], [lost, `${DRINKS[lost].blurb} \u00b7 ${left} turn${left > 1 ? 's' : ''} left`]].forEach(([id, words], i) => {
+      const side = document.querySelectorAll('.trade > div')[i];
+      side.querySelector('img').src = this.icons[`drink-${id}`];
+      side.querySelector('strong').textContent = DRINKS[id].name;
+      side.lastElementChild.textContent = words;
+    });
   }
 
   drinkList(drinks) {

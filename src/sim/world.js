@@ -53,6 +53,7 @@ export class World {
     this.round = 0;
     this.drinks = {};        // turns left for each active drink
     this.bottles = [];       // drinks lying on the ground
+    this.offer = null;       // { bottle, lost }: one drink too many, so everything waits for answer()
     this.dry = 0;
     this.quickBonus = 0;
     this.foes = new Enemies(this);
@@ -135,9 +136,10 @@ export class World {
       this.swept = true;
       this.endTimer = T.ROUND_END / 2;
       for (const c of this.coins) this.takeCoins(c);
-      for (const b of this.bottles) this.drink(b);
       this.coins = [];
-      this.bottles = [];
+    } else if (this.swept && this.bottles.length) {
+      const b = this.bottles.shift();
+      if (!b.asked) this.pickUp(b);
     } else if (this.swept && this.endTimer <= 0) {
       this.phase = 'shop';
       this.stock();
@@ -210,6 +212,29 @@ export class World {
       this.emit('woreOff', { drink: id });
     }
     this.ammo.gob = Math.min(this.capacity('gob'), this.ammo.gob);
+  }
+
+  // With as many drinks as a goblin can hold, a new kind means giving up the
+  // oldest, so ask first. Returns whether the bottle has been drunk.
+  pickUp(bottle) {
+    const active = Object.keys(this.drinks);
+    if (active.length < T.MAX_DRINKS || this.drinking(bottle.type)) { this.drink(bottle); return true; }
+    this.offer = { bottle, lost: active[0] };
+    this.queued = this.pendingThrow = null;
+    this.emit('offer', this.offer);
+    return false;
+  }
+
+  // A bottle turned down stays where it is, and isn't offered again until the
+  // goblin has stepped away from it.
+  answer(yes) {
+    if (!this.offer) return;
+    const { bottle } = this.offer;
+    this.offer = null;
+    if (yes) {
+      this.bottles = this.bottles.filter((b) => b !== bottle);
+      this.drink(bottle);
+    } else bottle.asked = true;
   }
 
   drink(bottle) {
@@ -332,10 +357,10 @@ export class World {
 
   // ---- player input ----
   // A direction, or null to stay put. Either one ends the turn.
-  press(dir) { if (!this.over && this.phase === 'play') this.queued = { dir, wait: T.INPUT_BUFFER }; }
+  press(dir) { if (!this.over && !this.offer && this.phase === 'play') this.queued = { dir, wait: T.INPUT_BUFFER }; }
   stay() { this.press(null); }
   select(type) { if (this.unlocked.includes(type)) this.selected = type; }
-  requestThrow(x, y) { this.pendingThrow = { type: this.selected, x, y, wait: T.INPUT_BUFFER }; }
+  requestThrow(x, y) { if (!this.offer) this.pendingThrow = { type: this.selected, x, y, wait: T.INPUT_BUFFER }; }
 
   readyToThrow(type) {
     return this.myTurn && this.throws > 0 && this.ammo[type] > 0;
@@ -621,9 +646,11 @@ export class World {
       return false;
     });
     this.bottles = this.bottles.filter((b) => {
-      if (!here(b)) return true;
-      this.drink(b);
-      return false;
+      if (!here(b)) { b.asked = false; return true; }
+      if (b.asked || this.offer) return true;
+      // Ask only once everything is still.
+      if (Object.keys(this.drinks).length >= T.MAX_DRINKS && !this.drinking(b.type) && !this.settled) return true;
+      return !this.pickUp(b);
     });
   }
 
@@ -696,14 +723,15 @@ export class World {
   // Nothing is still moving or exploding.
   get settled() { return this.goblin.mode === 'idle' && !this.liveChains.size && this.foes.still; }
   get flying() { return this.bombs.some((b) => b.state === 'flying'); }
-  get myTurn() { return this.phase === 'play' && !this.over && this.stage === 'plan' && this.settled; }
+  get myTurn() { return this.phase === 'play' && !this.over && this.stage === 'plan' && !this.offer && this.settled; }
 
   // Time only plays animations. Turns move on when everything has settled.
   update(dt) {
-    if (this.phase === 'shop') return;
+    if (this.phase === 'shop' || this.offer) return;
     this.updateGoblin(dt);
     this.foes.animate(dt);
     this.collect();
+    if (this.offer) return;
     this.fetch(dt);
     for (const b of [...this.bombs]) {
       if (b.state === 'armed' || (b.timer -= dt) > 0) continue;

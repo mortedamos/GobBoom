@@ -6,6 +6,7 @@ export function settle(w, dt = 1 / 60) {
   for (let i = 0; i < 6000; i++) {
     w.update(dt);
     events.push(...w.drain());
+    if (w.offer) w.answer(true);        // tests about being asked call update() themselves
     if ((w.myTurn && !w.queued && !w.flying) || w.phase === 'shop' || (w.over && !w.liveChains.size)) return events;
   }
   throw new Error(`stuck in ${w.phase}/${w.stage}`);

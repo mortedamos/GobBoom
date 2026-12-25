@@ -155,6 +155,51 @@ test('three drinks at most: another pushes out the oldest', () => {
   assert.ok(w.party);
 });
 
+test('a fourth drink asks before it replaces the oldest, and can be left alone', () => {
+  const step = (w) => { for (let i = 0; i < 90 && !w.offer; i++) w.update(1 / 60); };
+  const w = quiet();
+  give(w, 'boom', 'stout', 'gold');
+  w.bottles.push({ id: 91, type: 'mead', x: 1, y: 0, left: 9 });
+  w.press([1, 0]); step(w);
+  assert.deepEqual([w.offer.bottle.type, w.offer.lost], ['mead', 'boom']);
+  const { turn: now } = w;
+  assert.equal(w.myTurn, false);
+  w.press([1, 0]); w.requestThrow(4, 0);
+  for (let i = 0; i < 60; i++) w.update(1 / 60);              // nothing moves until it is answered
+  assert.deepEqual([w.turn, w.goblin.x, w.queued, w.pendingThrow], [now, 1, null, null]);
+  w.answer(false);
+  step(w);
+  assert.equal(w.offer, null);
+  assert.deepEqual(Object.keys(w.drinks), ['boom', 'stout', 'gold']);
+  assert.equal(w.bottles.length, 1);
+  assert.equal(w.turn, now + 1);
+  w.press([1, 0]); step(w); w.press([-1, 0]); step(w);         // away and back again
+  assert.equal(w.offer.bottle.type, 'mead');
+  w.answer(true);
+  assert.deepEqual(Object.keys(w.drinks), ['stout', 'gold', 'mead']);
+  assert.equal(w.bottles.length, 0);
+  // More of something already active never needs asking about.
+  w.bottles.push({ id: 92, type: 'gold', x: 1, y: 1, left: 9 });
+  settle(w); w.press([0, 1]); step(w);
+  assert.equal(w.offer, null);
+  assert.equal(w.bottles.length, 0);
+});
+
+test('drinks left at the end of a round are offered one by one before the shop', () => {
+  const w = quiet();
+  give(w, 'boom', 'stout', 'gold');
+  w.bottles.push({ id: 91, type: 'mead', x: 8, y: 2, left: 9 }, { id: 92, type: 'cider', x: 7, y: 2, left: 9 });
+  w.endRound();
+  const asked = [];
+  for (let i = 0; i < 600 && w.phase !== 'shop'; i++) {
+    w.update(1 / 60);
+    if (w.offer) { asked.push(w.offer.bottle.type); w.answer(asked.length === 2); }
+  }
+  assert.equal(w.phase, 'shop');
+  assert.deepEqual(asked, ['mead', 'cider']);
+  assert.deepEqual(Object.keys(w.drinks), ['stout', 'gold', 'cider']);
+});
+
 test('cider gives a second move and punch a second throw, from the turn they are drunk', () => {
   const w = quiet();
   give(w, 'cider');
