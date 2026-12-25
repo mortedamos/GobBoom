@@ -1,2 +1,5 @@
 node_modules/
 dist/
+
+# Unused music sketches, kept locally
+audio/*motif*
