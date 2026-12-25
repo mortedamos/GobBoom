@@ -163,7 +163,7 @@ Each round picks one of seven terrains at random, or the start screen can fix on
 
 ## 8. The goblins
 
-After picking Clear 'Em Out, Last Goblin Standing or Practice, the player chooses a goblin. All eight are available from the start, and the last one picked is remembered. Everything about them is in `src/data/goblins.js`.
+After picking Clear 'Em Out or Last Goblin Standing, the player chooses a goblin. All eight are available from the start, and the last one picked is remembered. Everything about them is in `src/data/goblins.js`.
 
 | Goblin | Main talent | Second talent |
 |---|---|---|
@@ -192,15 +192,39 @@ After picking Clear 'Em Out, Last Goblin Standing or Practice, the player choose
 Both modes are a series of rounds with a shop between them. Losing all hearts ends the run. High scores are saved separately for each mode, in the browser.
 
 - **Last Goblin Standing (survival):** each round lasts 20 turns and enemies keep arriving. The aim is the highest score.
-- **Clear 'Em Out (defeat everyone):** each round has 2–3 waves. Each wave has an area of its own (see below). Clear them all to finish. Waves stop growing at 11 enemies. Finishing in few turns pays up to 30 bonus gold.
+- **Clear 'Em Out (defeat everyone):** each round has 2–3 waves. Each wave has an area of its own (see below). Clear them all, then beat the boss (below) to finish. Waves stop growing at 11 enemies. Finishing in few turns pays up to 30 bonus gold.
 - **Puzzle:** no enemies, no hearts and no shop. Each arena comes with a few bombs, and every obstacle has to go.
   - Puzzles never run out. Each is built around the blast shapes of the bombs it gives: crates along a cross, trees in a row for a rocket, thickets for a Firepot, walls round a barrel that something else must light.
   - The generator then plays its own answer by the real rules, and throws the puzzle away if that fails. So every puzzle can be solved, though often in more than one way.
+  - On top of the bombs its answer needs, each puzzle gives spares for mistakes: a Gob Bomb, and from puzzle 4 also a second of something in the kit.
+  - About 1 obstacle in 16 hides another bomb of a kind in the kit, at most 2 in a puzzle. It drops when the obstacle is destroyed and waits there until the goblin walks over it. Being out of bombs doesn't lose while one can still be reached. The hiding places are part of the puzzle, so trying again finds them in the same spots.
   - Bombs don't come back and nothing regrows. There's no turn limit.
   - Running out of bombs loses, and so does one hit from your own blast. **Try again** resets the same puzzle and the score you came in with.
   - Chains score as usual, and the best five runs are kept. Only solved puzzles count.
   - It starts with Gob Bombs alone. Cross Crackers join at puzzle 2, rockets at 3, barrels at 4, powder kegs at 5 and Firepots at 6. The terrain changes every three puzzles.
-- **Gates:** every arena has a gate in one of its two far walls. Once a wave is beaten the goblin runs up to it, blows it open (laughing about it half the time) and dashes through into the next area: the same terrain in a different shape, entered from the opposite side past the wreck of the gate. Gold and drinks left behind are collected first, and every bomb is ready again. The last wave's gate leads to the shop, as does the one at the end of a survival round. Pressing a key or clicking hurries the scene along.
+- **Bosses:** each Clear 'Em Out round ends with one of the other goblins, alone in an area of its own. It is never the one you are playing, and none comes back until you have met the rest. A boss throws the same bombs you do, dodges some of what it can see coming, and shows every attack a turn before it lands. It never throws one you couldn't step out of.
+  - Health is 4 plus 1.5 a round, up to 15, and less for the trickier ones. A bar at the top shows it. Only a blast of power 3 staggers a boss, a dazzle lasts 2 turns at most, and it stays a sheep for 2. Water costs it 2 hearts instead of drowning it.
+  - From round 3 all its bombs go off the very next turn. From round 5 the slower ones throw more often.
+  - Beating one is worth 500 points, 25 gold and a drink. It counts as three enemies toward the quick bonus. It then sits and cries until you leave.
+  - Everything worth tuning is in `src/data/bosses.js`. `node test/bosses.mjs 25 4` plays every fight 25 times with a player who doesn't look 4 times in 10.
+
+| Boss | How it fights |
+|---|---|
+| Captain Mumbleypeg | Closes in and steals gold from 2 tiles away; beating her returns it double. Fires Skewer Rockets down a line |
+| Bishop Stabscotch | Calls down holy bolts on several tiles at once. Drinks to heal a heart, up to 3 times, and his gods save him once with 2 hearts. His halo shows whether they still will |
+| Laurel Ipsum | Her glitter and Fireworks can cost you your next throw, never twice running. Flits away when you get close |
+| Mr. Pilcrow | Leaves Big Barrels about, then sets them off by remote |
+| Professor Plumbbob | Hardly dodges. Shrugs off half of all blasts and all fire, leaves fires behind, and now and then throws two at once |
+| Spooncroft | Throws two bombs after he is hurt. His ballad has him throw without a pause for 4 turns |
+| Rahrah | Drinks as she fights: two throws, bigger blasts, a heart, or moving as well as throwing. Drops an extra drink |
+| Grizzleghast | Marks your tile, and turns you into a sheep that can't throw for 2 turns if you stay on it. A knock breaks the spell. One cast in 6 turns him into a chicken |
+
+- **Boss Rush:** bosses only, each fight on a new terrain, with all seven terrains used before one repeats (unless you picked one in the menu). First the other seven goblins one at a time, then all seven again two at a time, then three, up to all of them at once. When there are too few left to make up the number, someone comes back for more.
+  - Several bosses together have less health each: 65% for two, 50% for three, 45% for four, then 40%. They still never leave you without a way out when they attack, and their bombs hurt each other.
+  - The shop opens after every fight, and you get 2 hearts back before the next. Prices rise with the size of the group.
+  - `node test/rush.mjs` plays whole runs: a careful player gets past fight 16, a careless one usually falls between fights 5 and 9.
+
+- **Gates:** every arena has a gate in one of its two far walls. Once a wave is beaten the goblin runs up to it, blows it open (laughing about it half the time) and dashes through into the next area: the same terrain in a different shape, entered from the opposite side past the wreck of the gate. Gold and drinks left behind are collected first, and every bomb is ready again. The last wave's gate leads to the boss, and the boss's to the shop, as does the one at the end of a survival round. Pressing a key or clicking hurries the scene along.
 - When a round is won, remaining enemies flee, gold and drinks on the ground are collected for you, and the next round starts on a fresh field. The first enemies are already there when it begins.
 - **Shop:** 3 random explosives and 2 random drinks after each round. Drinks cost 35 to 50 gold after round 1.
   - Prices rise as rounds pay more, so there is usually enough for some of the shop but not all of it. In Clear 'Em Out they climb to 4.5 times by round 7. In Last Goblin Standing, which pays much less, they stay level for three rounds and reach 1.6 times.
@@ -213,6 +237,8 @@ Rounds get harder by adding more enemies, new mixes and shorter gaps, not by giv
 - **Fixed isometric camera** that shows the whole field, leans slightly toward the goblin and the pointer, turns up to 0.5° with the pointer, shakes with blasts (more tiles and longer chains shake harder), and widens for long chains.
 - **Characters** are painted sprites from Kingdom Marches standing upright in the 3D scene. **Terrain, obstacles, explosives and explosions** are real 3D, with flat bright shading and dark outlines to match the sprites.
 - **Everything follows the Kingdom Marches style:** flat olive grass with dark tufts, clumped deep-green trees, pale lavender brickwork, weathered wood, dull gold, flat shading and dark outlines. Explosions are the brightest thing on screen.
+- **Title splash:** the game opens on its name, writ large over a random field in a random terrain, until a click or key press brings on the menu. Every 25 to 50 seconds (8 to 16 the first time) one of the goblins peeks in from a corner, sniggers at the player and ducks out. It is silent, as browsers allow no sound before the first click. The pictures are `peek_*.webp`.
+- **Choosing a goblin:** none of them stands still. Each moves in its own way, from Spooncroft's sighs to Rahrah's jitters.
 - **Menus** have their own look instead: flat plum panels with round corners, Lilita One lettering, and goblin green for the main buttons.
 - The goblin is small, about 60% of its first size. Every 6 to 11 seconds while you think, it dances, twirls, cartwheels, moonwalks, juggles explosives or stands on its head, and it nods off after 75 seconds. Gentle shake reduces this to a small sway.
 - A gold ring under the goblin makes it easy to find on the grass.

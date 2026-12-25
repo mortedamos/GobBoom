@@ -1,5 +1,5 @@
 // The screen for choosing a goblin, between picking a mode and playing it.
-import { GOBLINS, PLAYABLE } from '../data/goblins.js';
+import { GOBLINS, PLAYABLE, nickname } from '../data/goblins.js';
 
 const $ = (s) => document.querySelector(s);
 const SAVED = 'gobboom.goblin';
@@ -7,8 +7,8 @@ const css = (tint) => `#${tint.toString(16).padStart(6, '0')}`;
 const art = (name) => `style="background-image:url(${import.meta.env.BASE_URL}art/${name}.png)"`;
 // Wings are a picture of their own, so that they can beat.
 const picture = (id) => (GOBLINS[id].wings
-  ? `<i class="winged"><b ${art('laurel_wing')}></b><b ${art('laurel_wing')}></b><i ${art(`goblin_${id}`)}></i></i>`
-  : `<i ${art(`goblin_${id}`)}></i>`);
+  ? `<i class="winged alive ${id}"><b ${art('laurel_wing')}></b><b ${art('laurel_wing')}></b><i ${art(`goblin_${id}`)}></i></i>`
+  : `<i class="alive ${id}" ${art(`goblin_${id}`)}></i>`);
 
 export class Picker {
   // hud: for the browser's storage. onPlay(mode) starts the game.
@@ -56,6 +56,6 @@ export class Picker {
     $('#who').style.setProperty('--tint', css(tint));
     $('#who').innerHTML = `${picture(id)}<div><h3>${name}</h3><em>${role}</em><p>${line}</p>
       <ul>${talents.map((t) => `<li>${t}</li>`).join('')}</ul></div>`;
-    $('#pickgo').textContent = `Play as ${name.replace(/^(Captain|Bishop|Professor) /, '')}`;
+    $('#pickgo').textContent = `Play as ${nickname(id)}`;
   }
 }

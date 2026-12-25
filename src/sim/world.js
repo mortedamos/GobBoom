@@ -2,6 +2,7 @@
 // below and drains `events` after each update.
 import * as T from '../data/tuning.js';
 import { GOBLINS, POWERS } from '../data/goblins.js';
+import { RUSH } from '../data/bosses.js';
 import { Enemies } from './enemies.js';
 
 const { EXPLOSIVES, OBSTACLES, TARGETS } = T;
@@ -16,7 +17,7 @@ const LEGEND = {
 const FLAMES = { power: 1, steady: true };
 
 export class World {
-  // mode is 'practice' (dummies, no hearts lost), 'survival', 'clear' or 'puzzle'
+  // mode is 'practice' (dummies, no hearts lost), 'survival', 'clear', 'rush' (bosses only) or 'puzzle'
   // (no enemies, a few bombs, every obstacle to clear, and no second chances).
   // goblin: who is playing, from goblins.js. Puzzles are always Gobb's.
   constructor(map, { mode = 'practice', random = Math.random, goblin = 'gobb' } = {}) {
@@ -106,6 +107,7 @@ export class World {
     this.bombs = [];
     this.coins = [];
     this.bottles = [];
+    this.finds = [];         // bombs that fell out of obstacles in a puzzle: { id, type, x, y }
     this.chests = [];        // { id, x, y, tiles, items }
     this.loot = null;        // the chest standing open, while everything waits for take() or leaveChest()
     this.blow = 0;           // counts blasts, so one hurts a hut once however many tiles it covers
@@ -130,6 +132,8 @@ export class World {
       mode: 'idle', t: 0, duration: 1, safe: false, face: [0, 1],
       held: false, chilled: false,          // by a trap, for this turn
       snared: false, frosted: false,        // for the next one
+      dazed: false,                         // chilled by glitter, not by a trap
+      sheep: 0,                             // turns left as one, courtesy of Grizzleghast
     };
   }
 
@@ -155,7 +159,25 @@ export class World {
   // Nothing left that could still go off. Barrels alone are no use without a spark.
   get spent() {
     return !this.fires.length && !this.bombs.some((b) => b.fuse !== null) && !this.flying
-      && !this.unlocked.some((id) => EXPLOSIVES[id].fuse !== null && this.ammo[id] > 0);
+      && !this.unlocked.some((id) => EXPLOSIVES[id].fuse !== null && this.ammo[id] > 0) && !this.hope;
+  }
+
+  // A bomb lying where the goblin can walk to it. Barrels don't count here either.
+  get hope() {
+    const finds = this.finds.filter((f) => EXPLOSIVES[f.type].fuse !== null);
+    if (!finds.length) return false;
+    const seen = new Set([key(this.goblin.x, this.goblin.y)]);
+    const queue = [[this.goblin.x, this.goblin.y]];
+    for (const [x, y] of queue) {
+      if (finds.some((f) => f.x === x && f.y === y)) return true;
+      for (const [i, j] of DIRS) {
+        const at = key(x + i, y + j);
+        if (seen.has(at) || !this.canEnter(x + i, y + j)) continue;
+        seen.add(at);
+        queue.push([x + i, y + j]);
+      }
+    }
+    return false;
   }
 
   // Won or lost, once everything has gone off.
@@ -179,6 +201,7 @@ export class World {
     this.blessed = this.knack.miracle;
     this.layOut();
     this.emit('round', { round: this.round });
+    if (this.mode === 'rush' && this.round > 1) this.heal(RUSH.heal);
     this.foes.startRound(this.round);
     this.startTurn();
   }
@@ -197,7 +220,7 @@ export class World {
     this.lastArea = true;
     this.endTimer = T.ROUND_END;
     this.swept = false;
-    this.quickBonus = this.mode === 'clear' ? this.foes.quickBonus() : 0;
+    this.quickBonus = this.foes.inWaves ? this.foes.quickBonus() : 0;
     this.gold += this.quickBonus;
     this.foes.retreat();
     this.emit('roundWon', { round: this.round });
@@ -740,16 +763,18 @@ export class World {
     return this.inReach(type).map(({ x, y }) => ({ x, y }));
   }
 
-  reachOf(type) { return EXPLOSIVES[type].reach + (this.drinking('boom') ? 1 : 0); }
+  // foe: the boss that threw it. Each side's brew is its own.
+  reachOf(type, foe = null) { return EXPLOSIVES[type].reach + ((foe ? foe.brews.boom : this.drinking('boom')) ? 1 : 0); }
+  blastOf(b) { return this.blast(b.type, b.x, b.y, b.dir, b.foe); }
 
   // Every tile a blast covers, and what it does to obstacles in the way.
-  blast(type, x, y, dir) {
+  blast(type, x, y, dir, foe = null) {
     if (type === 'power') {
       const bomb = this.knack.power === 'remote' && this.bombAt(x, y);
-      return bomb ? this.blast(bomb.type, x, y) : [{ x, y, dist: 0 }];
+      return bomb ? this.blastOf(bomb) : [{ x, y, dist: 0 }];
     }
     const def = EXPLOSIVES[type];
-    const reach = this.reachOf(type);
+    const reach = this.reachOf(type, foe);
     const tiles = [];
     const visit = (tx, ty, dist) => {
       if (!this.inBounds(tx, ty)) return false;
@@ -804,6 +829,7 @@ export class World {
   requestThrow(x, y) { if (!this.waiting) this.pendingThrow = { type: this.selected, x, y, wait: T.INPUT_BUFFER }; }
 
   readyToThrow(type) {
+    if (this.goblin.sheep) return false;
     if (type === 'power') return this.myTurn && !this.charging && this.powerTargets().length > 0;
     return this.myTurn && this.throws > 0 && this.ammo[type] > 0;
   }
@@ -880,24 +906,29 @@ export class World {
     // Each link adds one to the multiplier, or two for a Beverage Goblin.
     chain.count += chain.blasts ? (this.party ? 2 : 1) : 1 + Number(chain.sad);
     chain.blasts++;
-    const tiles = this.blast(bomb.type, bomb.x, bomb.y, bomb.dir);
+    const tiles = this.blastOf(bomb);
     this.emit('explode', { bomb, tiles, chain, count: chain.count });
     if (EXPLOSIVES[bomb.type].native && !bomb.stray) this.regrow('keg', 'keg', bomb.x, bomb.y, T.KEG_REGROW);
     this.blow++;
     for (const tile of tiles) this.hitTile(tile, bomb, chain);
     this.soak(chain);
     const { burns } = EXPLOSIVES[bomb.type];
-    const fire = burns ? burns + (bomb.own ? this.knack.burns : 0) : this.embers(bomb) ? 1 : 0;
+    const fire = burns ? burns + (bomb.own ? this.knack.burns : bomb.foe ? GOBLINS[bomb.foe.who].knack.burns - 2 : 0) : this.embers(bomb) ? 1 : 0;
     if (fire) for (const t of tiles) if (this.obstacleAt(t.x, t.y)?.type !== 'wall') this.light(t.x, t.y, fire);
-    if (bomb.own && this.knack.glitter) this.sprinkle(bomb, tiles);
+    if (bomb.own && this.knack.glitter) {
+      for (const { x, y } of this.sprinkle(bomb, tiles)) if (this.foes.at(x, y) && this.random() < this.knack.glitter) this.foes.dazzle(x, y, this.knack.dazeTurns);
+    }
+    if (bomb.foe) this.foes.mind.after(bomb, tiles);
     if (chain.pending === 0) this.finishChain(chain);
   }
 
   // Plumbbob's bombs now and then leave a fire behind.
-  embers({ own, type }) { return !!own && !!this.knack.embers && EXPLOSIVES[type].power > 0 && this.random() < this.knack.embers; }
+  embers({ own, foe, type }) {
+    const chance = own ? this.knack.embers : foe ? GOBLINS[foe.who].knack.embers : 0;
+    return !!chance && EXPLOSIVES[type].power > 0 && this.random() < chance;
+  }
 
-  // Laurel's glitter lands on the blast and every open tile beside it. It is
-  // enough to daze even a titan.
+  // Laurel's glitter lands on the blast and every open tile beside it. Returns those tiles.
   sprinkle(bomb, tiles) {
     const all = new Map(tiles.map((t) => [key(t.x, t.y), t]));
     for (const { x, y } of tiles) for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
@@ -905,7 +936,7 @@ export class World {
       if (!all.has(at) && this.inBounds(x + i, y + j) && !this.obstacleAt(x + i, y + j)) all.set(at, { x: x + i, y: y + j });
     }
     this.emit('glitter', { bomb, tiles: [...all.values()] });
-    for (const { x, y } of all.values()) if (this.foes.at(x, y) && this.random() < this.knack.glitter) this.foes.dazzle(x, y, this.knack.dazeTurns);
+    return [...all.values()];
   }
 
   light(x, y, left) {
@@ -1010,6 +1041,13 @@ export class World {
         chain.pot += OBSTACLES[obstacle.type].points;
         const { regrow } = OBSTACLES[obstacle.type];
         if (regrow) this.regrow('obstacle', obstacle.type, x, y, regrow);
+        // No use dropping one once there is nothing left to blow up.
+        const drop = this.puzzle && this.obstacles.size && this.drawn.drops?.find((d) => d.x === x && d.y === y);
+        if (drop) {
+          const find = { id: this.nextId++, ...drop };
+          this.finds.push(find);
+          this.emit('bombDrop', { find });
+        }
       } else {
         obstacle.toughness -= def.power;
       }
@@ -1034,7 +1072,7 @@ export class World {
       }
     }
     const pos = this.goblinPos();
-    if (def.power && Math.round(pos.x) === x && Math.round(pos.y) === y && !chain.flung && !this.drinking('stout')) {
+    if (def.power && Math.round(pos.x) === x && Math.round(pos.y) === y && !chain.flung && (source.foe || !this.drinking('stout'))) {
       // Shrugged off, the rest of the chain can't hurt it either. Fire still can.
       if (!def.steady && this.knack.shrug && !this.goblin.safe && this.phase === 'play' && !this.over && this.random() < this.knack.shrug) {
         chain.flung = true;
@@ -1047,6 +1085,7 @@ export class World {
   hurt(cost, source, tiles) {
     if (this.goblin.safe || this.over || this.phase !== 'play') return false;
     this.fling(source, tiles);
+    this.goblin.sheep = 0;           // a good knock breaks the spell
     if (this.puzzle) this.fail('blast');
     if (!this.fight) return true;
     const saved = this.blessed && cost >= this.hearts;
@@ -1127,6 +1166,12 @@ export class World {
     this.coins = this.coins.filter((c) => {
       if (!c.ready || !here(c)) return true;
       this.takeCoins(c);
+      return false;
+    });
+    this.finds = this.finds.filter((f) => {
+      if (!here(f)) return true;
+      this.ammo[f.type]++;
+      this.emit('found', { find: f });
       return false;
     });
     // Opened only once everything is still, never while flying past.
@@ -1302,6 +1347,7 @@ export class World {
     this.bottles = this.bottles.filter(lasts);
     this.recharge();
     if (this.charging) this.charging--;
+    if (this.goblin.sheep && !--this.goblin.sheep) this.emit('unwoolled');
     for (const o of [...this.obstacles.values()]) if (o.type === 'spikes' && --o.left <= 0) this.melt(o);
     for (const r of [...this.regrowing]) {
       if (--r.wait > 0) continue;
@@ -1339,7 +1385,8 @@ export class World {
     this.stage = 'plan';
     const g = this.goblin;
     Object.assign(g, { safe: false, held: g.snared, chilled: g.frosted, snared: false, frosted: false });
-    this.throws = g.chilled ? 0 : this.throwsPerTurn;
+    if (!g.chilled) g.dazed = false;
+    this.throws = g.chilled || g.sheep ? 0 : this.throwsPerTurn;
     this.moves = g.held ? 0 : this.movesPerTurn;
     this.emit('turn', { turn: this.turn });
   }

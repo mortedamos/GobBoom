@@ -104,6 +104,9 @@ export const PUZZLE = {
   kinds: [{ id: 'gob', from: 1 }, { id: 'cross', from: 2 }, { id: 'rocket', from: 3 }, { id: 'barrel', from: 4 }, { id: 'fire', from: 6 }],
   kegs: 5,                                                       // powder kegs lying about, from this one on
   bombs: (level) => Math.min(8, 2 + Math.floor(level / 2)),
+  spare: (level) => (level < 4 ? 1 : 2),                         // bombs beyond what the answer needs
+  drop: 0.06,                                                    // chance that an obstacle hides another one
+  drops: 2,                                                      // and the most in one puzzle
   scenery: 3,                                                    // puzzles before the terrain changes
 };
 
@@ -124,7 +127,8 @@ export const PRICES = {
 };
 // The shopkeeper can hear a full purse. Prices rise with what a round pays, so there is
 // usually enough for some of the shop but not all of it.
-const RISE = { clear: [1, 1.2, 2.1, 3.2, 3.8, 4.3, 4.5], survival: [1, 1, 1, 1.1, 1.3, 1.5, 1.6] };
+const RISE = { clear: [1, 1.5, 2.5, 3.6, 4.2, 4.7, 5], survival: [1, 1, 1, 1.1, 1.3, 1.5, 1.6],
+  rush: [1, 1, 1, 1, 1, 1, 1, 1.6, 1.6, 1.6, 1.6, 2.2] };
 export const priceOf = (id, mode, round) => {
   const rise = RISE[mode] || [1];
   return Math.round((PRICES[id] * rise[Math.max(0, Math.min(round, rise.length) - 1)]) / 5) * 5;
@@ -176,6 +180,8 @@ export const ENEMIES = {
   flame: { rank: 4, health: 2, points: 160, gold: 16, windup: 1, rest: 3, cost: 1, range: 5 },
   // steadfast: only a blast this strong staggers it.
   titan: { name: 'Runeforged Titan', rank: 5, health: 8, points: 600, gold: 50, windup: 1, rest: 1, cost: 3, steadfast: 3 },
+  // One of the other goblins, at the end of a round. Its health and ways are in bosses.js.
+  boss: { rank: 5, health: 5, points: 500, gold: 25, windup: 1, cost: 1, steadfast: 3 },
 };
 // How common each enemy is to begin with, and the first round it turns up in.
 export const MIX = {

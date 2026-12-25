@@ -64,7 +64,8 @@ const SLEEPY = 75;                     // seconds of nothing before it nods off
 export class GoblinView {
   // images: one sheet of four pictures for each goblin.
   // downs: a picture of each in tears, for when it goes kaput.
-  constructor(stage, images, downs, wing) {
+  // sheep: a sheet with one standing and one hopping, for when it meets a wizard.
+  constructor(stage, images, downs, wing, sheep) {
     this.stage = stage;
     this.maps = Object.fromEntries(Object.entries(images).map(([id, image]) => {
       const map = new THREE.CanvasTexture(brighten(image, id === 'gobb' ? 1.3 : 1.08));
@@ -77,6 +78,9 @@ export class GoblinView {
       map.colorSpace = THREE.SRGBColorSpace;
       return [id, map];
     }));
+    this.wool = new THREE.CanvasTexture(brighten(sheep));
+    this.wool.colorSpace = THREE.SRGBColorSpace;
+    this.wool.repeat.set(1 / 4, 1);
     this.map = this.maps.gobb;
     this.down = this.downs.gobb;
     this.crying = false;
@@ -301,7 +305,9 @@ export class GoblinView {
     if (!world.dead) this.deadT = null;
     this.crying = this.deadT > HIDDEN || (world.over && !world.dead && g.mode === 'idle');
     this.ring.visible = !this.crying;
-    const picture = this.crying ? this.down : this.map;
+    const woolly = g.sheep > 0 && !world.over;
+    this.wool.offset.x = g.mode === 'hop' && k < 1 ? 1 / 4 : 0;
+    const picture = this.crying ? this.down : woolly ? this.wool : this.map;
     if (this.mat.map !== picture) this.mat.map = this.ghost.material.map = picture;
     if (this.crying) {
       const sob = this.calm ? 0 : Math.max(0, Math.sin(time * 2.2)) * Math.sin(time * 19);
@@ -351,7 +357,7 @@ export class GoblinView {
     this.wingMat.color.setRGB(glow, glow, glow);
     if (this.wingAt) {
       const [x, y] = this.crying ? this.wingAt[4] : this.wingAt[frame];
-      for (const w of this.wings) { w.position.set((x - 0.5) * size, (1 - y - FOOT) * h - mid, -0.04); w.visible = this.sprite.visible; }
+      for (const w of this.wings) { w.position.set((x - 0.5) * size, (1 - y - FOOT) * h - mid, -0.04); w.visible = this.sprite.visible && !woolly; }
     }
     this.ring.scale.setScalar(1 + (this.calm ? 0.5 : 2) * flash ** 2);
 

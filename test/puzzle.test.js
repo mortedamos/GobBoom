@@ -27,12 +27,13 @@ function settle2(w, dt = 1 / 60) {
   return events;
 }
 
-test('every puzzle can be solved with the bombs it comes with, and none to spare', () => {
+test('every puzzle can be solved with the bombs it comes with, with a few to spare', () => {
   const { random } = randomizer(5);
   const used = new Set();
   const seen = new Set();
   let last = null;
   let slowest = 0;
+  let hidden = 0;
   for (let i = 0; i < 160; i++) {
     const level = 1 + (i % 20);
     const t0 = performance.now();
@@ -45,19 +46,24 @@ test('every puzzle can be solved with the bombs it comes with, and none to spare
     const fresh = PUZZLE.kinds.find((k) => k.from === level);
     if (fresh) assert.ok(p.supply[fresh.id], `puzzle ${level} should bring in ${fresh.id}`);
     const w = new World(p, { mode: 'puzzle' });
-    assert.ok(w.obstacles.size >= 2 * total(p.supply) - 1, 'too bare');
+    assert.ok(w.obstacles.size >= 2 * (total(p.supply) - p.spare.length) - 1, 'too bare');
     assert.ok(w.unlocked.every((id) => w.ammo[id] > 0));
     settle2(w);
     const events = follow(w, p.solution, 1 / [60, 30, 144][i % 3]);      // on any screen
     assert.equal(w.phase, 'ending', `${p.rows.join('\n')} at ${i % 3}`);
     assert.equal(w.obstacles.size, 0);
-    assert.equal(total(w.ammo), 0);
+    assert.equal(p.spare.length, level < 4 ? 1 : 2);
+    const found = of(events, 'found').map((e) => e.find.type);
+    for (const id of w.unlocked) assert.equal(w.ammo[id], [...p.spare, ...found].filter((s) => s === id).length);
+    assert.ok(p.drops.length <= PUZZLE.drops && p.drops.every((d) => p.supply[d.type] && 'CTW'.includes(p.rows[d.y][d.x])));
+    hidden += p.drops.length;
     assert.equal(of(events, 'areaWon').length, 1);
     assert.ok(w.score > 0 && !w.over);
   }
   assert.deepEqual([...used].sort(), PUZZLE.kinds.map((k) => k.id).sort());
   assert.equal(seen.size, TERRAINS.length);
-  console.log(`slowest puzzle ${slowest.toFixed(0)} ms`);
+  assert.ok(hidden > 60, `only ${hidden} bombs hidden`);
+  console.log(`${hidden} bombs hidden in 160 puzzles, slowest puzzle ${slowest.toFixed(0)} ms`);
 });
 
 test('bombs are not given back, and nothing grows back', () => {
@@ -82,6 +88,41 @@ test('running out of bombs loses, but not while something may still go off', () 
   assert.equal(w.failed, 'empty');
   assert.equal(of(e, 'kaput').length, 1);
   assert.ok(!w.dead);
+});
+
+test('an obstacle can drop a bomb, which keeps the puzzle alive while it can be reached', () => {
+  const field = ['G..C.', '.....', 'C....'];
+  const drops = [{ x: 3, y: 0, type: 'gob' }];
+  const w = puzzle(field, { gob: 1 }, { drops });
+  settle(w);
+  w.throwNow('gob', 2, 0);
+  settle(w);
+  turn(w);
+  const e = turn(w);
+  assert.equal(of(e, 'bombDrop').length, 1);
+  assert.ok(!w.over && w.myTurn);
+  for (let i = 0; i < 30; i++) turn(w);
+  assert.equal(w.finds.length, 1, 'it stays until it is fetched');
+  for (let i = 0; i < 3; i++) turn(w, [1, 0]);
+  assert.equal(w.ammo.gob, 1);
+  assert.equal(w.finds.length, 0);
+  assert.ok(w.retry());
+  assert.deepEqual([w.finds, w.ammo.gob], [[], 1]);
+
+  // A barrel has nothing to light it.
+  const lone = puzzle(field, { gob: 1 }, { drops: [{ x: 3, y: 0, type: 'barrel' }] });
+  settle(lone);
+  lone.throwNow('gob', 2, 0);
+  settle(lone);
+  turn(lone); turn(lone);
+  assert.equal(lone.failed, 'empty', 'a barrel alone is no use');
+
+  const shut = puzzle(['G..W.', '...WW'], { gob: 1 });
+  shut.ammo.gob = 0;
+  shut.finds.push({ id: 99, type: 'gob', x: 4, y: 0 });
+  assert.ok(shut.spent, 'walled in, it is no help');
+  shut.finds[0].x = 2;
+  assert.ok(!shut.spent);
 });
 
 test('barrels with nothing to light them count as running out', () => {

@@ -1,6 +1,6 @@
 // Draws an endless run of puzzles: obstacles set out to suit the shapes of a few
-// bombs, and just those bombs to clear them with. Every puzzle is beaten here,
-// by the real rules, before the player sees it.
+// bombs, and those bombs to clear them with. Every puzzle is beaten here, by the
+// real rules, before the player sees it. Then come a few spares, for mistakes.
 import { doorstep, HULLS, opening } from '../data/fields.js';
 import { EXPLOSIVES, PUZZLE, TERRAINS, THROW_RANGE } from '../data/tuning.js';
 import { DIRS, World } from './world.js';
@@ -228,6 +228,17 @@ export function makePuzzle(random = Math.random, level = 1, last = null, wanted 
     for (const k of kinds) supply[k] = (supply[k] || 0) + 1;
     const field = { terrain, rows: bare.map((r) => r.join('')), gate, entry, supply };
     const solution = solve(field, draft.groups);
-    if (solution) return { ...field, solution };
+    if (!solution) continue;
+    // A Gob Bomb first, then more of what the puzzle calls for.
+    const spare = Array.from({ length: PUZZLE.spare(level) }, (_, i) => (i ? pick(kinds) : 'gob'));
+    for (const k of spare) supply[k] = (supply[k] || 0) + 1;
+    // Drawn now rather than when they break, so that trying again is the same puzzle.
+    const drops = [];
+    for (const [at, c] of draft.cells) {
+      if (c === 'K' || drops.length >= PUZZLE.drops || random() >= PUZZLE.drop) continue;
+      const [x, y] = at.split(',').map(Number);
+      drops.push({ x, y, type: pick(kinds) });
+    }
+    return { ...field, solution, spare, drops };
   }
 }

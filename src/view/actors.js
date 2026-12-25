@@ -84,7 +84,7 @@ export class Actors {
           v.root.position.set(X(mid.x), 0, X(mid.y));
         }
         v.root.userData.show();
-        v.root.userData.fade([world.goblin, ...world.coins, ...world.bottles, ...world.chests, ...world.traps, ...world.bombs].some((t) => hides(o, t)), dt);
+        v.root.userData.fade([world.goblin, ...world.coins, ...world.bottles, ...world.finds, ...world.chests, ...world.traps, ...world.bombs].some((t) => hides(o, t)), dt);
         this.pose(v, dt);
         v.root.rotation.z *= 0.35 / Math.max(o.w, o.h);
         continue;
@@ -150,6 +150,14 @@ export class Actors {
       v.root.position.set(X(b.x) - 0.24, 0.12 + Math.sin(time * 3.4 + b.id) * 0.08, X(b.y) + 0.24);
       v.root.rotation.set(0, YAW + Math.sin(time * 1.4) * 0.5, 0.12);
       v.root.visible = b.left > 3 || Math.sin(time * 22) > -0.2;
+      this.fx.glint(v.root.position.x, v.root.position.z, dt);
+    }
+    for (const f of world.finds) {
+      seen.add(f.id);
+      const v = this.views.get(f.id) || this.add(f.id, makeExplosive[f.type], 'drink');
+      this.pose(v, dt, 0.8);
+      v.root.position.set(X(f.x), 0.14 + Math.abs(Math.sin(time * 3 + f.id)) * 0.14, X(f.y));
+      v.root.rotation.set(0, time * 1.8 + f.id, 0);
       this.fx.glint(v.root.position.x, v.root.position.z, dt);
     }
     this.fx.burning(world.fires, dt);

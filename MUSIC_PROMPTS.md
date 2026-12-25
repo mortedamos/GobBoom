@@ -337,6 +337,40 @@ vocals, drums, percussion, bass, band, strings, orchestra, electric guitar, stea
 
 ---
 
+## 11. Boss fight: "There Can Be Only One (Goblin)"
+
+One goblin against another, both far too sure of themselves. A comic showdown, faster and meaner than the levels.
+
+- **Save as:** `boss.mp3`. In place; it plays from the moment a boss arrives until the shop.
+- **Tempo:** 150 BPM
+- **Tip:** Spooncroft sings his ballad over this one, so keep it in D minor. Trim it to start on the first drum hit.
+
+**Lyrics**
+
+```
+[Instrumental]
+[Big drum hit, straight into a stomping showdown]
+[Two goblins trade insults: snarling tuba, then cheeky fiddle]
+[Goblin again: low brass, three notes, three notes, three notes, a tumble, BOOM]
+[Tiptoe standoff: plucked strings, ticking fuse]
+[Everything at once, faster, out of control]
+[End]
+```
+
+**Style**
+
+```
+frantic goblin duel music, instrumental, snarling tuba, stomping war drums, rustic fiddle, wheezy accordion, clanging pots and pans, Balkan brass band, 150 bpm, D minor, menacing, cocky, comic, relentless
+```
+
+**Exclude styles**
+
+```
+vocals, choir, heroic film score, orchestra, metal, electric guitar, EDM, dubstep, slow intro, sad, fade out
+```
+
+---
+
 ## Adding them to the game
 
 Save the finished tracks in `audio/music/` under the names above. `level_between.mp3` already plays in the shop, so saving the new one over the old file is all it needs; keep a copy of the old one if you like it. The game picks up the other names by itself: `title.mp3` on the start screen and each terrain's own track. A terrain without one plays `meadow.mp3`.

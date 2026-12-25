@@ -177,6 +177,7 @@ export const GOBLINS = {
   },
 };
 for (const [id, g] of Object.entries(GOBLINS)) Object.assign(g, { id, knack: { ...PLAIN, ...g.knack } });
+export const nickname = (id) => GOBLINS[id].name.replace(/^(Captain|Bishop|Professor|Mr\.) /, '');
 export const PLAYABLE = Object.keys(GOBLINS).filter((id) => !GOBLINS[id].hidden);
 
 // A few of the Bishop's 142 gods. Or was it 157?

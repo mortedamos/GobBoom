@@ -2,6 +2,8 @@
 // Every attack is announced: threats() lists the tiles and how close it is.
 import * as T from '../data/tuning.js';
 import { COUNTERSPELL } from '../data/goblins.js';
+import { BOSS } from '../data/bosses.js';
+import { BossMind } from './boss.js';
 
 const { ENEMIES } = T;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -14,6 +16,7 @@ export class Enemies {
     this.wave = 0;
     this.queue = [];
     this.quiet = false;      // tests: no arrivals
+    this.mind = new BossMind(this);
     this.reset(1);
   }
 
@@ -26,12 +29,14 @@ export class Enemies {
     this.turnsLeft = T.SURVIVAL.turns;
     this.elapsed = 0;
     this.arrivals = 0;       // enemies this round
+    this.bossMet = false;
   }
 
   // The first enemies are already on the field when a round begins.
   startRound(round) {
     this.reset(round);
-    if (this.world.mode === 'clear') this.startWave();
+    if (this.world.mode === 'rush') this.wavesThisRound = 0;      // nobody but bosses
+    if (this.inWaves) this.startWave();
     else for (let i = 0; i < T.SURVIVAL.start(round); i++) this.arrive(this.randomType(round));
     this.settleIn();
   }
@@ -54,7 +59,7 @@ export class Enemies {
   at(x, y) { return this.list.find((e) => e.x === x && e.y === y); }
 
   pos(e) {
-    const k = e.state === 'move' ? Math.min(1, e.t / T.STEP_TIME) : e.state === 'charge' ? Math.min(1, e.t / T.CHARGE_STEP) : 1;
+    const k = e.state === 'move' ? Math.min(1, e.t / (e.flit ? T.FLING_TIME : T.STEP_TIME)) : e.state === 'charge' ? Math.min(1, e.t / T.CHARGE_STEP) : 1;
     return { x: e.fromX + (e.x - e.fromX) * k, y: e.fromY + (e.y - e.fromY) * k, k };
   }
 
@@ -77,8 +82,29 @@ export class Enemies {
     return e;
   }
 
+  get inWaves() { return this.world.mode === 'clear' || this.world.mode === 'rush'; }
+
+  // Every boss on the field, and the first of them.
+  get bosses() { return this.list.filter((e) => e.who); }
+  get boss() { return this.list.find((e) => e.who); }
+
+  // Alone, once every wave is beaten, and close enough to be seen making an entrance.
+  startBoss(who = this.world.mode === 'rush' ? this.mind.line() : this.mind.choose()) {
+    this.bossMet = true;
+    const all = [who].flat();
+    const met = all.map((id) => this.enter(id, all.length));
+    this.world.emit('boss', { enemy: met[0], all: met });
+  }
+  enter(who, crowd) {
+    const e = this.spawn('boss', ...(this.randomSpot((x, y) => this.distance(x, y) === 4 || this.distance(x, y) === 5) || this.randomSpot((x, y) => this.distance(x, y) >= 2)));
+    this.arrivals += 3;              // worth three of anyone else when time is counted
+    this.mind.prepare(e, who, crowd);
+    return e;
+  }
+
   // ---- waves ----
   startWave() {
+    if (this.waveInRound >= this.wavesThisRound) { this.startBoss(); return; }
     this.wave++;
     this.waveInRound++;
     const fixed = T.WAVES[this.wave - 1];
@@ -96,11 +122,11 @@ export class Enemies {
   }
 
   get cleared() {
-    return this.world.mode === 'clear' && !this.list.length && !this.queue.length && this.waveInRound >= this.wavesThisRound;
+    return this.inWaves && !this.list.length && !this.queue.length && this.waveInRound >= this.wavesThisRound && this.bossMet;
   }
 
   // Nobody left of this wave, though there may be another.
-  get beaten() { return this.world.mode === 'clear' && !this.quiet && !this.list.length && !this.queue.length; }
+  get beaten() { return this.inWaves && !this.quiet && !this.list.length && !this.queue.length; }
 
   sendIn() {
     while (this.queue.length && this.list.length < T.MAX_ENEMIES && this.arrive(this.queue[0])) this.queue.shift();
@@ -110,7 +136,7 @@ export class Enemies {
     const w = this.world;
     if (!w.fight || this.quiet) return;
     this.elapsed++;
-    if (w.mode === 'clear') { this.nextWave(); return; }
+    if (this.inWaves) { this.nextWave(); return; }
     if (--this.turnsLeft <= 0) { w.endRound(); return; }
     if (--this.nextArrival > 0 || this.list.length >= T.SURVIVAL.most(w.round)) return;
     if (this.arrive(this.randomType(w.round))) this.nextArrival = T.SURVIVAL.gap(w.round);
@@ -224,7 +250,7 @@ export class Enemies {
   dazzle(x, y, turns) {
     const e = this.at(x, y);
     if (!e || e.state === 'arrive') return;
-    this.set(e, 'stunned', turns);
+    this.set(e, 'stunned', e.who ? Math.min(BOSS.daze, turns) : turns);
     this.world.emit('dazzled', { enemy: e });
   }
 
@@ -233,7 +259,9 @@ export class Enemies {
     for (const e of [...this.list]) {
       const p = this.pos(e);
       if (e.state === 'arrive' || Math.round(p.x) !== x || Math.round(p.y) !== y) continue;
+      if (e.who && power && this.mind.shrugs(e, steady)) { this.world.emit('bossKnack', { enemy: e, kind: 'shrug' }); continue; }
       e.health -= power;
+      if (e.who && this.mind.saved(e)) continue;
       if (e.health > 0) {
         if (!steady && !(power < ENEMIES[e.type].steadfast)) this.set(e, 'stunned', Math.max(T.STAGGER, e.state === 'stunned' ? e.turns : 0));
         if (e.sheep) this.restore(e);
@@ -243,13 +271,14 @@ export class Enemies {
       this.list.splice(this.list.indexOf(e), 1);
       chain.pot += ENEMIES[e.type].points;
       this.world.maybeDropGold(e.type, x, y, chain);
-      this.world.maybeDropDrink(x, y);
+      if (e.who) this.mind.spoils(e, x, y, chain); else this.world.maybeDropDrink(x, y);
       this.world.emit('enemyDown', { enemy: e, x, y, from: { x: source.x, y: source.y } });
     }
   }
 
   // Into the river, and out of the fight.
   drown(e, chain) {
+    if (e.who && this.dunk(e)) return;
     const { points } = ENEMIES[e.type];
     const own = !chain;
     if (own) { chain = this.world.newChain(); chain.blasts = 1; chain.count = 1 + Number(chain.sad); }
@@ -261,12 +290,24 @@ export class Enemies {
     if (own) this.world.finishChain(chain);
   }
 
+  // Goblins float: a boss climbs out again, the worse for it.
+  dunk(e) {
+    const dry = e.health > BOSS.swim && this.world.dryLand(e.x, e.y);
+    if (!dry) return false;
+    this.world.emit('splash', { x: e.x, y: e.y });
+    e.health -= BOSS.swim;
+    this.mind.saved(e);
+    Object.assign(e, { x: dry.x, y: dry.y, marks: [] });
+    this.set(e, 'stunned', T.STAGGER);
+    return true;
+  }
+
   // ---- sheep ----
-  canPolymorph(e) { return e.state !== 'arrive' && !e.sheep && !ENEMIES[e.type].steadfast; }
+  canPolymorph(e) { return e.state !== 'arrive' && !e.sheep && (e.who || !ENEMIES[e.type].steadfast); }
 
   // Whatever it was up to is forgotten. Now and then the spell comes out wrong.
   polymorph(e, { turns, backfire }) {
-    e.sheep = turns;
+    e.sheep = e.who ? Math.min(BOSS.sheep, turns) : turns;
     e.form = this.world.random() < backfire ? 'chicken' : 'sheep';
     e.marks = [];
     this.set(e, 'wait');
@@ -323,12 +364,13 @@ export class Enemies {
     for (const e of [...this.list]) {
       e.t += dt;
       if (e.state === 'charge') this.charge(e);
-      else if (e.state === 'move' && e.t >= T.STEP_TIME) this.set(e, 'wait');
+      else if (e.state === 'move' && e.t >= (e.flit ? T.FLING_TIME : T.STEP_TIME)) { e.flit = false; this.set(e, 'wait'); }
       else if (e.state === 'cast' && e.t >= T.FALL_TIME) { if (e.type === 'wizard') this.burn(e); else if (AFTER[e.type]) this[AFTER[e.type]](e); else this.land(e); }
     }
   }
 
   think(e) {
+    if (e.who) { this.mind.think(e); return; }
     const def = ENEMIES[e.type];
     if (e.type === 'wizard') {
       if (this.counterspell(e)) return;
@@ -521,23 +563,38 @@ export class Enemies {
 
   // With the bomb there, could the goblin still get through its next turn unhurt?
   leavesWayOut(bomb, x, y) {
-    const w = this.world;
-    const g = w.goblin;
     const { x: bx, y: by } = bomb;
     Object.assign(bomb, { x, y });
+    const safe = this.escape();
+    Object.assign(bomb, { x: bx, y: by });
+    return safe;
+  }
+
+  // Every tile that will hurt by the end of the next turn. extra: bombs that aren't there yet.
+  doom(extra = []) {
+    const w = this.world;
     const danger = new Set(this.threats().filter((t) => t.now).flatMap((t) => t.tiles).map((t) => `${t.x},${t.y}`));
+    for (const f of w.fires) danger.add(`${f.x},${f.y}`);
     // Everything that goes off next turn, and all that it sets off.
-    const booms = w.bombs.filter((b) => b.fuse !== null && b.fuse <= 1);
+    const all = [...w.bombs, ...extra];
+    const booms = all.filter((b) => b.fuse !== null && b.fuse <= 1);
     for (const b of booms) {
-      for (const t of w.blast(b.type, b.x, b.y, b.dir)) {
-        danger.add(`${t.x},${t.y}`);
-        for (const o of w.bombs) if (o.x === t.x && o.y === t.y && !booms.includes(o)) booms.push(o);
+      for (const t of w.blastOf(b)) {
+        if (T.EXPLOSIVES[b.type].power) danger.add(`${t.x},${t.y}`);
+        for (const o of all) if (o.x === t.x && o.y === t.y && !booms.includes(o)) booms.push(o);
       }
     }
+    return danger;
+  }
+
+  // Whether the goblin could get through its next turn unhurt.
+  escape(extra = []) {
+    const w = this.world;
+    const g = w.goblin;
+    const danger = this.doom(extra);
     const ways = g.snared ? [] : DIRS.map(([dx, dy]) => [g.x + dx, g.y + dy]).filter(([i, j]) => w.canEnter(i, j));
     const safe = [[g.x, g.y], ...ways].some(([i, j]) => !danger.has(`${i},${j}`) && !w.trapAt(i, j));
     const boxedIn = !g.snared && !ways.length;
-    Object.assign(bomb, { x: bx, y: by });
     return safe && !boxedIn;
   }
 
@@ -575,6 +632,7 @@ export class Enemies {
   }
 
   attack(e) {
+    if (e.who) { this.mind.attack(e); return; }
     const w = this.world;
     const def = ENEMIES[e.type];
     if (e.type === 'knight') {

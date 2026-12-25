@@ -1,11 +1,12 @@
 import { DRINKS, EXPLOSIVES, HEARTS, PARTY, THROWABLE } from '../data/tuning.js';
-import { GOBLINS, MISREAD, POWERS } from '../data/goblins.js';
+import { GOBLINS, MISREAD, POWERS, nickname } from '../data/goblins.js';
 
 const $ = (sel) => document.querySelector(sel);
 const PRAISE = [[25, 'GOBLIN APOCALYPSE!'], [18, 'UTTER MAYHEM!'], [12, 'KA-KA-KABOOM!'], [8, 'CATASTROPHIC!'], [5, 'GOB-SPLOSION!'], [3, 'Nice boom!']];
 export const MODES = {
   survival: { name: 'Last Goblin Standing', best: 'gobboom.turns.survival' },
   clear: { name: 'Clear \u2019Em Out', best: 'gobboom.turns.clear' },
+  rush: { name: 'Boss Rush', best: 'gobboom.turns.rush' },
   puzzle: { name: 'Puzzle', best: 'gobboom.turns.puzzle' },
 };
 const num = (v) => v.toLocaleString('en-US');
@@ -101,12 +102,12 @@ export class Hud {
     // What the player can do now.
     const armed = world.unlocked.some((id) => world.ammo[id] > 0);
     const step = world.moves > 1 ? `move up to ${world.moves} tiles` : 'move';
-    const { held, chilled } = world.goblin;
-    const pick = touch.on && world.throws && armed && !chilled;      // touch: first a bomb, then a tile
+    const { held, chilled, dazed, sheep } = world.goblin;
+    const pick = touch.on && world.throws && armed && !chilled && !sheep;      // touch: first a bomb, then a tile
     const aiming = world.selected === 'power' && !world.charging && (!touch.on || touch.holding);
     const prompt = !world.myTurn ? '' : aiming ? (world.powerTargets().length ? world.power.ask : world.knack.power === 'sheep' ? 'No enemy close enough to polymorph' : 'No bombs of yours to set off') : pick && touch.holding ? 'Tap a marked tile to throw' : pick ? `Pick a bomb, or ${held ? 'stay put' : step}`
       : held ? `Snared! ${world.throws ? 'Throw if you like, then stay' : 'Stay'} put this turn`
-      : chilled ? `Frozen hands! No throwing: ${step}, or stay put` : world.throws && !armed ? `Nothing ready to throw: ${step}, or stay put`
+      : sheep ? `Baa! Sheep can\u2019t throw: ${step}, or stay put` : chilled ? `${dazed ? 'Glitter in your eyes' : 'Frozen hands'}! No throwing: ${step}, or stay put` : world.throws && !armed ? `Nothing ready to throw: ${step}, or stay put`
       : world.puzzle && world.round === 1 && world.unlocked.every((id) => world.ammo[id] === world.capacity(id)) ? 'Destroy everything, but stay out of your own blasts'
       : world.puzzle ? (world.throws ? 'Throw a bomb if you like, then move' : 'Now move, or stay put')
       : world.throws > 1 ? `Throw up to ${world.throws} bombs, then ${step}`
@@ -208,16 +209,26 @@ export class Hud {
   // Round, clock or enemies left, and what the goblin is drinking.
   updateRound(world) {
     const f = world.foes;
+    const { bosses } = f;
     let status;
-    if (world.late || world.phase === 'shop') status = 'Round won!';
+    if (world.late || world.phase === 'shop') status = world.mode === 'rush' ? 'Fight won!' : 'Round won!';
     else if (world.phase === 'ending' || world.phase === 'leaving') status = 'Wave cleared!';
+    else if (bosses.length) status = bosses.length > 1 ? `${bosses.length} goblins` : GOBLINS[bosses[0].who].name;
     else if (world.mode === 'survival') {
       status = f.turnsLeft === 1 ? 'Last turn' : `${f.turnsLeft} turns left`;
     } else {
       const left = f.list.length + f.queue.length;
       status = left ? `Wave ${f.waveInRound} of ${f.wavesThisRound} \u00b7 ${left} left` : 'Get ready';
     }
-    $('#round b').textContent = `Round ${world.round}`;
+    $('#round b').textContent = world.mode === 'rush' ? `Boss Rush \u00b7 Fight ${world.round}` : `Round ${world.round}${bosses.length ? ' \u00b7 Boss' : ''}`;
+    const bars = $('#bars');
+    const here = bosses.map((e) => e.who).join();
+    if (bars.dataset.here !== here) {
+      bars.dataset.here = here;
+      bars.hidden = !here;
+      bars.innerHTML = bosses.map((e) => `<li>${bosses.length > 1 ? `<small>${nickname(e.who)}</small>` : ''}<i></i></li>`).join('');
+    }
+    bosses.forEach((e, i) => bars.children[i].lastChild.style.setProperty('--left', Math.max(0, e.health / e.most)));
     $('#round span').textContent = status;
     $('#round').classList.toggle('hurry', world.mode === 'survival' && world.phase === 'play' && f.turnsLeft <= 3);
     const key = JSON.stringify(world.drinks);
@@ -295,7 +306,7 @@ export class Hud {
 
   // ---- between rounds ----
   openShop(world) {
-    $('#shop h2').textContent = `Round ${world.round} won`;
+    $('#shop h2').textContent = `${world.mode === 'rush' ? 'Fight' : 'Round'} ${world.round} won`;
     $('#bonus').textContent = world.quickBonus ? `Quick work: +${world.quickBonus} gold` : '';
     $('#goods').innerHTML = world.offers.map(({ kind, id, price, misread }) => {
       const drink = kind === 'drink';
@@ -304,7 +315,7 @@ export class Hud {
         <span class="deal"><i class="coin"></i>${price}</span><span class="own"></span></button>`;
     }).join('');
     $('#goods').classList.toggle('six', world.offers.length > 5);
-    $('#next').textContent = `Start round ${world.round + 1}`;
+    $('#next').textContent = `Start ${world.mode === 'rush' ? 'fight' : 'round'} ${world.round + 1}`;
     $('#shop').hidden = false;
     this.updateShop(world);
   }
@@ -358,7 +369,7 @@ export class Hud {
     $('#afresh').hidden = !puzzle;
     const record = list[0] === mine && mine.score > 0;
     $('#result').innerHTML = `<b>${num(mine.score)}</b><span>${record ? 'New high score!' : MODES[world.mode].name}</span>
-      <table><thead><tr><th>${MODES[world.mode].name}</th><th>${puzzle ? 'Solved' : 'Round'}</th><th>Chain</th>${puzzle ? '' : '<th>Goblin</th>'}</tr></thead><tbody>
+      <table><thead><tr><th>${MODES[world.mode].name}</th><th>${puzzle ? 'Solved' : world.mode === 'rush' ? 'Fight' : 'Round'}</th><th>Chain</th>${puzzle ? '' : '<th>Goblin</th>'}</tr></thead><tbody>
       ${list.map((s) => `<tr class="${s === mine ? 'mine' : ''}"><td>${num(Number(s.score) || 0)}</td><td>${Number(s.round) || 0}</td><td>×${Number(s.chain) || 0}</td>${puzzle ? '' : `<td>${(GOBLINS[s.goblin] || GOBLINS.gobb).name}</td>`}</tr>`).join('')}</tbody></table>`;
     $('#over').hidden = false;
     $('#again').focus();

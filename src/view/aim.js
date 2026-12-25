@@ -93,7 +93,7 @@ export class AimView {
     for (const b of world.bombs) {
       const lit = b.fuse !== null;
       if (b.state !== 'armed' || !(lit || (world.selected !== 'power' || world.knack.power === 'remote') && tiles.some((t) => t.x === b.x && t.y === b.y))) continue;
-      for (const t of world.blast(b.type, b.x, b.y)) {
+      for (const t of world.blastOf(b)) {
         const now = b.fuse === 1;
         const at = `${t.x},${t.y}`;
         if (now || !zone.get(at)?.[4]) zone.set(at, [t.x, t.y, EXPLOSIVES[b.type].tint, now ? 1 : 0.55, now]);

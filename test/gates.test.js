@@ -76,7 +76,7 @@ test('gold, drinks and chests come along, and a bomb from a chest works in the n
 test('the last wave leads through the gate to the shop, and pressing a key hurries it', () => {
   const time = (hurry) => {
     const w = new World(makeField, { mode: 'clear', random: randomizer(12).random });
-    win(w); w.foes.list = []; w.foes.queue = []; w.press(null);
+    win(w); win(w); w.foes.list = []; w.press(null);          // two waves, then the boss
     let t = 0; const seen = [];
     while (w.phase !== 'shop' && t < 30) { w.update(1 / 60); t += 1 / 60; if (hurry && w.phase === 'leaving') w.press(null); seen.push(...w.drain()); }
     assert.equal(of(seen, 'roundWon').length, 1);

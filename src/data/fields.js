@@ -99,6 +99,17 @@ export function opening(field, side, random, near = false) {
 }
 export const doorstep = ({ side, at }, edge) => (side === 'right' ? [at, edge] : [edge, at]);
 
+// A new terrain for every field, and all of them before any comes round again.
+export function tour(wanted = null) {
+  let left = [];
+  let now = null;
+  return (random, last) => {
+    if (!left.length) left = TERRAINS.filter((t) => t !== now);
+    now = wanted || left.splice(Math.floor(random() * left.length), 1)[0];
+    return makeField(random, last, now);
+  };
+}
+
 // last: the previous field, so two running never have the same shape.
 // wanted: the terrain to use, or nothing for a random one.
 // through: the side of the gate the goblin left the last area by, if it is

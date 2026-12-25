@@ -105,7 +105,7 @@ export class Sound {
     for (const [n, s] of Object.entries(this.songs)) {
       if (!s.buffer) continue;
       s.gain.gain.setTargetAtTime(n === name ? 1 : 0, now, n === name ? 0.35 : 0.25);
-      if (n === name && (!s.src || (/title|between/.test(n) && !s.on))) {
+      if (n === name && (!s.src || (/title|between|boss/.test(n) && !s.on))) {
         s.src?.stop();
         s.src = this.ctx.createBufferSource();
         s.src.buffer = s.buffer;
@@ -116,6 +116,9 @@ export class Sound {
       s.on = n === name;
     }
   }
+
+  // Until a boss has a tune of its own, the terrain's plays on.
+  bossSong() { if (TRACKS.boss) this.setSong('boss'); }
 
   // Spooncroft's ballad: fetched when he is chosen, and played over the hushed track.
   // One at a time; another chain while he is singing lets him finish.

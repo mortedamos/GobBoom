@@ -1,0 +1,74 @@
+; GOBBOOM! - the credits shown by Credits on the main menu.
+;
+; This is a plain text file: edit it freely and save.
+;   # TITLE         a gold heading
+;   ## Subheading   a smaller, green heading
+;   some words      ordinary text (web addresses become links)
+;   a blank line    a gap
+;   ---             a thin line
+;   ; a note        lines that start with a semicolon are NOT shown
+; The full record of sources and licences is in CREDITS.md.
+
+# GOBBOOM!
+A game by Shawn Nicolen
+The eight goblins first caused trouble in a tabletop game.
+
+; To thank your playtesters, take the semicolons off the next lines and fill in the names:
+; ## Playtesters
+; Name
+; Name
+
+---
+
+# AI DISCLAIMER
+AI tools were part of the process that made this game.
+
+The music was made with Suno for this game.
+https://suno.com/@abstractchord957
+
+The character art was made with Google Gemini, some of it for Kingdom Marches, another game by Shawn Nicolen.
+
+The game's code was written with the help of an AI assistant (Claude, by Anthropic), directed by the project owner.
+
+---
+
+# MUSIC
+Made with Suno
+https://suno.com/@abstractchord957
+
+---
+
+# SOUND EFFECTS
+The recorded sounds come from Kingdom Marches, which drew on these libraries. The other sounds are made in code.
+
+## Pixabay
+https://pixabay.com/
+
+## Sonniss GameAudioGDC
+https://sonniss.com/gameaudiogdc/
+
+---
+
+# FONT
+## Lilita One
+Juan Montoreano - SIL Open Font License 1.1
+https://openfontlicense.org/
+
+---
+
+# CODE
+## three.js
+MIT licence
+https://threejs.org/
+
+---
+
+# COPYRIGHT
+GobBoom! © 2026 ArxNWorks
+The characters, writing, code and artwork made for this game belong to ArxNWorks. All rights reserved.
+
+Other fonts, sounds and code libraries belong to their creators and remain under their own licences, listed above.
+
+---
+
+Thank you for playing. Mind the barrels.
