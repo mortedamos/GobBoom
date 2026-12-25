@@ -53,7 +53,7 @@ const canvas = (draw) => {
   return map;
 };
 // One ball of smoke, lit from the upper left in flat steps with ragged edges, and mottled.
-const smokeBall = (seed) => canvas((g) => {
+export const smokeBall = (seed) => canvas((g) => {
   const ragged = (x, y, r, color) => {
     g.fillStyle = color;
     g.beginPath();

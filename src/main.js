@@ -200,6 +200,7 @@ function begin(mode) {
   }[mode] || ((random, last, terrain, through) => makeField(random, last, terrain || wanted, through));
   world = new World(source, { mode, goblin: picker.chosen });
   goblin.become(GOBLINS[world.who]);
+  if (world.knack.ballad) sound.readySolo();
   hud.hush();
   quiet = 0;
   dress();
@@ -516,7 +517,7 @@ const react = {
   },
   plunder({ x, y }) { hud.floater('Plunder!', stage.x(x), 1.9, stage.x(y), 0xffd23e, 1.1); say('knack', { chance: 0.35 }); },
   shrug() { hud.floater('Didn\u2019t feel a thing!', goblin.pos.x, 1.4, goblin.pos.z, 0xff9a3c, 0.9); goblin.laugh(); sound.laugh(); say('knack'); },
-  ballad() { sound.ballad(); hud.floater('Power ballad!', goblin.pos.x, 1.7, goblin.pos.z, 0x9fb4ff, 1.1); say('knack', { pressing: true }); },
+  ballad() { flair.sing(sound.ballad()); hud.floater('Power ballad!', goblin.pos.x, 1.7, goblin.pos.z, 0x9fb4ff, 1.1); say('knack', { pressing: true }); },
   power({ kind }) {
     goblin.onThrow();
     haptics.buzz(20);

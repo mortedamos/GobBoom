@@ -130,7 +130,7 @@ export const GOBLINS = {
     },
   },
   rahrah: {
-    name: 'Rahrah', role: 'The ultimate beverage goblin', tint: 0xff6a3c, size: 1.05,
+    jitters: true, name: 'Rahrah', role: 'The ultimate beverage goblin', tint: 0xff6a3c, size: 1.05,
     hands: [[0.27, 0.69], [0.24, 0.18], [0.8, 0.51]], cheer: 3,
     line: 'One to sip, one to gulp, one to hold, and one just in case.',
     talents: ['Can have 4 drinks working at once, not 3', 'Drinks last 18 turns, not 15, and enemies drop them more often'],

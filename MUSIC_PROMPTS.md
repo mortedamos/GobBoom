@@ -310,7 +310,7 @@ vocals, choir, crowd singing, orchestra, epic, heroic film score, bluegrass, roc
 
 Not a level track: a short solo flourish for when his power ballad goes off, over the top of whatever is playing.
 
-- **Save as:** `ballad.mp3`. It isn't wired in yet; until then the game plays a short synthesized riff.
+- **Save as:** `ballad.mp3`. In the game, cut to 7.9 seconds with a fade; the full take is `archive/ballad_full.mp3`. Without the file the game plays a short synthesized riff.
 - **Length:** 5 to 8 seconds. Make the shortest take Suno allows and cut out the best phrase.
 - **Tip:** Keep D minor, which nearly every level track shares. Pick a take with a loose, free tempo and no drums, so it can start anywhere in a level's beat.
 

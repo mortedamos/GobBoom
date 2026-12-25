@@ -15,6 +15,8 @@ for (const [path, url] of Object.entries(FILES)) (CLIPS[path.match(/([a-z]+)_\d+
 const MAX_BOOMS = 10;                  // recordings ringing at once; older ones fade out
 
 const MUSIC_LEVEL = 0.3;
+const SOLO_LEVEL = 1.7;                // against the music's own level
+const HUSH = 0.22;                     // of the music, while a solo plays
 const VARY = 0.05;                     // each effect plays up to this much higher or lower
 const SCALE = [0, 2, 4, 7, 9];         // a pentatonic scale: chains always sound in tune
 const note = (step) => 220 * 2 ** ((SCALE[step % 5] + 12 * Math.floor(step / 5)) / 12);
@@ -58,6 +60,8 @@ export class Sound {
     this.music.gain.value = this.silent ? 0 : MUSIC_LEVEL;
     this.dip = c.createGain();
     this.music.connect(this.dip).connect(c.destination);
+    this.band = c.createGain();            // the tracks, which hush for a solo
+    this.band.connect(this.music);
     this.setSong(this.song);
     this.loadBooms();
 
@@ -83,7 +87,7 @@ export class Sound {
       const buffer = await this.ctx.decodeAudioData(await reply.arrayBuffer());
       const gain = this.ctx.createGain();
       gain.gain.value = 0;
-      gain.connect(this.music);
+      gain.connect(this.band);
       this.songs[name] = { buffer, gain, src: null };
       if (name === this.song) this.setSong(name);
     } catch (error) { console.warn('No music:', error.message); }
@@ -95,6 +99,7 @@ export class Sound {
     if (name === 'ship') name = 'pirate';                    // the track goes by its own name
     this.song = name = TRACKS[name] ? name : 'meadow';
     if (!this.ctx) return;
+    if (name === 'title') this.endSolo();
     if (TRACKS[name] && !this.songs[name]) this.loadSong(name);
     const now = this.ctx.currentTime;
     for (const [n, s] of Object.entries(this.songs)) {
@@ -110,6 +115,47 @@ export class Sound {
       }
       s.on = n === name;
     }
+  }
+
+  // Spooncroft's ballad: fetched when he is chosen, and played over the hushed track.
+  // One at a time; another chain while he is singing lets him finish.
+  async readySolo() {
+    if (!this.ctx || this.solo || !TRACKS.ballad) return;
+    this.solo = {};
+    try {
+      const reply = await fetch(TRACKS.ballad);
+      this.solo.buffer = await this.ctx.decodeAudioData(await reply.arrayBuffer());
+    } catch (error) { console.warn('No ballad:', error.message); }
+  }
+
+  // Returns how long he will play for, in seconds.
+  ballad() {
+    if (!this.ctx) return 2;
+    if (this.solo?.src) return 0;
+    if (!this.solo?.buffer) { this.riff(); return 2; }
+    const now = this.ctx.currentTime;
+    const { buffer } = this.solo;
+    const src = this.ctx.createBufferSource();
+    const gain = this.ctx.createGain();
+    src.buffer = buffer;
+    gain.gain.value = SOLO_LEVEL;
+    src.connect(gain).connect(this.music);
+    src.start();
+    src.onended = () => { if (this.solo.src === src) this.solo.src = null; };
+    Object.assign(this.solo, { src, gain });
+    this.band.gain.cancelScheduledValues(now);
+    this.band.gain.setTargetAtTime(HUSH, now, 0.12);
+    this.band.gain.setTargetAtTime(1, now + buffer.duration - 1.4, 0.5);
+    return buffer.duration;
+  }
+
+  endSolo() {
+    if (!this.solo?.src) return;
+    const now = this.ctx.currentTime;
+    this.solo.gain.gain.setTargetAtTime(0, now, 0.15);
+    this.solo.src.stop(now + 0.8);
+    this.band.gain.cancelScheduledValues(now);
+    this.band.gain.setTargetAtTime(1, now, 0.3);
   }
 
   loadBooms() {
@@ -312,7 +358,7 @@ export class Sound {
   cluck() { [0, 0.13, 0.26, 0.42].forEach((d, i) => this.tone('square', i === 3 ? 620 : 480, i === 3 ? 1050 : 700, 0.08, i === 3 ? 0.2 : 0.06, { delay: 0.1 + d })); }
   sparkle() { for (let i = 0; i < 6; i++) this.tone('sine', 1500 + Math.random() * 1900, 2600, 0.045, 0.18, { delay: 0.05 + i * 0.05, echo: true }); }
   choir() { [0, 4, 7, 12].forEach((s) => this.tone('triangle', 392 * 2 ** (s / 12), 392 * 2 ** (s / 12), 0.09, 1.3, { attack: 0.12, echo: true })); }
-  ballad() { [0, 3, 7, 10, 12].forEach((s, i) => this.tone('sawtooth', 294 * 2 ** (s / 12), 294 * 2 ** (s / 12), 0.06, i === 4 ? 0.7 : 0.18, { delay: 0.2 + i * 0.11, attack: 0.02, echo: true })); }
+  riff() { [0, 3, 7, 10, 12].forEach((s, i) => this.tone('sawtooth', 294 * 2 ** (s / 12), 294 * 2 ** (s / 12), 0.06, i === 4 ? 0.7 : 0.18, { delay: 0.2 + i * 0.11, attack: 0.02, echo: true })); }
   click() { this.tone('square', 1500, 1500, 0.09, 0.03); this.tone('square', 2100, 2100, 0.09, 0.05, { delay: 0.07 }); }
   poof() { this.hiss('lowpass', 1500, 260, 0.4, 0.4, { attack: 0.02 }); this.tone('sine', 420, 120, 0.12, 0.22); }
   stomp() { this.clip('stomp', 0.4, 1, 0.8); this.tone('sine', 90, 36, 0.4, 0.2); }
@@ -343,7 +389,8 @@ for (const name of Object.getOwnPropertyNames(Sound.prototype)) {
   Sound.prototype[name] = function varied(...args) {
     const before = this.pitch;
     this.pitch = 1 - VARY + Math.random() * VARY * 2;
-    play.apply(this, args);
+    const result = play.apply(this, args);
     this.pitch = before;
+    return result;
   };
 }

@@ -154,7 +154,8 @@ export class GoblinView {
   }
 
   // Someone else's turn to play.
-  become({ id, size, hands, cheer, wings }) {
+  become({ id, size, hands, cheer, wings, jitters }) {
+    this.jitters = !!jitters;
     this.wingAt = wings || null;
     this.hover = 0;
     this.aloft = true;
@@ -310,6 +311,13 @@ export class GoblinView {
       turn = 0;
       mirror = 1;
       juggle = false;
+    }
+    // Far too much coffee, and every drink makes it worse.
+    if (this.jitters && !world.over && !this.calm && !this.asleep) {
+      const wired = 0.006 + 0.006 * Object.keys(world.drinks).length;
+      px += (Math.random() - 0.5) * 2 * wired;
+      turn += (Math.random() - 0.5) * 4 * wired;
+      sy *= 1 + (Math.random() - 0.5) * 2 * wired;
     }
     // Which way the goblin faces on screen.
     const right = g.face[0] * Math.cos(YAW) - g.face[1] * Math.sin(YAW);
