@@ -9,7 +9,7 @@ import {
 
 export const YAW = THREE.MathUtils.degToRad(35);
 export const PITCH = THREE.MathUtils.degToRad(40);
-const TURN = THREE.MathUtils.degToRad(1.5);      // how far the pointer turns the view
+const TURN = THREE.MathUtils.degToRad(0.5);      // how far the pointer turns the view
 const UP = new THREE.Vector3(0, 1, 0);
 
 

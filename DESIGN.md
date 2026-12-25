@@ -142,7 +142,7 @@ Rounds get harder by adding more enemies, new mixes and shorter gaps, not by giv
 
 ## 9. Look
 
-- **Fixed isometric camera** that shows the whole field, leans slightly toward the goblin and the pointer, turns up to 1.5° with the pointer, shakes with blasts (more tiles and longer chains shake harder), and widens for long chains.
+- **Fixed isometric camera** that shows the whole field, leans slightly toward the goblin and the pointer, turns up to 0.5° with the pointer, shakes with blasts (more tiles and longer chains shake harder), and widens for long chains.
 - **Characters** are painted sprites from Kingdom Marches standing upright in the 3D scene. **Terrain, obstacles, explosives and explosions** are real 3D, with flat bright shading and dark outlines to match the sprites.
 - **Everything follows the Kingdom Marches style:** flat olive grass with dark tufts, clumped deep-green trees, pale lavender brickwork, weathered wood, dull gold, flat shading and dark outlines. Explosions are the brightest thing on screen.
 - **Menus** use its slate panels, antique gold, Cinzel lettering and the orc frame with its row of teeth.
