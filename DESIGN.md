@@ -171,7 +171,7 @@ Rounds get harder by adding more enemies, new mixes and shorter gaps, not by giv
 
 ## 10. Sound
 
-The music is `audio/music/music.mp3` in the field and `level_between.mp3` in the shop. It dips under explosions. Every sound effect plays up to 5% higher or lower each time, but the chain's climbing notes stay in tune. Explosions use recordings from Kingdom Marches, deeper and louder for bigger blasts. So do muskets, horses, wizards, defeated enemies, the goblin's yelps, fire and the shop. The rest is generated in code: fuse fizz, hops, coins, gulps and hiccups. Chain booms climb a musical scale, so a long chain plays a tune. The Kingdom Marches credits include a voice pack with a non-commercial license, so trace the voice clips here before selling the game.
+The music is `audio/music/music.mp3` in the field and `level_between.mp3` in the shop. It dips under explosions. All sound is muted while the browser window isn't active. Every sound effect plays up to 5% higher or lower each time, but the chain's climbing notes stay in tune. Explosions use recordings from Kingdom Marches, deeper and louder for bigger blasts. So do muskets, horses, wizards, defeated enemies, the goblin's yelps, fire and the shop. The rest is generated in code: fuse fizz, hops, coins, gulps and hiccups. Chain booms climb a musical scale, so a long chain plays a tune. The Kingdom Marches credits include a voice pack with a non-commercial license, so trace the voice clips here before selling the game.
 
 ## 11. How it is built
 

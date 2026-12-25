@@ -113,6 +113,10 @@ function toggleMute() {
   $('#mute').textContent = sound.muted ? 'Sound off' : 'Sound on';
   $('#mute').setAttribute('aria-pressed', sound.muted);
 }
+// Quiet while the player is in another window or tab.
+const checkAway = () => sound.setAway(document.hidden || !document.hasFocus());
+for (const type of ['blur', 'focus']) window.addEventListener(type, checkAway);
+document.addEventListener('visibilitychange', checkAway);
 function setCalm(on) {
   stage.calm = fx.calm = on;
   $('#calm').textContent = on ? 'Gentle shake' : 'Full shake';

@@ -19,7 +19,7 @@ const SCALE = [0, 2, 4, 7, 9];         // a pentatonic scale: chains always soun
 const note = (step) => 220 * 2 ** ((SCALE[step % 5] + 12 * Math.floor(step / 5)) / 12);
 
 export class Sound {
-  constructor() { this.ctx = null; this.muted = false; this.recentBooms = []; this.clips = {}; this.ringing = []; this.pitch = 1; this.song = 'field'; this.songs = {}; }
+  constructor() { this.ctx = null; this.muted = false; this.away = false; this.recentBooms = []; this.clips = {}; this.ringing = []; this.pitch = 1; this.song = 'field'; this.songs = {}; }
 
   // Browsers only allow sound after a click or key press.
   start() {
@@ -28,7 +28,7 @@ export class Sound {
     if (!Ctx) return;
     const c = this.ctx = new Ctx();
     this.master = c.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.75;
+    this.master.gain.value = this.silent ? 0 : 0.75;
     const limit = c.createDynamicsCompressor();
     Object.assign(limit.threshold, { value: -16 });
     limit.ratio.value = 9;
@@ -54,7 +54,7 @@ export class Sound {
 
     // Music has its own path, so booms don't squash it, and dips under them.
     this.music = c.createGain();
-    this.music.gain.value = this.muted ? 0 : MUSIC_LEVEL;
+    this.music.gain.value = this.silent ? 0 : MUSIC_LEVEL;
     this.dip = c.createGain();
     this.music.connect(this.dip).connect(c.destination);
     this.playMusic();
@@ -154,11 +154,14 @@ export class Sound {
     return true;
   }
 
-  setMuted(m) {
-    this.muted = m;
+  // Muted by the player, or because the window isn't the one in use.
+  get silent() { return this.muted || this.away; }
+  setMuted(m) { this.muted = m; this.level(); }
+  setAway(a) { this.away = a; this.level(); }
+  level() {
     if (!this.ctx) return;
-    this.master.gain.setTargetAtTime(m ? 0 : 0.75, this.ctx.currentTime, 0.02);
-    this.music.gain.setTargetAtTime(m ? 0 : MUSIC_LEVEL, this.ctx.currentTime, 0.02);
+    this.master.gain.setTargetAtTime(this.silent ? 0 : 0.75, this.ctx.currentTime, 0.02);
+    this.music.gain.setTargetAtTime(this.silent ? 0 : MUSIC_LEVEL, this.ctx.currentTime, 0.02);
   }
 
   env(gain, attack, length, at, echo) {
@@ -296,7 +299,7 @@ export class Sound {
 // Shift the pitch of every effect a little each time it plays. One shift covers
 // the whole effect, so chords stay chords.
 for (const name of Object.getOwnPropertyNames(Sound.prototype)) {
-  if (/^(constructor|start|playMusic|setSong|loadBooms|clip|setMuted|env|tone|hiss|setFizz)$/.test(name)) continue;
+  if (/^(constructor|silent|setAway|level|start|playMusic|setSong|loadBooms|clip|setMuted|env|tone|hiss|setFizz)$/.test(name)) continue;
   const play = Sound.prototype[name];
   Sound.prototype[name] = function varied(...args) {
     const before = this.pitch;
