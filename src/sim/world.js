@@ -299,7 +299,7 @@ export class World {
     for (const c of hut.cells) this.obstacles.delete(key(...c));
     const tiles = hut.cells.length;
     chain.pot += tiles * T.HUT_POINTS;
-    if (!this.fight) this.regrow('hut', 'hut', hut.x, hut.y, T.HUT_REGROW, hut);
+    if (!this.fight || this.random() < T.HUT_REBUILT) this.regrow('hut', 'hut', hut.x, hut.y, T.HUT_REGROW / this.slowdown, hut);
     this.emit('hutBroken', { hut, dist, from });
     if (!this.fight || this.random() >= T.HUTS[tiles].chest) return;
     const [x, y] = hut.cells[Math.floor(this.random() * tiles)];
@@ -904,6 +904,8 @@ export class World {
         [r.x, r.y] = spot;
       }
       if (!(r.hut?.cells || [[r.x, r.y]]).every((c) => this.isEmpty(...c))) continue;
+      // Buildings give the goblin some room.
+      if (r.hut && r.hut.cells.some((c) => this.foes.distance(...c) < 2)) continue;
       this.regrowing.splice(this.regrowing.indexOf(r), 1);
       if (r.hut) this.build(r.hut); else this.place(r.kind, r.type, r.x, r.y);
       this.emit('regrow', { x: r.x, y: r.y });

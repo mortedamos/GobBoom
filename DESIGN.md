@@ -64,6 +64,7 @@ About 6 rounds in 10 have one to three small buildings, in the style of the terr
 
 - One blast damages a building once, however many of its tiles it covers. A damaged one loses planks and part of its roof.
 - A destroyed one flies apart: its own walls, door and roof spin away end over end. The debris is only for show and hurts nobody.
+- A destroyed building has a 5% chance of being rebuilt, 14 turns later at the earliest, once its ground is clear and the goblin isn't next to it. It can hold a new chest.
 - A building turns see-through when the goblin, a pickup, a trap or a bomb is behind it.
 - Nothing hints at a chest beforehand. Step on it to open it: gold (36%), a drink (20%), an explosive unlocked for the round (16%), up to 2 hearts (15%), a trap (7%) or a lit powder keg (6%).
 - Chests left when a round is won are opened for you. Nasty ones become gold, and an unlock counts for the next round.

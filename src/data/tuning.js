@@ -72,7 +72,8 @@ export const HUT_CHANCE = 0.6;       // of a round having any at all
 export const HUT_COUNTS = [1, 1, 1, 2, 2, 3];
 export const HUT_SIZES = [[1, 1], [1, 1], [2, 1], [2, 1], [2, 2], [3, 2]];     // turned at random
 export const HUT_POINTS = 25;        // for each tile it stands on
-export const HUT_REGROW = 14;        // practice only
+export const HUT_REGROW = 14;        // turns until one is rebuilt, always in practice
+export const HUT_REBUILT = 0.05;     // chance that a destroyed one ever is, in a real round
 // Toughness and the chance of a treasure chest, by the number of tiles.
 export const HUTS = {
   1: { toughness: 1, chest: 0.35 },

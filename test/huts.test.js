@@ -121,7 +121,7 @@ test('chests are opened for you when the round is won, without the nasty ones', 
   }
 });
 
-test('huts grow back in practice but not in a fight', () => {
+test('huts grow back in practice, and very rarely in a fight', () => {
   for (const h of MEADOW_HUTS) for (let j = 0; j < h.h; j++) for (let i = 0; i < h.w; i++) assert.equal(MEADOW[h.y + j][h.x + i], '.');
   const p = lot(3, 2, { mode: 'practice' });
   power('barrel', p, 4, 2);
@@ -129,7 +129,30 @@ test('huts grow back in practice but not in a fight', () => {
   assert.equal(p.chests.length, 0);
   turns(p, 16);
   assert.equal(p.obstacleAt(4, 4)?.type, 'hut');
-  const f = lot(2, 1);
+  const f = lot(2, 1, { random: () => 0.5 });
   power('barrel', f, 2, 3);
   assert.equal(f.regrowing.length, 0);
+  const { random } = randomizer(5);
+  let back = 0;
+  for (let i = 0; i < 2000; i++) {
+    const w = lot(1, 1, { random });
+    power('gob', w, 3, 4);
+    back += w.regrowing.filter((r) => r.hut).length;
+  }
+  assert.ok(back > 60 && back < 145, `${back} of 2000 rebuilt`);
+});
+
+test('a rebuilt hut waits until its ground is clear and the goblin has room', () => {
+  const w = lot(1, 1, { x: 3, y: 3 });            // luck of 0: always rebuilt
+  power('gob', w, 3, 4);
+  w.chests = [];
+  w.random = () => 0.5;
+  Object.assign(w.goblin, { x: 3, y: 4, fromX: 3, fromY: 4 });
+  turns(w, 20);
+  assert.ok(!w.obstacleAt(3, 3), 'built right beside the goblin');
+  Object.assign(w.goblin, { x: 8, y: 8, fromX: 8, fromY: 8 });
+  turns(w, 2);
+  const hut = w.obstacleAt(3, 3);
+  assert.equal(hut?.type, 'hut');
+  assert.equal(hut.toughness, HUTS[1].toughness);
 });
