@@ -1,6 +1,7 @@
 // Shows where the next throw will land and exactly what it will cover.
 import * as THREE from 'three';
 import { EXPLOSIVES } from '../data/tuning.js';
+import { POWERS } from '../data/goblins.js';
 
 const MAX = 400;
 
@@ -65,7 +66,7 @@ export class AimView {
   // holding: a touch player has picked an explosive and is choosing a tile.
   update(world, cursor, time, holding) {
     let n = 0;
-    if (holding && world.myTurn) {
+    if ((holding || world.selected === 'power') && world.myTurn && !world.charging) {
       for (const t of world.landings(world.selected)) {
         if (n >= MAX) break;
         this.put(this.range, n, t.x, t.y, 0.018, 0xffffff);
@@ -91,7 +92,7 @@ export class AimView {
     const zone = new Map();
     for (const b of world.bombs) {
       const lit = b.fuse !== null;
-      if (b.state !== 'armed' || !(lit || tiles.some((t) => t.x === b.x && t.y === b.y))) continue;
+      if (b.state !== 'armed' || !(lit || (world.selected !== 'power' || world.knack.power === 'remote') && tiles.some((t) => t.x === b.x && t.y === b.y))) continue;
       for (const t of world.blast(b.type, b.x, b.y)) {
         const now = b.fuse === 1;
         const at = `${t.x},${t.y}`;
@@ -116,7 +117,7 @@ export class AimView {
     let dots = 0;
     this.spot.visible = !!shot;
     if (shot) {
-      const { tint, shape } = EXPLOSIVES[shot.type];
+      const { tint, shape } = EXPLOSIVES[shot.type] || POWERS[world.knack.power];
       const ready = world.readyToThrow(shot.type);
       for (const t of tiles) this.put(this.tiles, n++, t.x, t.y, 0.03, t.obstacle && !t.breaks ? 0x6b6478 : tint);
       this.tiles.material.opacity = (ready ? 0.7 : 0.3) + Math.sin(time * 7) * 0.08;

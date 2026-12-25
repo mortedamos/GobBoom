@@ -16,6 +16,8 @@ const STYLES = {
   castle: { wood: [0xcfc3a4, 0xc4b795, 0xd8cdb0], beam: 0x5a4030, roof: [0x5a6788, 0x4c5876], door: 0x8e3b2c },
   winter: { wood: [0x8f6a4a, 0x82603f, 0x9b7755], beam: 0x5b3f2b, roof: [0xf2f6fb, 0xdde7f2], door: 0x3f7a5c, snow: true },
   graveyard: { wood: [0x77707c, 0x6a6470, 0x857e88], beam: 0x3f3a46, roof: [0x4d4560, 0x40394f], door: 0x5f7a45 },
+  tavern: { wood: [0xb98a58, 0xa67a4c, 0xc79a66], beam: 0x54301f, roof: [0x9a4a3a, 0x86402f], door: 0x7a4426 },
+  ship: { wood: [0xa8754a, 0x98683f, 0xb58355], beam: 0x4a2d22, roof: [0x3f6a7c, 0x355a6a], door: 0xb4463c },
   jungle: { wood: [0xb3a455, 0xa39447, 0xc2b466], beam: 0x6b5a2c, roof: [0xc9a659, 0xb08d45], door: 0x7a4a2c, bamboo: true },
 };
 export const hutColors = (terrain) => [...STYLES[terrain].wood, STYLES[terrain].beam, STYLES[terrain].roof[0]];
@@ -203,7 +205,7 @@ export class Wreckage {
     const push = new THREE.Vector3(mid.x - from.x, 0, mid.y - from.y);
     if (push.lengthSq() > 0.01) push.normalize();
     this.bounds = [-0.5 - this.stage.half, world.w - 0.5 - this.stage.half, -0.5 - this.stage.half, world.h - 0.5 - this.stage.half];
-    this.drop = world.terrain === 'castle';
+    this.drop = ['castle', 'ship'].includes(world.terrain);
     for (const p of kitFor(hut, world.terrain).pieces) {
       if (looseOnly && !p.loose) continue;
       if (!looseOnly && p.loose && hut.shed) continue;            // already gone

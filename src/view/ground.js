@@ -127,6 +127,44 @@ function paintFlags(w, h, rnd) {
   return c;
 }
 
+// Broad floorboards, four to a tile, with staggered ends and nail heads.
+function paintPlanks(w, h, rnd, grid, [red, green, blue] = [184, 142, 98]) {
+  const c = document.createElement('canvas');
+  c.width = w * PX;
+  c.height = h * PX;
+  const g = c.getContext('2d');
+  g.fillStyle = '#6d4a30';
+  g.fillRect(0, 0, c.width, c.height);
+  const deep = PX / 4;
+  for (let row = 0; row < h * 4; row++) {
+    for (let x = -Math.floor(rnd() * 3) * PX / 2; x < c.width;) {
+      const long = PX * (1.5 + Math.floor(rnd() * 4) / 2);
+      const v = rnd() * 22 - 11;
+      const y = row * deep;
+      g.fillStyle = `rgb(${red + v} ${green + v} ${blue + v * 0.8})`;
+      g.fillRect(x + 1, y + 1, long - 2, deep - 2);
+      g.fillStyle = 'rgba(255,236,196,.16)';
+      g.fillRect(x + 1, y + 1, long - 2, 3);
+      g.fillStyle = 'rgba(94,60,36,.22)';                    // grain
+      for (let i = 0; i < 3; i++) g.fillRect(x + 8 + rnd() * (long - 60), y + 6 + rnd() * (deep - 11), 18 + rnd() * 40, 2);
+      g.fillStyle = 'rgba(70,44,30,.7)';
+      for (const nx of [x + 6, x + long - 9]) { g.fillRect(nx, y + 6, 3, 3); g.fillRect(nx, y + deep - 9, 3, 3); }
+      x += long;
+    }
+  }
+  if (grid) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if ((x + y) % 2) { g.fillStyle = 'rgba(80,46,24,.13)'; g.fillRect(x * PX, y * PX, PX, PX); }
+    g.strokeStyle = 'rgba(84,52,32,.5)';
+    g.lineWidth = 2;
+    g.strokeRect(x * PX, y * PX, PX, PX);
+    if (rnd() < 0.05) {                                     // spilt ale
+      g.fillStyle = 'rgba(96,56,28,.3)';
+      g.beginPath(); g.ellipse((x + 0.3 + rnd() * 0.4) * PX, (y + 0.3 + rnd() * 0.4) * PX, 16 + rnd() * 16, 10 + rnd() * 9, rnd() * 3, 0, 7); g.fill();
+    }
+  }
+  return c;
+}
+
 const GRASS = {
   base: [112, 163, 72], mottle: ['rgba(132,176,84,.16)', 'rgba(82,132,56,.14)'], line: 'rgba(160,190,118,.55)',
   blades: ['#456632', '#5b8840'], bladeChance: 0.7, specks: 0.22, speck: '#e2d5ab',
@@ -162,6 +200,14 @@ export const LOOKS = {
   jungle: {
     paint: paintFlags, wild: (...a) => paintEarth(...a, JUNGLE), sky: 0x2f5a34, outer: 0xc6d2b4, tufts: 0.3, pen: 0xfff0a8, dirt: [0x8b8f74, 0x5f8a3a],
     blade: [0.27, 0.45, 0.24], sun: [0xffe6b0, 2.1], air: [0xeaf6d8, 0x5f7a68, 1.7], water: [0x2b8a7c, 0x7accae, 0x1d675f], bank: 0x7f8468,
+  },
+  tavern: {
+    paint: paintPlanks, wild: (...a) => paintEarth(...a, GRASS), sky: 0x3f5f38, outer: 0x9aa39c, tufts: 0, pen: 0xfff3c4, dirt: [0x8a5c38, 0xc79a66],
+    blade: [0.25, 0.3, 0.3], sun: [0xffe0ae, 1.9], air: [0xffe9c8, 0x8a6a68, 1.75], water: [0x2f7fa8, 0x74bfd6, 0x225f86], bank: 0x7c6038,
+  },
+  ship: {
+    paint: (...a) => paintPlanks(...a, [208, 178, 134]), sky: 0x3f9dbb, outer: 0xffffff, tufts: 0, pen: 0x23406e, dirt: [0x8a5c38, 0xd0b286],
+    blade: [0.25, 0.3, 0.3], sun: [0xfff0d0, 2.1], air: [0xeaf6ff, 0x7f8fb8, 1.75], water: [0x2f7fa8, 0x74bfd6, 0x225f86], bank: 0x7c6038,
   },
   castle: {
     paint: paintBrick, sky: 0x7f9c86, outer: 0xb9cbc4, tufts: 0, pen: 0x2c3f78, dirt: [0x8f8aa2, 0xb3afc4],

@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { CHARGE_STEP, ENEMIES, FALL_TIME } from '../data/tuning.js';
 import { PITCH, YAW } from './stage.js';
 import { brighten } from './goblin.js';
+import { Auras } from './auras.js';
+import { HIDDEN } from './skull.js';
 
 const FOOT = 9 / 128;
 const LOOK = {
@@ -12,22 +14,28 @@ const LOOK = {
   archer: { size: 1.7, stand: 0, act: 1 },
   longbow: { size: 1.85, stand: 0, act: 1 },
   trouble: { size: 1.35, stand: 0, act: 2 },
+  titan: { size: 2.5, stand: 0, act: 2 },
+  ice: { size: 2.05, stand: 0, act: 2 },
+  flame: { size: 2.05, stand: 0, act: 2 },
   // In the graveyard. faces: -1 for pictures that look left.
   shadowsteed: { size: 2.2, stand: 3, act: 1, faces: -1 },
   skeleton: { size: 1.75, stand: 0, act: 1 },
   wisp: { size: 1.35, stand: 0, act: 2, floats: 0.35 },
   bonearcher: { size: 1.7, stand: 0, act: 1 },
   digger: { size: 1.65, stand: 0, act: 1 },
+  // What Grizzleghast turns them into. The chicken is on the same sheet.
+  sheep: { size: 1.3, stand: 0, act: 1 },
 };
 const UNDEAD = { knight: 'shadowsteed', dwarf: 'skeleton', wizard: 'wisp', archer: 'bonearcher', longbow: 'bonearcher', trouble: 'digger' };
 export const SKINS = Object.keys(LOOK);
-
 export class EnemyViews {
   constructor(stage, fx, images) {
     this.stage = stage;
     this.fx = fx;
+    this.auras = new Auras(stage, fx);
     this.views = new Map();
     this.flying = [];
+    this.dying = [];
     this.art = {};
     for (const [type, image] of Object.entries(images)) {
       const map = new THREE.CanvasTexture(brighten(image));
@@ -61,9 +69,9 @@ export class EnemyViews {
 
   add(e, terrain) {
     const skin = (terrain === 'graveyard' && UNDEAD[e.type]) || e.type;
-    const { frames, mat, ghost } = this.art[skin];
     const root = new THREE.Group();
     const lean = new THREE.Group();
+    const { frames, mat, ghost } = this.art[skin];
     const sprite = new THREE.Mesh(frames[0], mat);
     sprite.renderOrder = 2;
     const behind = new THREE.Mesh(frames[0], ghost);
@@ -71,7 +79,7 @@ export class EnemyViews {
     lean.add(sprite, behind);
     lean.rotation.order = 'YXZ';
     const shadow = new THREE.Mesh(this.shadowGeo, this.shadowMat);
-    if (e.type === 'knight') shadow.scale.setScalar(1.4);
+    if (e.type === 'knight' || e.type === 'titan') shadow.scale.setScalar(1.4);
     const mark = new THREE.Mesh(this.markGeo, this.markMat);
     const pips = new THREE.Group();
     const max = ENEMIES[e.type].health;
@@ -81,12 +89,13 @@ export class EnemyViews {
       const dot = new THREE.Mesh(this.pipGeo, this.pipOn);
       back.renderOrder = 6;
       dot.renderOrder = 7;
-      back.position.x = dot.position.x = (i - (max - 1) / 2) * 0.27;
+      back.position.x = dot.position.x = (i - (max - 1) / 2) * Math.min(0.27, 1.75 / max);
       pips.add(back, dot);
     }
     root.add(lean, shadow, mark, pips);
     this.stage.scene.add(root);
-    const v = { root, lean, sprite, behind, shadow, mark, pips, flip: 1, wobble: 9, skin, big: skin === 'bonearcher' && e.type === 'longbow' ? 1.18 : 1 };
+    const v = { root, lean, sprite, behind, shadow, mark, pips, flip: 1, wobble: 9, skin, own: skin, big: skin === 'bonearcher' && e.type === 'longbow' ? 1.18 : 1 };
+    if (e.type === 'ice' || e.type === 'flame') this.auras.add(v, e.type);
     this.views.set(e.id, v);
     return v;
   }
@@ -105,10 +114,18 @@ export class EnemyViews {
       this.views.delete(id);
     }
     this.flying = this.flying.filter((f) => this.fly(f, dt));
+    this.dying = this.dying.filter((d) => {
+      d.t += dt;
+      d.root.position.x = d.x + Math.sin(d.t * 70) * 0.05;
+      if (d.t < HIDDEN) return true;
+      this.stage.scene.remove(d.root);
+      return false;
+    });
   }
 
   pose(v, e, world, dt, time) {
     const p = world.foes.pos(e);
+    this.wear(v, e.sheep ? 'sheep' : v.own);
     const look = LOOK[v.skin];
     const arriving = e.state === 'arrive';
     v.root.position.set(this.stage.x(p.x), 0, this.stage.x(p.y));
@@ -120,6 +137,7 @@ export class EnemyViews {
       v.mark.scale.setScalar(1.2 + Math.sin(time * 12) * 0.2);
       return;
     }
+    if (e.sheep) { this.baa(v, e, p, dt, time); return; }
     v.wobble += dt;
     const now = e.turns <= 1;              // the attack lands this turn
     const up = Math.min(1, e.t * 5);
@@ -128,9 +146,12 @@ export class EnemyViews {
     let sx = 1;
     let sy = 1 + Math.sin(time * 4 + e.id) * 0.015;
     let frame = look.stand;
+    let reach = 0;                         // a lunge toward the goblin
     if (e.state === 'move' && p.k < 1) {
       lift = Math.sin(p.k * Math.PI) * 0.3;
       turn = Math.sin(p.k * Math.PI) * -0.08;
+      if (e.type === 'titan') { frame = 1; lift *= 0.4; }
+      if (e.type === 'ice' || e.type === 'flame') { frame = 1; lift *= 0.6; }
     } else if (e.state === 'windup' || e.state === 'cast') {
       frame = look.act;
       if (e.type === 'knight') {
@@ -139,6 +160,12 @@ export class EnemyViews {
       } else if (e.type === 'wizard') {
         lift = 0.18 + Math.sin(time * 6) * 0.06;
         this.castGlow(v, e, now, dt);
+      } else if (e.type === 'titan') {
+        const k = e.state === 'cast' ? e.t / FALL_TIME : 0;
+        if (k > 0.55) { frame = 1; reach = 0.45; turn = -0.16; } else turn = 0.1 * up + Math.sin(time * 30) * (now ? 0.012 : 0);
+      } else if (e.type === 'ice' || e.type === 'flame') {
+        const thrown = e.state === 'cast' && e.t > FALL_TIME * 0.6;
+        if (thrown) { frame = 3; reach = 0.25; turn = -0.08; } else sx = 1 + Math.sin(time * 34) * (now ? 0.02 : 0.006);
       } else if (e.marks.length) {
         turn = -0.1 * up;                                  // leans back to draw
       } else {
@@ -161,12 +188,44 @@ export class EnemyViews {
     const right = e.dir[0] * Math.cos(YAW) - e.dir[1] * Math.sin(YAW);
     if (Math.abs(right) > 0.01) v.flip = Math.sign(right) * (look.faces || 1);
     if (look.floats) lift += look.floats + Math.sin(time * 2.6 + e.id) * 0.08;
-    v.lean.position.y = lift;
+    v.lean.position.set(e.dir[0] * reach, lift, e.dir[1] * reach);
     v.lean.rotation.set(0, YAW, turn * v.flip * (look.faces || 1));
     v.lean.scale.set(sx * v.flip * v.big, sy * v.big, 1);
     this.frame(v, frame);
+    if (v.aura) this.auras.update(v, e, frame, look.size, dt, time);
     v.shadow.position.y = 0.02;
     v.pips.position.y = look.size * 1.12 * v.big;
+    v.pips.quaternion.copy(this.stage.camera.quaternion);
+    v.pips.children.forEach((m, i) => { if (i % 2) m.material = (i - 1) / 2 < e.health ? this.pipOn : this.pipOff; });
+  }
+
+  wear(v, skin) {
+    if (v.skin === skin) return;
+    v.skin = skin;
+    v.sprite.material = this.art[skin].mat;
+    v.behind.material = this.art[skin].ghost;
+  }
+
+  // As a sheep or a chicken: hopping about, none the wiser.
+  baa(v, e, p, dt, time) {
+    v.wobble += dt;
+    const moving = e.state === 'move' && p.k < 1;
+    const chicken = e.form === 'chicken';
+    const right = e.dir[0] * Math.cos(YAW) - e.dir[1] * Math.sin(YAW);
+    if (Math.abs(right) > 0.01) v.flip = Math.sign(right);
+    let sx = 1;
+    // Fidgets on its last turn, before it turns back.
+    if (e.sheep <= 1) sx += Math.sin(time * 34) * 0.04;
+    if (v.wobble < 0.4) sx += Math.sin(v.wobble * 45) * (0.4 - v.wobble);
+    let turn = chicken ? Math.sin(time * 11 + e.id) * 0.05 : 0;
+    if (e.state === 'stunned') { turn = Math.sin(time * 9) * 0.12; this.stars(v, time, dt, LOOK.sheep.size); }
+    v.lean.position.set(0, moving ? Math.sin(p.k * Math.PI) * 0.45 : 0, 0);
+    v.lean.rotation.set(0, YAW, turn * v.flip);
+    v.lean.scale.set(sx * v.flip, 2 - sx + Math.sin(time * 4 + e.id) * 0.02, 1);
+    this.frame(v, (chicken ? 2 : 0) + Number(moving));
+    if (v.aura) v.aura.group.visible = false;
+    v.shadow.position.y = 0.02;
+    v.pips.position.y = LOOK.sheep.size * 1.12;
     v.pips.quaternion.copy(this.stage.camera.quaternion);
     v.pips.children.forEach((m, i) => { if (i % 2) m.material = (i - 1) / 2 < e.health ? this.pipOn : this.pipOff; });
   }
@@ -190,9 +249,10 @@ export class EnemyViews {
   wobble(id) { const v = this.views.get(id); if (v) v.wobble = 0; }
 
   clear() {
-    for (const v of [...this.views.values(), ...this.flying]) this.stage.scene.remove(v.root);
+    for (const v of [...this.views.values(), ...this.flying, ...this.dying]) this.stage.scene.remove(v.root);
     this.views.clear();
     this.flying = [];
+    this.dying = [];
   }
 
   // Straight down into the water.
@@ -201,20 +261,21 @@ export class EnemyViews {
     if (!v) return;
     this.views.delete(enemy.id);
     v.pips.visible = v.shadow.visible = v.mark.visible = false;
-    this.flying.push({ ...v, t: 0.5, vx: 0, vy: 2.5, vz: 0, spin: 2.5 });
+    if (v.aura) v.aura.group.visible = false;
+    this.flying.push({ ...v, t: 0.5, vx: 0, vy: 1.6, vz: 0, spin: 0 });
   }
 
-  launch(enemy, from) {
+  // Stands there, shaken, until a skull cloud has covered it, and is gone when that clears.
+  perish(enemy) {
     const v = this.views.get(enemy.id);
     if (!v) return;
     this.views.delete(enemy.id);
-    v.pips.visible = v.shadow.visible = v.mark.visible = false;
-    let dx = enemy.x - from.x;
-    let dz = enemy.y - from.y;
-    if (!dx && !dz) { dx = Math.random() - 0.5; dz = Math.random() - 0.5; }
-    const n = Math.hypot(dx, dz) || 1;
-    const s = 3 + Math.random() * 2;
-    this.flying.push({ ...v, t: 0, vx: (dx / n) * s, vy: 10 + Math.random() * 3, vz: (dz / n) * s, spin: (Math.random() > 0.5 ? 1 : -1) * (8 + Math.random() * 5) });
+    v.pips.visible = v.mark.visible = false;
+    if (v.aura) v.aura.group.visible = false;
+    const { size } = LOOK[v.skin];
+    const { x, z } = v.root.position;
+    this.fx.skulls.burst(x + v.lean.position.x, v.lean.position.y + (size * v.big * (0.5 - FOOT)) / Math.cos(PITCH), z + v.lean.position.z, size * v.big);
+    this.dying.push({ root: v.root, x, t: 0 });
   }
 
   fly(f, dt) {

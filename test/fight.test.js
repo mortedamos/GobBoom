@@ -125,11 +125,11 @@ test('a Firepot burns for three turns, hurting enemies and lighting barrels', ()
 });
 
 test('bombs cannot land on an enemy', () => {
-  const [w] = fight(['G........', '.........'], ['dwarf', 5, 0]);
+  const [w] = fight(['G........', '.........'], ['dwarf', 4, 0]);
   for (const id of ['gob', 'barrel']) {
-    const a = w.aim(id, 5, 0);
-    assert.ok(a && !(a.x === 5 && a.y === 0));
-    assert.equal(Math.abs(a.x - 5) + Math.abs(a.y), 1);
+    const a = w.aim(id, 4, 0);
+    assert.ok(a && !(a.x === 4 && a.y === 0));
+    assert.equal(Math.abs(a.x - 4) + Math.abs(a.y), 1);
   }
 });
 
@@ -137,7 +137,7 @@ test('a bomb thrown as a dwarf starts aiming goes off before it fires', () => {
   const [w, d] = fight(['G......', '.......'], ['dwarf', 3, 0]);
   turn(w);
   assert.equal(d.state, 'windup');
-  w.throwNow('gob', 3, 1);
+  w.throwNow('gob', 2, 0);
   const e = turns(w, 2);
   assert.equal(of(e, 'enemyHit').length, 1);
   assert.equal(of(e, 'shot').length, 0);
@@ -197,6 +197,57 @@ test('a troublemaker lays traps near the goblin, never the last way out', () => 
   assert.ok(w.traps.length <= MAX_TRAPS);
   assert.ok(!w.trapAt(1, 0) || !w.trapAt(0, 1));
   assert.equal(w.hearts, HEARTS);                  // they wait until stepped on
+});
+
+test('a troublemaker beside an explosive sometimes kicks it at the goblin', () => {
+  const setup = (rows, foe, random, bomb) => {
+    const [w, e] = fight(rows, foe);
+    w.random = () => random;
+    w.bombs.push({ id: 50, state: 'armed', timer: Infinity, chain: null, ...bomb });
+    return [w, e, w.bombs[w.bombs.length - 1]];
+  };
+  const open = ['..........', 'G.........', '..........'];
+  const [w, e, keg] = setup(open, ['trouble', 7, 1], 0.4, { type: 'keg', x: 6, y: 1, fuse: null });
+  assert.equal(of(turn(w), 'kick').length, 1);
+  assert.deepEqual([keg.x, keg.y, keg.state, e.x], [2, 1, 'armed', 7]);
+  // Not every time.
+  const [lazy] = setup(open, ['trouble', 7, 1], 0.9, { type: 'keg', x: 6, y: 1, fuse: null });
+  assert.equal(of(turn(lazy), 'kick').length, 0);
+  // Never away from the goblin, and never through anything.
+  const [back] = setup(open, ['trouble', 6, 1], 0.4, { type: 'keg', x: 7, y: 1, fuse: null });
+  assert.equal(of(turn(back), 'kick').length, 0);
+  const [wall, , stopped] = setup(['..........', 'G..W......', '..........'], ['trouble', 7, 1], 0.4, { type: 'keg', x: 6, y: 1, fuse: null });
+  turn(wall);
+  assert.equal(stopped.x, 4);
+  // A lit one keeps burning.
+  const [lit, , gob] = setup(open, ['trouble', 7, 1], 0.4, { type: 'gob', x: 6, y: 1, fuse: 2 });
+  turn(lit);
+  assert.deepEqual([gob.x, gob.fuse], [2, 1]);
+  const [x] = of(turn(lit), 'explode');
+  assert.equal(x.bomb.x, 2);
+});
+
+test('a kicked explosive always leaves a way out', () => {
+  const { random, pick } = randomizer(8);
+  let kicks = 0;
+  for (let i = 0; i < 1500; i++) {
+    const rows = Array.from({ length: 5 }, (_, y) => Array.from({ length: 7 }, (_, x) => (x === 1 && y === 2 ? 'G' : x < 4 && random() < 0.3 ? 'W' : '.')).join(''));
+    const [w, e] = fight(rows, ['trouble', 5, 2]);
+    if (w.obstacleAt(4, 2)) continue;
+    w.bombs.push({ id: 50, type: ['gob', 'keg', 'cross', 'barrel'][pick(4)], x: 4, y: 2, state: 'armed', timer: Infinity, chain: null, fuse: 2 });
+    w.random = () => 0.1;
+    if (!of(turn(w), 'kick').length) continue;
+    kicks++;
+    const alive = [null, [1, 0], [-1, 0], [0, 1], [0, -1]].some((dir) => {
+      const g = w.goblin;
+      const [x, y] = [g.x + (dir?.[0] || 0), g.y + (dir?.[1] || 0)];
+      const b = w.bombs[0];
+      return (!dir || w.canEnter(x, y)) && !w.blast(b.type, b.x, b.y).some((t) => t.x === x && t.y === y);
+    });
+    assert.ok(alive, rows.join('/'));
+    assert.equal(e.type, 'trouble');
+  }
+  assert.ok(kicks > 100, `${kicks} kicks`);
 });
 
 test('each kind of trap costs a heart and does its own mischief', () => {
@@ -289,7 +340,7 @@ test('losing the last heart ends the run and stops the controls', () => {
   assert.equal(w.throwNow('gob', 5, 0), false);
 });
 
-test('enemies are on the field from the first moment, and later waves give a warning', () => {
+test('enemies are on the field from the first moment, in every wave', () => {
   for (const mode of ['clear', 'survival']) {
     const w = new World(makeField, { mode });
     assert.equal(w.foes.list.length, 2, mode);
@@ -300,16 +351,16 @@ test('enemies are on the field from the first moment, and later waves give a war
   w.foes.list = []; w.foes.queue = [];
   const e = turn(w);
   assert.equal(of(e, 'wave')[0].wave, 2);
-  assert.ok(w.foes.list.length && w.foes.list.every((f) => f.state === 'arrive'));
+  assert.ok(w.foes.list.length && w.foes.list.every((f) => f.state === 'wait' && w.foes.distance(f.x, f.y) >= 4));
 });
 
-test('three thousand turns of random fighting never break the rules', () => {
+test('six thousand turns of random fighting never break the rules', () => {
   const { random, pick } = randomizer(99);
   const types = THROWABLE;
   const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], null];
   let runs = 0; let top = 0; const downs = {};
   let w = null;
-  for (let i = 0; i < 3000; i++) {
+  for (let i = 0; i < 6000; i++) {
     if (w?.phase === 'shop') { w.buy(types[pick(6)]); w.nextRound(); }
     if (!w || w.over) { w = new World(makeField, { mode: 'clear', random }); runs++; }
     if (runs % 2) w.hearts = HEARTS;              // some runs go deep, some end
@@ -324,6 +375,7 @@ test('three thousand turns of random fighting never break the rules', () => {
       spots.add(`${e.x},${e.y}`);
     }
     const g = w.goblin;
+    if (w.phase === 'shop') continue;            // out through the gate
     assert.ok(w.inBounds(g.x, g.y) && !w.obstacleAt(g.x, g.y) && !w.wet(g.x, g.y));
     assert.ok(Object.keys(w.drinks).length <= 3 && w.traps.length <= MAX_TRAPS);
     assert.ok(w.hearts >= 0);

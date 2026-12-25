@@ -1,14 +1,21 @@
-import { DRINK_TURNS, DRINKS, EXPLOSIVES, HEARTS, MAX_DRINKS, PARTY, THROWABLE } from '../data/tuning.js';
+import { DRINKS, EXPLOSIVES, HEARTS, PARTY, THROWABLE } from '../data/tuning.js';
+import { GOBLINS, MISREAD, POWERS } from '../data/goblins.js';
 
 const $ = (sel) => document.querySelector(sel);
 const PRAISE = [[25, 'GOBLIN APOCALYPSE!'], [18, 'UTTER MAYHEM!'], [12, 'KA-KA-KABOOM!'], [8, 'CATASTROPHIC!'], [5, 'GOB-SPLOSION!'], [3, 'Nice boom!']];
 export const MODES = {
   survival: { name: 'Last Goblin Standing', best: 'gobboom.turns.survival' },
   clear: { name: 'Clear \u2019Em Out', best: 'gobboom.turns.clear' },
+  puzzle: { name: 'Puzzle', best: 'gobboom.turns.puzzle' },
 };
 const num = (v) => v.toLocaleString('en-US');
 const css = (tint) => `#${tint.toString(16).padStart(6, '0')}`;
 
+// Drawn here, as there is no model to photograph.
+const POWER_ART = {
+  sheep: '<svg viewBox="0 0 48 48"><g stroke="#2a1b2e" stroke-width="2.4" stroke-linejoin="round"><path fill="#4a4252" d="M17 33h4v9h-4zM28 33h4v9h-4z"/><path fill="#fff6df" d="M12 32a7 7 0 0 1-2-13 7 7 0 0 1 10-6 8 8 0 0 1 13 1 7 7 0 0 1 5 11 6 6 0 0 1-6 9 7 7 0 0 1-9 1 7 7 0 0 1-11-3z"/><path fill="#4a4252" d="M34 16c5-2 10 1 10 6 0 4-3 7-6 7s-6-5-4-13z"/></g><circle cx="39.5" cy="21" r="1.7" fill="#fff6df"/></svg>',
+  remote: '<svg viewBox="0 0 48 48"><g stroke="#2a1b2e" stroke-width="2.4" stroke-linejoin="round"><path fill="#cdbfd0" d="M31 14V3h3v11z"/><rect x="12" y="13" width="24" height="31" rx="5" fill="#67536d"/><circle cx="24" cy="25" r="7.5" fill="#e8504a"/><path fill="#ffd23e" d="M17 36h5v4h-5zM26 36h5v4h-5z"/></g><path d="M20.500 22.500a4.500 4.500 0 0 1 4-2" stroke="#ffb3ac" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+};
 export class Hud {
   constructor(stage, icons, onPick) {
     this.stage = stage;
@@ -27,6 +34,15 @@ export class Hud {
       $('#hotbar').append(b);
       this.slots[id] = { b, ammo: b.querySelector('.ammo'), wait: b.querySelector('.wait'), note: b.querySelector('small'), key: b.querySelector('kbd') };
     });
+    // The ability of whichever goblin is playing, if it has a button.
+    const b = document.createElement('button');
+    b.className = 'slot power';
+    b.innerHTML = `<kbd>F</kbd><span class="wait"></span>${Object.entries(POWER_ART).map(([id, art]) => art.replace('<svg', `<svg data-power="${id}"`)).join('')}<strong></strong><small></small>`;
+    b.addEventListener('click', () => { onPick('power'); b.blur(); });
+    $('#hotbar').append(b);
+    this.power = { b, wait: b.querySelector('.wait'), name: b.querySelector('strong'), note: b.querySelector('small') };
+    this.speech = $('#speech');
+    this.speechLeft = 0;
     this.chain = $('#chain');
     this.chainTimer = 0;
     this.heartCount = null;
@@ -42,6 +58,7 @@ export class Hud {
 
   update(dt, world, touch) {
     this.updateSwap(world);
+    this.updateLoot(world);
     const gap = world.score - this.shown;
     if (gap) this.shown = Math.abs(gap) < 2 ? world.score : this.shown + gap * (1 - Math.exp(-dt * 9));
     $('#score').textContent = Math.round(this.shown).toLocaleString('en-US');
@@ -52,6 +69,11 @@ export class Hud {
     }
     $('#gold b').textContent = world.gold;
     if (world.fight) this.updateRound(world);
+    if (world.puzzle) {
+      $('#round b').textContent = `Puzzle ${world.round}`;
+      $('#round span').textContent = world.phase !== 'play' ? 'Solved!' : `${world.obstacles.size} to destroy`;
+      $('#round').classList.remove('hurry');
+    }
     for (const id of THROWABLE) {
       const s = this.slots[id];
       const d = EXPLOSIVES[id];
@@ -60,9 +82,9 @@ export class Hud {
       if (place < 0) continue;
       const have = world.ammo[id];
       // Only a goblin with extra throws has more than one of anything ready.
-      const count = have > 1 ? `×${have}` : '';
-      const next = have ? 0 : Math.min(...world.recharging.filter((r) => r.type === id).map((r) => r.turns));
-      const note = next ? `Back in ${next} turn${next > 1 ? 's' : ''}` : d.blurb;
+      const count = world.puzzle || have > 1 ? `×${have}` : '';
+      const next = have || world.puzzle ? 0 : Math.min(...world.recharging.filter((r) => r.type === id).map((r) => r.turns));
+      const note = world.puzzle && !have ? 'All used up' : next ? `Back in ${next} turn${next > 1 ? 's' : ''}` : d.blurb;
       if (s.key.textContent !== `${place + 1}`) s.key.textContent = place + 1;
       if (s.ammo.textContent !== count) s.ammo.textContent = count;
       if (s.note.textContent !== note) s.note.textContent = note;
@@ -71,21 +93,26 @@ export class Hud {
       const turns = next ? `${next}` : '';
       if ((s.b.dataset.next || '') !== turns) s.b.dataset.next = turns;     // shown where there is no room for words
       const wait = next / d.recharge;
-      s.b.classList.toggle('spent', world.phase === 'play' && world.throws < 1);
+      s.b.classList.toggle('spent', !world.puzzle && world.phase === 'play' && world.throws < 1);
       s.wait.style.transform = `scaleY(${wait})`;
     }
+    this.updatePower(world, touch);
+    this.updateSpeech(dt);
     // What the player can do now.
     const armed = world.unlocked.some((id) => world.ammo[id] > 0);
     const step = world.moves > 1 ? `move up to ${world.moves} tiles` : 'move';
     const { held, chilled } = world.goblin;
     const pick = touch.on && world.throws && armed && !chilled;      // touch: first a bomb, then a tile
-    const prompt = !world.myTurn ? '' : pick && touch.holding ? 'Tap a marked tile to throw' : pick ? `Pick a bomb, or ${held ? 'stay put' : step}`
+    const aiming = world.selected === 'power' && !world.charging && (!touch.on || touch.holding);
+    const prompt = !world.myTurn ? '' : aiming ? (world.powerTargets().length ? world.power.ask : world.knack.power === 'sheep' ? 'No enemy close enough to polymorph' : 'No bombs of yours to set off') : pick && touch.holding ? 'Tap a marked tile to throw' : pick ? `Pick a bomb, or ${held ? 'stay put' : step}`
       : held ? `Snared! ${world.throws ? 'Throw if you like, then stay' : 'Stay'} put this turn`
       : chilled ? `Frozen hands! No throwing: ${step}, or stay put` : world.throws && !armed ? `Nothing ready to throw: ${step}, or stay put`
+      : world.puzzle && world.round === 1 && world.unlocked.every((id) => world.ammo[id] === world.capacity(id)) ? 'Destroy everything, but stay out of your own blasts'
+      : world.puzzle ? (world.throws ? 'Throw a bomb if you like, then move' : 'Now move, or stay put')
       : world.throws > 1 ? `Throw up to ${world.throws} bombs, then ${step}`
         : world.throws ? `Throw a bomb if you like, then ${step}` : `Now ${step}, or stay put`;
     // Small screens have no names under the explosives, so name the one in hand.
-    const hand = EXPLOSIVES[world.selected];
+    const hand = EXPLOSIVES[world.selected] || world.power;
     const name = !touch.on ? '' : touch.holding ? `${hand.name} \u00b7 ${hand.blurb}` : 'Your turn';
     if (name !== this.hand) { this.hand = name; $('#prompt em').textContent = name; }
     if (prompt !== this.prompt) {
@@ -95,6 +122,47 @@ export class Hud {
       $('#stay').disabled = !prompt;
     }
     if (this.chainTimer > 0 && (this.chainTimer -= dt) <= 0) this.chain.className = '';
+  }
+
+  updatePower(world, touch) {
+    const { b, wait, name, note } = this.power;
+    const { power, charging } = world;
+    if (b.hidden !== !power) { b.hidden = !power; document.body.classList.toggle('haspower', !!power); }
+    if (!power) return;
+    if (name.textContent !== power.name) {
+      name.textContent = power.name;
+      b.style.setProperty('--tint', css(power.tint));
+      for (const s of b.querySelectorAll('svg')) s.classList.toggle('shown', POWERS[s.dataset.power] === power);
+    }
+    const words = charging ? `Back in ${charging} turn${charging > 1 ? 's' : ''}` : power.blurb;
+    if (note.textContent !== words) note.textContent = words;
+    const turns = charging ? `${charging}` : '';
+    if ((b.dataset.next || '') !== turns) b.dataset.next = turns;
+    b.classList.toggle('on', world.selected === 'power' && (!touch.on || touch.holding));
+    b.classList.toggle('empty', !!charging);
+    b.classList.toggle('spent', world.myTurn && !charging && !world.powerTargets().length);
+    wait.style.transform = `scaleY(${charging / power.every})`;
+  }
+
+  // ---- what the goblin has to say ----
+  // at: where its mouth is, asked again every frame.
+  say(text, at) {
+    this.speech.textContent = text;
+    this.speechAt = at;
+    this.speechLeft = 1.4 + text.length * 0.045;
+    this.speech.className = '';
+    void this.speech.offsetWidth;
+    this.speech.className = 'show';
+    this.updateSpeech(0);
+  }
+  hush() { this.speechLeft = 0; this.speech.className = ''; }
+  updateSpeech(dt) {
+    if (this.speechLeft <= 0) return;
+    if ((this.speechLeft -= dt) <= 0) { this.hush(); return; }
+    const [x, y] = this.stage.toScreen(...this.speechAt());
+    const half = this.speech.offsetWidth / 2 + 8;
+    const left = Math.min(innerWidth - half, Math.max(half, x));
+    this.speech.style.cssText = `left:${left}px;top:${Math.max(this.speech.offsetHeight + 8, y)}px;--tail:${Math.min(half - 26, Math.max(26 - half, x - left))}px`;
   }
 
   link(count, pot, tint) {
@@ -118,7 +186,8 @@ export class Hud {
   }
 
   setMode(mode) {
-    document.body.dataset.mode = mode === 'practice' ? mode : 'fight';
+    document.body.dataset.mode = ['practice', 'puzzle'].includes(mode) ? mode : 'fight';
+    $('#reset').textContent = mode === 'puzzle' ? 'Restart puzzle' : 'Restart';
     $('#shop').hidden = true;
     this.lastDrinks = null;
     this.shown = 0;
@@ -140,7 +209,8 @@ export class Hud {
   updateRound(world) {
     const f = world.foes;
     let status;
-    if (world.phase !== 'play') status = 'Round won!';
+    if (world.late || world.phase === 'shop') status = 'Round won!';
+    else if (world.phase === 'ending' || world.phase === 'leaving') status = 'Wave cleared!';
     else if (world.mode === 'survival') {
       status = f.turnsLeft === 1 ? 'Last turn' : `${f.turnsLeft} turns left`;
     } else {
@@ -153,7 +223,49 @@ export class Hud {
     const key = JSON.stringify(world.drinks);
     if (key === this.lastDrinks) return;
     this.lastDrinks = key;
-    $('#drinks').innerHTML = this.drinkList(world.drinks);
+    $('#drinks').innerHTML = this.drinkList(world);
+  }
+
+  // What was in the chest. Shown until you have taken what you want.
+  updateLoot(world) {
+    const { loot } = world;
+    if (loot !== this.lastLoot) {
+      this.lastLoot = loot;
+      $('#loot').hidden = !loot;
+      if (!loot) return;
+      const heart = '<svg viewBox="0 0 24 22"><path d="M12 20C4 14 2 10 2 7a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 3-2 7-10 13z"/></svg>';
+      const { late } = world;
+      const looks = {
+        gold: ({ amount }) => [`<img alt="" src="${this.icons.coins}">`, `${amount * (world.drinking('gold') ? 2 : 1)} gold`, 'To spend in the shop'],
+        hearts: ({ amount }) => [heart, `${amount} hearts`, 'Patches you up'],
+        drink: ({ id }) => [`<img alt="" src="${this.icons[`drink-${id}`]}">`, DRINKS[id].name, DRINKS[id].blurb],
+        unlock: ({ id }) => [`<img alt="" src="${this.icons[id]}">`, EXPLOSIVES[id].name, EXPLOSIVES[id].blurb],
+      };
+      $('#prizes').innerHTML = loot.items.map((item, i) => {
+        const [picture, name, blurb] = looks[item.kind](item);
+        return `<button data-take="${i}"><kbd>${i + 1}</kbd>${picture}<strong>${name}</strong><small>${blurb}</small><span></span></button>`;
+      }).join('');
+      $('#lootnote').textContent = world.phase !== 'play' ? 'Last chance: anything you leave is lost' : 'Anything you leave stays in the chest';
+      this.lootState = null;
+    }
+    if (!loot) return;
+    const active = Object.keys(world.drinks);
+    const state = [loot.items.map((i) => i.taken), world.hearts, active].join();
+    if (state === this.lootState) return;
+    this.lootState = state;
+    const pushedOut = active.length >= world.knack.drinks ? DRINKS[active[0]].name : null;
+    loot.items.forEach((item, i) => {
+      const b = $(`[data-take="${i}"]`);
+      b.disabled = !world.wanted(item);
+      b.classList.toggle('taken', !!item.taken);
+      b.querySelector('span').textContent = item.taken ? 'Yours!' : {
+        gold: () => 'Take it',
+        hearts: () => (b.disabled ? 'You\u2019re at full health' : 'Take it'),
+        drink: () => (pushedOut && !world.drinking(item.id) ? `Replaces ${pushedOut}` : `Lasts ${world.knack.drinkTurns} turns`),
+        unlock: () => (!world.late ? 'For this round' : `For round ${world.round + 1}`),
+      }[item.kind]();
+    });
+    $('#leave span').textContent = loot.items.some((i) => i.taken) ? 'Leave the rest' : 'Leave it';
   }
 
   // Shown for as long as the world is waiting for an answer.
@@ -164,7 +276,7 @@ export class Hud {
     if (!world.offer) return;
     const { bottle: { type }, lost } = world.offer;
     const left = world.drinks[lost];
-    [[type, `${DRINKS[type].blurb} \u00b7 ${DRINK_TURNS} turns`], [lost, `${DRINKS[lost].blurb} \u00b7 ${left} turn${left > 1 ? 's' : ''} left`]].forEach(([id, words], i) => {
+    [[type, `${DRINKS[type].blurb} \u00b7 ${world.knack.drinkTurns} turns`], [lost, `${DRINKS[lost].blurb} \u00b7 ${left} turn${left > 1 ? 's' : ''} left`]].forEach(([id, words], i) => {
       const side = document.querySelectorAll('.trade > div')[i];
       side.querySelector('img').src = this.icons[`drink-${id}`];
       side.querySelector('strong').textContent = DRINKS[id].name;
@@ -172,10 +284,10 @@ export class Hud {
     });
   }
 
-  drinkList(drinks) {
+  drinkList({ drinks, knack }) {
     const list = Object.entries(drinks).map(([id, left]) => {
-      const turns = Math.min(left, DRINK_TURNS);
-      return `<li><span class="wait" style="transform:scaleX(${turns / DRINK_TURNS})"></span><img alt="" src="${this.icons[`drink-${id}`]}"><div><strong>${DRINKS[id].name}</strong><small>${DRINKS[id].blurb} \u00b7 ${turns} turn${turns > 1 ? 's' : ''}</small></div></li>`;
+      const turns = Math.min(left, knack.drinkTurns);
+      return `<li><span class="wait" style="transform:scaleX(${turns / knack.drinkTurns})"></span><img alt="" src="${this.icons[`drink-${id}`]}"><div><strong>${DRINKS[id].name}</strong><small>${DRINKS[id].blurb} \u00b7 ${turns} turn${turns > 1 ? 's' : ''}</small></div></li>`;
     }).join('');
     const party = Object.keys(drinks).length >= PARTY ? '<li class="party"><div><strong>Beverage Goblin!</strong><small>Chains +2 a link, an extra throw a turn</small></div></li>' : '';
     return party + list;
@@ -185,12 +297,13 @@ export class Hud {
   openShop(world) {
     $('#shop h2').textContent = `Round ${world.round} won`;
     $('#bonus').textContent = world.quickBonus ? `Quick work: +${world.quickBonus} gold` : '';
-    $('#goods').innerHTML = world.offers.map(({ kind, id, price }) => {
+    $('#goods').innerHTML = world.offers.map(({ kind, id, price, misread }) => {
       const drink = kind === 'drink';
       const { name, blurb } = (drink ? DRINKS : EXPLOSIVES)[id];
-      return `<button data-buy="${id}" class="${kind}"><img alt="" src="${this.icons[drink ? `drink-${id}` : id]}"><strong>${name}</strong><small>${blurb}</small>
+      return `<button data-buy="${id}" class="${kind}"><img alt="" src="${this.icons[drink ? `drink-${id}` : id]}"><strong>${name}</strong><small>${misread ? MISREAD[id] : blurb}</small>
         <span class="deal"><i class="coin"></i>${price}</span><span class="own"></span></button>`;
     }).join('');
+    $('#goods').classList.toggle('six', world.offers.length > 5);
     $('#next').textContent = `Start round ${world.round + 1}`;
     $('#shop').hidden = false;
     this.updateShop(world);
@@ -199,15 +312,15 @@ export class Hud {
   updateShop(world) {
     $('#purse').textContent = num(world.gold);
     const active = Object.keys(world.drinks);
-    const pushedOut = active.length >= MAX_DRINKS ? DRINKS[active[0]].name : null;
+    const pushedOut = active.length >= world.knack.drinks ? DRINKS[active[0]].name : null;
     for (const b of document.querySelectorAll('[data-buy]')) {
       const { kind, id, price, sold } = world.offers.find((o) => o.id === b.dataset.buy);
       b.disabled = sold || world.gold < price;
       b.classList.toggle('sold', sold);
       b.querySelector('.own').textContent = sold ? 'Yours!' : kind === 'drink'
-        ? (pushedOut && !world.drinking(id) ? `Replaces ${pushedOut}` : `Lasts ${DRINK_TURNS} turns`) : `For round ${world.round + 1}`;
+        ? (pushedOut && !world.drinking(id) ? `Replaces ${pushedOut}` : `Lasts ${world.knack.drinkTurns} turns`) : `For round ${world.round + 1}`;
     }
-    $('#bar').innerHTML = this.drinkList(world.drinks);
+    $('#bar').innerHTML = this.drinkList(world);
     $('#bar').hidden = !active.length;
   }
 
@@ -223,15 +336,30 @@ export class Hud {
     }
   }
 
-  gameOver(world, bestChain) {
-    const mine = { score: world.score, round: world.round, chain: bestChain };
-    const list = [...this.scores(world.mode), mine].sort((a, b) => b.score - a.score).slice(0, 5);
+  // Adds this run to the best five. A puzzle run only counts what it has solved,
+  // and moves up the list as it goes on.
+  record(world, bestChain) {
+    const mine = world.puzzle ? { score: world.before.score, round: world.round - 1, chain: bestChain, run: world.started ||= Date.now() }
+      : { score: world.score, round: world.round, chain: bestChain, goblin: world.who };
+    const others = this.scores(world.mode).filter((s) => !mine.run || s.run !== mine.run);
+    const list = [...others, ...(world.puzzle && !mine.round ? [] : [mine])].sort((a, b) => b.score - a.score).slice(0, 5);
     this.save(MODES[world.mode].best, JSON.stringify(list));
     this.showModes();
+    return { mine, list };
+  }
+
+  gameOver(world, bestChain) {
+    const { mine, list } = this.record(world, bestChain);
+    const { puzzle } = world;
+    $('#wept').src = `${import.meta.env.BASE_URL}art/down_${world.who}.png`;
+    $('#over h2').textContent = !puzzle || world.dead ? 'Kaput!' : 'Out of bombs!';
+    $('#why').textContent = !puzzle ? '' : world.dead ? 'You were caught in your own blast' : `${world.obstacles.size} left to destroy`;
+    $('#again').textContent = puzzle ? 'Try again' : 'Fight again';
+    $('#afresh').hidden = !puzzle;
     const record = list[0] === mine && mine.score > 0;
     $('#result').innerHTML = `<b>${num(mine.score)}</b><span>${record ? 'New high score!' : MODES[world.mode].name}</span>
-      <table><thead><tr><th>${MODES[world.mode].name}</th><th>Round</th><th>Chain</th></tr></thead><tbody>
-      ${list.map((s) => `<tr class="${s === mine ? 'mine' : ''}"><td>${num(Number(s.score) || 0)}</td><td>${Number(s.round) || 0}</td><td>×${Number(s.chain) || 0}</td></tr>`).join('')}</tbody></table>`;
+      <table><thead><tr><th>${MODES[world.mode].name}</th><th>${puzzle ? 'Solved' : 'Round'}</th><th>Chain</th>${puzzle ? '' : '<th>Goblin</th>'}</tr></thead><tbody>
+      ${list.map((s) => `<tr class="${s === mine ? 'mine' : ''}"><td>${num(Number(s.score) || 0)}</td><td>${Number(s.round) || 0}</td><td>×${Number(s.chain) || 0}</td>${puzzle ? '' : `<td>${(GOBLINS[s.goblin] || GOBLINS.gobb).name}</td>`}</tr>`).join('')}</tbody></table>`;
     $('#over').hidden = false;
     $('#again').focus();
   }

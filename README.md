@@ -4,7 +4,7 @@ You are a goblin with too many explosives. See [DESIGN.md](DESIGN.md) for the fu
 
 The game is turn-based: throw a bomb if you like, then move one tile. Then bombs and enemies take their turn.
 
-**Now playable:** build steps 1 to 3. Play Clear 'Em Out or Last Goblin Standing across five terrains and six kinds of enemy, with a shop between rounds, six explosives, seven drinks and high scores for each mode. You can also practice on dummies.
+**Now playable:** build steps 1 to 3. Play Clear 'Em Out or Last Goblin Standing across seven terrains and nine kinds of enemy, or clear arenas with a handful of bombs in Puzzle mode. There's a shop between rounds, six explosives, seven drinks and high scores for each mode. You can also practice on dummies.
 
 ## Play
 
@@ -33,6 +33,6 @@ Every push to `main` is tested, built and published to https://mortedamos.github
 - `src/data/fields.js`: draws a new battlefield each round
 - `src/data/meadow.js`: the practice map, drawn in letters
 - `src/sim/`: the rules, with no graphics (`world.js`, and `enemies.js` for enemies and waves)
-- `audio/music/`: `music.mp3` plays in the field and `level_between.mp3` in the shop; replace a file to change it
+- `audio/music/`: `title.mp3` plays on the start screen, `level_between.mp3` in the shop, and `meadow.mp3`, `castle.mp3`, `winter.mp3`, `graveyard.mp3`, `jungle.mp3`, `tavern.mp3` and `pirate.mp3` on their terrains. Add or replace a file to change it; a terrain without one uses the meadow's
 - `src/view/`: models, explosions, sound, camera and on-screen display
 - `npm test`: checks the rules

@@ -1,8 +1,9 @@
 // Explosions, enemies and the shop use recordings from Kingdom Marches; the
 // rest is made from oscillators and noise. The music is in
-// audio/music: music.mp3 in the field, level_between.mp3 in the shop.
-import fieldUrl from '../../audio/music/music.mp3?url';
-import shopUrl from '../../audio/music/level_between.mp3?url';
+// audio/music, one track each: title.mp3, level_between.mp3 for the shop, and one
+// named after each terrain. A terrain without its own track borrows the meadow's.
+const TRACKS = Object.fromEntries(Object.entries(import.meta.glob('../../audio/music/*.mp3', { query: '?url', import: 'default', eager: true }))
+  .map(([path, url]) => [path.split('/').pop().slice(0, -4), url]));
 
 // Recordings, grouped by the start of the file name: big_1 and big_2 are "big".
 const FILES = {
@@ -19,7 +20,7 @@ const SCALE = [0, 2, 4, 7, 9];         // a pentatonic scale: chains always soun
 const note = (step) => 220 * 2 ** ((SCALE[step % 5] + 12 * Math.floor(step / 5)) / 12);
 
 export class Sound {
-  constructor() { this.ctx = null; this.muted = false; this.away = false; this.recentBooms = []; this.clips = {}; this.ringing = []; this.pitch = 1; this.song = 'field'; this.songs = {}; }
+  constructor() { this.ctx = null; this.muted = false; this.away = false; this.recentBooms = []; this.clips = {}; this.ringing = []; this.pitch = 1; this.song = 'title'; this.songs = {}; }
 
   // Browsers only allow sound after a click or key press.
   start() {
@@ -57,7 +58,7 @@ export class Sound {
     this.music.gain.value = this.silent ? 0 : MUSIC_LEVEL;
     this.dip = c.createGain();
     this.music.connect(this.dip).connect(c.destination);
-    this.playMusic();
+    this.setSong(this.song);
     this.loadBooms();
 
     // Fuse fizz runs all the time and is faded up while something is lit.
@@ -74,29 +75,32 @@ export class Sound {
     src.start();
   }
 
-  // The game carries on happily if a track is missing.
-  async playMusic() {
-    await Promise.all(Object.entries({ field: fieldUrl, shop: shopUrl }).map(async ([name, url]) => {
-      try {
-        const reply = await fetch(url);
-        const buffer = await this.ctx.decodeAudioData(await reply.arrayBuffer());
-        const gain = this.ctx.createGain();
-        gain.gain.value = 0;
-        gain.connect(this.music);
-        this.songs[name] = { buffer, gain, src: null };
-        if (name === this.song) this.setSong(name);
-      } catch (error) { console.warn('No music:', error.message); }
-    }));
+  // Fetched the first time it is wanted. The game carries on happily without.
+  async loadSong(name) {
+    this.songs[name] = {};
+    try {
+      const reply = await fetch(TRACKS[name]);
+      const buffer = await this.ctx.decodeAudioData(await reply.arrayBuffer());
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0;
+      gain.connect(this.music);
+      this.songs[name] = { buffer, gain, src: null };
+      if (name === this.song) this.setSong(name);
+    } catch (error) { console.warn('No music:', error.message); }
   }
 
-  // Cross-fades. The field track carries on where it was; the shop's starts over.
+  // Cross-fades to 'title', 'level_between' or a terrain. A terrain's track carries
+  // on where it was; the other two start over.
   setSong(name) {
-    this.song = name;
+    if (name === 'ship') name = 'pirate';                    // the track goes by its own name
+    this.song = name = TRACKS[name] ? name : 'meadow';
     if (!this.ctx) return;
+    if (TRACKS[name] && !this.songs[name]) this.loadSong(name);
     const now = this.ctx.currentTime;
     for (const [n, s] of Object.entries(this.songs)) {
+      if (!s.buffer) continue;
       s.gain.gain.setTargetAtTime(n === name ? 1 : 0, now, n === name ? 0.35 : 0.25);
-      if (n === name && (!s.src || (n === 'shop' && !s.on))) {
+      if (n === name && (!s.src || (/title|between/.test(n) && !s.on))) {
         s.src?.stop();
         s.src = this.ctx.createBufferSource();
         s.src.buffer = s.buffer;
@@ -274,6 +278,15 @@ export class Sound {
   kaput() { this.clip('kaput', 0.6, 1.05); [392, 370, 349, 262].forEach((f, i) => this.tone('sawtooth', f, i === 3 ? f * 0.7 : f, 0.12, i === 3 ? 0.9 : 0.24, { delay: 0.5 + i * 0.27, attack: 0.02, echo: true })); }
   clink() { [1900, 2500].forEach((f, i) => this.tone('sine', f, f * 0.98, 0.1, 0.3, { delay: i * 0.05 })); }
   gulp() { for (let i = 0; i < 3; i++) this.tone('sine', 170 + i * 25, 420 + i * 40, 0.3, 0.1, { delay: i * 0.14 }); this.tone('triangle', 660, 990, 0.12, 0.3, { delay: 0.45 }); }
+  // Heh heh heh heh!
+  laugh() {
+    for (let i = 0; i < 6; i++) {
+      const f = 520 - i * 32 + (i % 2) * 40;
+      this.tone('sawtooth', f * 1.25, f * 0.8, 0.13, 0.11, { delay: i * 0.17, attack: 0.01 });
+      this.hiss('bandpass', 1500, 1100, 0.1, 0.09, { delay: i * 0.17, q: 3 });
+    }
+  }
+  patter() { this.hiss('bandpass', 700, 400, 0.07, 0.04, { q: 2 }); }
   hiccup() { this.tone('sine', 330, 880, 0.22, 0.07); this.tone('square', 700, 260, 0.05, 0.06, { delay: 0.07 }); }
   party() { this.clip('party', 0.3, 1, 2.6); [0, 2, 4, 5, 7].forEach((s, i) => this.tone('sawtooth', note(s + 5), note(s + 5), 0.09, i === 4 ? 0.8 : 0.16, { delay: 0.5 + i * 0.11, attack: 0.01, echo: true })); }
   victory() { [[262, 0], [330, 0.14], [392, 0.28], [523, 0.42]].forEach(([f, d]) => this.tone('sawtooth', f, f, 0.12, d > 0.4 ? 0.8 : 0.14, { delay: d, attack: 0.01, echo: true })); }
@@ -284,6 +297,7 @@ export class Sound {
   draw() { this.hiss('bandpass', 500, 1300, 0.16, 0.35, { attack: 0.15, q: 6 }); }
   bow(n) { for (let i = 0; i < Math.min(n, 3); i++) { this.tone('triangle', 210, 95, 0.24, 0.16, { delay: i * 0.05 }); this.hiss('bandpass', 1400, 3800, 0.22, 0.3, { delay: i * 0.05, attack: 0.04, q: 2 }); } }
   arrows() { this.tone('sine', 240, 90, 0.26, 0.08); this.hiss('bandpass', 1900, 700, 0.22, 0.07, { q: 3 }); }
+  kick() { this.tone('sine', 190, 60, 0.5, 0.13); this.hiss('lowpass', 1300, 300, 0.3, 0.09); this.hiss('bandpass', 420, 240, 0.16, 0.45, { delay: 0.08, attack: 0.04, q: 2 }); }
   trap() { this.toss(); [0.4, 0.46].forEach((d) => this.tone('square', 900, 620, 0.05, 0.06, { delay: d })); }
   snap(type) {
     this.tone('square', 1300, 240, 0.2, 0.09, { echo: true });
@@ -292,6 +306,17 @@ export class Sound {
     if (type === 'snare') this.hiss('bandpass', 400, 1500, 0.3, 0.25, { delay: 0.03, q: 4 });
   }
   ice() { this.hiss('highpass', 4200, 1700, 0.3, 0.12); for (let i = 0; i < 4; i++) this.tone('sine', 1100 + Math.random() * 1400, 700, 0.05, 0.16, { delay: i * 0.04, echo: true }); }
+  chill() { for (let i = 0; i < 5; i++) this.tone('sine', 900 + i * 260, 1000 + i * 280, 0.05, 0.3, { delay: i * 0.07, echo: true }); this.hiss('highpass', 5200, 3000, 0.1, 0.5, { attack: 0.2 }); }
+  spikes() { this.ice(); this.tone('sine', 170, 60, 0.35, 0.18); for (let i = 0; i < 4; i++) this.hiss('bandpass', 2400 + i * 500, 1200, 0.28, 0.07, { delay: i * 0.04, q: 5 }); }
+  baa() { for (let i = 0; i < 6; i++) this.tone('sawtooth', 390 - i * 9 + (i % 2) * 45, 370 - i * 9, 0.11, 0.09, { delay: 0.12 + i * 0.07, attack: 0.015 }); }
+  cluck() { [0, 0.13, 0.26, 0.42].forEach((d, i) => this.tone('square', i === 3 ? 620 : 480, i === 3 ? 1050 : 700, 0.08, i === 3 ? 0.2 : 0.06, { delay: 0.1 + d })); }
+  sparkle() { for (let i = 0; i < 6; i++) this.tone('sine', 1500 + Math.random() * 1900, 2600, 0.045, 0.18, { delay: 0.05 + i * 0.05, echo: true }); }
+  choir() { [0, 4, 7, 12].forEach((s) => this.tone('triangle', 392 * 2 ** (s / 12), 392 * 2 ** (s / 12), 0.09, 1.3, { attack: 0.12, echo: true })); }
+  ballad() { [0, 3, 7, 10, 12].forEach((s, i) => this.tone('sawtooth', 294 * 2 ** (s / 12), 294 * 2 ** (s / 12), 0.06, i === 4 ? 0.7 : 0.18, { delay: 0.2 + i * 0.11, attack: 0.02, echo: true })); }
+  click() { this.tone('square', 1500, 1500, 0.09, 0.03); this.tone('square', 2100, 2100, 0.09, 0.05, { delay: 0.07 }); }
+  poof() { this.hiss('lowpass', 1500, 260, 0.4, 0.4, { attack: 0.02 }); this.tone('sine', 420, 120, 0.12, 0.22); }
+  stomp() { this.clip('stomp', 0.4, 1, 0.8); this.tone('sine', 90, 36, 0.4, 0.2); }
+  punch() { this.clip('punch', 0.75); this.tone('sine', 140, 34, 0.7, 0.35); }
   splash() { this.hiss('lowpass', 2400, 350, 0.5, 0.45, { attack: 0.02 }); this.hiss('bandpass', 900, 2600, 0.2, 0.35, { delay: 0.12, q: 2 }); for (let i = 0; i < 4; i++) this.tone('sine', 300 + i * 70, 620 + i * 90, 0.08, 0.09, { delay: 0.2 + i * 0.09 }); }
   creak() { this.tone('sawtooth', 130, 90, 0.12, 0.3); this.hiss('bandpass', 700, 450, 0.25, 0.25, { q: 6 }); }
   rattle() { for (let i = 0; i < 7; i++) this.tone('triangle', 700 + Math.random() * 700, 480, 0.13, 0.05, { delay: i * 0.05 + Math.random() * 0.02, echo: true }); }
@@ -313,7 +338,7 @@ export class Sound {
 // Shift the pitch of every effect a little each time it plays. One shift covers
 // the whole effect, so chords stay chords.
 for (const name of Object.getOwnPropertyNames(Sound.prototype)) {
-  if (/^(constructor|silent|setAway|wake|level|start|playMusic|setSong|loadBooms|clip|setMuted|env|tone|hiss|setFizz)$/.test(name)) continue;
+  if (/^(constructor|silent|setAway|wake|level|start|loadSong|setSong|loadBooms|clip|setMuted|env|tone|hiss|setFizz)$/.test(name)) continue;
   const play = Sound.prototype[name];
   Sound.prototype[name] = function varied(...args) {
     const before = this.pitch;

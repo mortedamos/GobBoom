@@ -39,7 +39,7 @@ test('fields come in many shapes, about as big as 12 by 12, with every tile reac
     seenTerrain.add(field.terrain);
     if (f.join('').includes('~')) {
       rivers++;
-      assert.notEqual(field.terrain, 'castle');
+      assert.ok(!['castle', 'tavern', 'ship'].includes(field.terrain));
       assert.equal(f.join('').split('=').length, 3);
     }
     if (last) assert.ok(w !== last.rows[0].length || h !== last.rows.length, 'same shape twice running');
@@ -77,8 +77,8 @@ test('every round gets a new field', () => {
 });
 
 test('a turn is one throw, if you want it, and one tile', () => {
-  const w = new World(['G.........']);
-  assert.ok(toss(w, 'gob', 5, 0));
+  const w = new World(['G.........', '..........', '..........', '..........']);
+  assert.ok(toss(w, 'gob', 0, 3));
   assert.equal(toss(w, 'gob', 4, 0), false);      // one throw a turn
   turn(w, [1, 0]);
   assert.deepEqual([w.goblin.x, w.turn], [1, 2]);
@@ -129,12 +129,27 @@ test('a Gob Bomb goes off at the end of the next turn, in a plus', () => {
 });
 
 test('aim stays in range and slides back off occupied tiles', () => {
-  const w = new World(['G..T............']);
+  const w = hush(new World(['G.K.............']));
   assert.equal(w.aim('barrel', 15, 0).x, THROW_RANGE);
-  assert.equal(w.aim('gob', 15, 0).x, THROW_RANGE - 2);     // Gob Bombs fall two tiles shorter
-  assert.equal(w.aim('gob', 3, 0).x, 4);                    // the far side of the tree is safer
+  assert.equal(w.aim('gob', 15, 0).x, 3);
+  assert.equal(w.aim('gob', 2, 0).x, 3);                    // the far side of the keg is safer
   assert.deepEqual([w.aim('barrel', 0, 0).x, w.aim('barrel', 0, 0).y], [1, 0]);
   assert.deepEqual(w.aim('rocket', 9, 0).dir, [1, 0]);
+});
+
+test('nothing can be thrown over an obstacle, but kegs are no bar', () => {
+  const w = hush(new World(['.......', '.......', 'G.W....', '.......', '.......']));
+  const ok = (x, y) => w.landings('barrel').some((t) => t.x === x && t.y === y);
+  assert.ok(ok(1, 2) && !ok(2, 2) && !ok(3, 2) && !ok(4, 2));
+  assert.ok(ok(3, 1) && ok(2, 1) && ok(2, 0) && ok(1, 4), 'only the wall\'s shadow is out of reach');
+  assert.notDeepEqual([w.aim('gob', 4, 2).x, w.aim('gob', 4, 2).y], [4, 2]);
+  for (const c of 'CT') assert.deepEqual(hush(new World([`G${c}....`])).landings('gob'), [{ x: 0, y: 0 }]);
+  assert.ok(hush(new World(['GK....'])).landings('gob').some((t) => t.x === 3));
+  // Two obstacles that touch corners leave no gap; one alone does.
+  const far = (rows) => hush(new World(rows)).landings('gob').some((t) => t.x === 1 && t.y === 1);
+  assert.ok(!far(['GT.', 'T..', '...']) && far(['GT.', '...', '...']));
+  const hut = hush(new World({ terrain: 'meadow', rows: ['G.....', '......'], huts: [{ x: 1, y: 0, w: 2, h: 1 }] }));
+  assert.ok(!hut.landings('gob').some((t) => t.y === 0 && t.x > 0));
 });
 
 test('strong blasts pass through what they break; weak ones crack it and stop', () => {
@@ -332,4 +347,35 @@ test('a goblin on breaking ice scrambles out onto dry land', () => {
 
 test('a chosen terrain is used every time', () => {
   for (const t of TERRAINS) for (let i = 0; i < 10; i++) assert.equal(makeField(Math.random, null, t).terrain, t);
+});
+
+test('the tavern always has a bar with stools, tables with chairs, and no sheds or river', () => {
+  const { random } = randomizer(19);
+  for (let i = 0; i < 200; i++) {
+    const { rows, huts } = makeField(random, null, 'tavern', i % 2 ? 'left' : null);
+    const at = (x, y) => rows[y]?.[x];
+    const count = (c) => rows.join('').split(c).length - 1;
+    assert.ok(count('W') >= 4, rows.join('\n'));
+    assert.ok(count('T') >= 2 && count('C') >= 4 && count('K') >= 2, rows.join('\n'));
+    assert.ok(!huts.length && !count('~'));
+    // Every chair is beside a table or the bar.
+    rows.forEach((row, y) => [...row].forEach((c, x) => {
+      if (c === 'C') assert.ok([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => 'WT'.includes(at(x + dx, y + dy) || '-')) || [[1, 1], [-1, 1], [1, -1], [-1, -1]].some(([dx, dy]) => at(x + dx, y + dy) === 'W'), `${x},${y}\n${rows.join('\n')}`);
+    }));
+  }
+});
+
+test('the ship carries masts and cargo, with every cannon at the rail', () => {
+  const { random } = randomizer(23);
+  for (let i = 0; i < 200; i++) {
+    const { rows, gate } = makeField(random, null, 'ship', i % 2 ? 'right' : null);
+    const [long, beam] = gate.side === 'right' ? [rows[0].length, rows.length] : [rows.length, rows[0].length];
+    assert.ok(long >= beam + 2, 'a ship is longer than she is wide');
+    const text = rows.join('');
+    const count = (c) => text.split(c).length - 1;
+    assert.ok(count('T') === 3 && count('W') >= 2 && count('C') >= 4 && !count('~'), rows.join('\n'));
+    rows.forEach((row, y) => [...row].forEach((c, x) => {
+      if (c === 'W') assert.ok(gate.side === 'right' ? y === 0 || y === rows.length - 1 : x === 0 || x === row.length - 1, rows.join('\n'));
+    }));
+  }
 });

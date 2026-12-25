@@ -1,6 +1,6 @@
 # GobBoom! design
 
-*Draft 6, 25 December 2026: five terrains, rivers, traps, sheds and treasure chests. Steps 1 to 3 of the build order are playable. All numbers are starting points to tune by playing.*
+*Draft 7, 25 December 2026: eight goblins to choose from, seven terrains, a puzzle mode, rivers, traps, sheds and treasure chests. Steps 1 to 3 of the build order are playable. All numbers are starting points to tune by playing.*
 
 You are a goblin with too many explosives. Hop around a small, colorful battlefield, set up chain reactions, grab the gold, drink whatever the enemies drop, and buy worse ideas between rounds.
 
@@ -10,7 +10,7 @@ You are a goblin with too many explosives. Hop around a small, colorful battlefi
 
 ## 1. Turns and movement
 
-Each round has a new field, about as big as 12×12 tiles but anywhere from square to long and narrow (sides of 9 to 15). Walls, crates, kegs and trees are placed at random, and no open ground is ever sealed off. The terrain is random too (see section 6). Each turn runs in this order:
+Each round, and each wave within it, has a new field, about as big as 12×12 tiles but anywhere from square to long and narrow (sides of 9 to 15). Walls, crates, kegs and trees are placed at random, and no open ground is ever sealed off. The terrain is random too (see section 6). Each turn runs in this order:
 
 1. **You:** throw one bomb if you like, then move one tile (WASD) or stay put (Space). Moving or staying ends your turn.
 2. **Fire and bombs:** burning tiles hurt whatever is on them. Then every fuse counts down by one. Bombs that are due go off one at a time, and each chain finishes before the next.
@@ -23,13 +23,14 @@ Each round has a new field, about as big as 12×12 tiles but anywhere from squar
 
 ## 2. Throwing
 
-- The mouse picks a target tile up to 6 tiles away, or 4 for a Gob Bomb. A bomb can't land on an enemy, so it slides to the nearest free tile. The grid shows the exact tiles the blast will cover.
+- The mouse picks a target tile up to 4 tiles away, or 3 for a Gob Bomb. A bomb can't land on an enemy, so it slides to the nearest free tile. The grid shows the exact tiles the blast will cover.
 - Left click throws. Keys 1–6 or the mouse wheel switch explosives.
+- Throws go in a straight line. Crates, trees, walls and buildings block them, so blast a way through or step around. Kegs, enemies and rivers don't.
 - Throwing comes before moving, so you can throw and step away.
 
 ## 3. Explosives in the first version
 
-| Explosive | Blast shape | Goes off | Power | Usable | Price |
+| Explosive | Blast shape | Goes off | Power | Usable | First price |
 |---|---|---|---|---|---|
 | **Gob Bomb** | Plus, 1 tile each way | End of your next turn | 1 | Every 2nd turn | Always yours |
 | **Cross Cracker** | Straight cross, 4 tiles each way | End of your next turn | 1 | Every 4th turn | 20 |
@@ -66,8 +67,9 @@ About 6 rounds in 10 have one to three small buildings, in the style of the terr
 - A destroyed one flies apart: its own walls, door and roof spin away end over end. The debris is only for show and hurts nobody.
 - A destroyed building has a 5% chance of being rebuilt, 14 turns later at the earliest, once its ground is clear and the goblin isn't next to it. It can hold a new chest.
 - A building turns see-through when the goblin, a pickup, a trap or a bomb is behind it.
-- Nothing hints at a chest beforehand. Step on it to open it: gold (36%), a drink (20%), an explosive unlocked for the round (16%), up to 2 hearts (15%), a trap (7%) or a lit powder keg (6%).
-- Chests left when a round is won are opened for you. Nasty ones become gold, and an unlock counts for the next round.
+- Nothing hints at a chest beforehand. Step on it to open it. About 1 in 8 is a nasty surprise that goes off at once: a trap or a lit powder keg.
+- Otherwise the game pauses and shows what is inside, and you take whichever things you want: 2 from a small building, 3 from a big one, all different. They can be gold, a drink, an explosive unlocked for the round, or up to 2 hearts. A drink shows which one it would replace.
+- Anything you leave stays in the chest, so you can come back for it. Chests left when a round is won are shown to you one last time, without nasty surprises, and an unlock counts for the next round.
 - Powder kegs are already on the map. They act like Big Barrels, whoever sets them off. New ones appear in random places.
 
 ## 4. Chains and scoring
@@ -93,43 +95,53 @@ Paying at the end means the first kill in a long chain is worth as much as the l
 
 ## 6. Terrain and enemies
 
-Each round picks one of five terrains at random, or the start screen can fix one for the whole run:
+Each round picks one of seven terrains at random, or the start screen can fix one for the whole run:
 
 | Terrain | What is different |
 |---|---|
 | **Meadow** | Grass, trees and a wooden fence. Deer, rabbits and birds outside. |
-| **Castle** | Brick floor and far more walls. No trees or rivers. Parapets instead of a fence, and a sheer drop beyond them, with windows and banners on the walls. |
+| **Castle** | Brick floor and far more walls. No trees or rivers. Parapets instead of a fence, and a sheer drop beyond them, with windows and banners on the walls, all of one colour. The gates open onto the top of a castle wall, as high as the arena, that runs to the next tower. |
 | **Winter** | Snow and falling flakes. The river is frozen and can be walked on. |
 | **Graveyard** | Headstones instead of crates, bare trees, iron railings and mist. Enemies are undead versions with the same rules. |
-| **Jungle temple** | A mossy flagstone plaza below a stepped pyramid. Broken colonnades stand in for long walls, and jade idols and clay urns for crates. Palms, parrots, fireflies and burning braziers. |
+| **Jungle temple** | A mossy flagstone plaza below a stepped pyramid built of stone blocks. Broken colonnades stand in for long walls, and jade idols and clay urns for crates. Palms, parrots, fireflies and burning braziers. |
+| **Tavern** | An adventurers' tavern with a plank floor. There is always a long bar with stools, as tough as a wall, and round tables with chairs in place of trees and crates. Tall timbered walls on the two far sides hold a lit hearth, a quest board, bottle shelves, a dragon's head and crossed swords; the near walls are low so the room can be seen into. No rivers, and no sheds, so no treasure chests. Doors lead along a passage to the next room. Outside is the rest of the town: cobbled streets, houses, shops with signs, market stalls, lamp posts and a clock tower. |
+| **Pirate ship** | The main deck of a whole ship, longer than it is wide, with a bow, a raised stern deck and two rows of gun ports high above the water. Three masts stand in for trees, and crates, rope coils and fish barrels are the cargo. Cannons, as tough as walls, line the rails; they are scenery and don't fire. Deck cabins can hide treasure chests. No rivers. Ships lie side by side, and a plank leads from the gate to the next one, so the way off is always over the side opposite the way on. Rocks, islands, sharks and gulls around it. |
 
-- **Rivers** cross about half the fields, except castles. Nobody can walk on water and bombs can't land in it, but shots and blasts cross it. Every river has two bridges.
+- **Rivers** cross about half the fields, except castles, taverns and ships. Nobody can walk on water and bombs can't land in it, but shots and blasts cross it. Every river has two bridges.
 - **Bridges** break only when one chain lands 8 blast power on them, such as three Big Barrels. They are rebuilt after 14 turns.
 - **Ice** breaks under any blast and freezes over again after 4 turns. An enemy standing on it is gone for good and still pays. The goblin is thrown back to dry land.
 - **Wildlife** flees from nearby blasts, further for bigger ones, and drifts back.
 
 ### Enemies
 
-| Enemy | Health | Behavior | Points | Gold |
-|---|---|---|---|---|
-| **Mounted knight** | 2 | Lines up with you, rears for 1 turn, then charges in a straight line. Costs 2 hearts. Hitting something solid stuns it for 3 turns, and hitting a barrel sets it off. | 100 | 10 |
-| **Musket dwarf** | 2 | Keeps its distance, aims along a visible line for 2 turns, then fires. Costs 1 heart. | 120 | 12 |
-| **Wizard** | 1 | Teleports, marks a 3×3 area with you at its edge for 2 turns, then drops a fireball. Costs 1 heart. | 150 | 15 |
-| **Archer** | 1 | Marks the single tile you are on, 1 turn ahead, and shoots over walls. Costs 1 heart. | 110 | 11 |
-| **Longbow** (from round 4) | 2 | Like the archer, but marks up to 3 tiles. Always leaves a way out. | 170 | 17 |
-| **Troublemaker** (from round 2) | 1 | Keeps away and throws traps near you. | 130 | 13 |
+| Enemy | Rank | Health | Behavior | Points | Gold |
+|---|---|---|---|---|---|
+| **Mounted knight** | 2 | 2 | Lines up with you, rears for 1 turn, then charges in a straight line. Costs 2 hearts. Hitting something solid stuns it for 3 turns, and hitting a barrel sets it off. | 100 | 10 |
+| **Musket dwarf** | 1 | 2 | Keeps its distance, aims along a visible line for 2 turns, then fires. Costs 1 heart. | 120 | 12 |
+| **Wizard** | 3 | 1 | Teleports, marks a 3×3 area with you at its edge for 2 turns, then drops a fireball. Costs 1 heart. | 150 | 15 |
+| **Archer** | 1 | 1 | Marks the single tile you are on, 1 turn ahead, and shoots over walls. Costs 1 heart. | 110 | 11 |
+| **Longbow** (from round 4) | 3 | 2 | Like the archer, but marks up to 3 tiles. Always leaves a way out. | 170 | 17 |
+| **Troublemaker** (from round 2) | 2 | 1 | Keeps away and throws traps near you. Half the time, one standing beside an explosive kicks it up to 4 tiles towards you, lit or not. | 130 | 13 |
+| **Ice elemental** (from round 3) | 4 | 2 | Lines up within 5 tiles and marks the line, 1 turn ahead. Costs 1 heart and leaves ice spikes. | 160 | 16 |
+| **Fire elemental** (from round 3) | 4 | 2 | The same along a diagonal. Costs 1 heart, sets off every explosive on the line and melts ice. | 160 | 16 |
+| **Runeforged Titan** (from round 4) | 5 | 8 | Walks at you, then swings at the 3 tiles in front, 1 turn ahead. Costs 3 hearts and throws you 3 tiles. | 600 | 50 |
 
 **Traps** stay until a blast clears them or the goblin steps on one. Up to 7 can lie around at once. Each costs 1 heart: jaws do nothing more, fire burns the tile, ice stops you throwing next turn, and a snare stops you moving next turn.
 
+**Rank** runs from 1 (easiest) to 5. Each round tilts the odds: by round 9 rank 1 enemies are about a quarter as common as they started, and the Titan nearly four times. Only one Titan is on the field at once, or two from round 8.
+
+**Ice spikes** block walking and throwing. Any blast or fire breaks them, and they melt after 14 turns. They never close the goblin's last way out.
+
 - One step the right way always gets you out of a fireball, unless you are boxed in.
 - Every attack is shown on the ground before it lands. Big red tiles are hit this turn and small amber ones later, so a hit always feels avoidable.
-- An enemy that survives a blast is stunned for 2 turns and loses its attack.
+- An enemy that survives a blast is stunned for 2 turns and loses its attack. Only a Big Barrel or powder keg staggers a Titan.
 - **Enemies can set off explosives.** Musket balls and fireballs trigger any explosive they hit, and you get credit for the chain. Baiting a dwarf into shooting your barrel is a legitimate plan.
 - Defeated enemies fly off in a cartoon arc, with scattered armor and a burst of coins. No blood.
 - **Later:** foot guards with shields, a rival goblin, and a boss for each setting.
 
 ## 7. Gold and drinks
 
+- About 6 enemies in 10 drop gold, and never more than two in a row drop none. Titans always do.
 - Coin piles stay where enemies fell. Hop over one to collect it. Piles blink and vanish after 15 turns, which pulls you into danger.
 - About 1 enemy in 4 drops a drink, and at most 3 in a row drop nothing. It is usually a drink you aren't already on.
 
@@ -149,18 +161,52 @@ Each round picks one of five terrains at random, or the start screen can fix one
 - **Beverage Goblin:** with any three drinks active, each chain step adds +2 instead of +1, and you get an extra throw each turn. The goblin wobbles and hiccups bubbles.
 - There are seven drinks so that Beverage Goblin doesn't need one exact set.
 
-## 8. Runs and modes
+## 8. The goblins
+
+After picking Clear 'Em Out, Last Goblin Standing or Practice, the player chooses a goblin. All eight are available from the start, and the last one picked is remembered. Everything about them is in `src/data/goblins.js`.
+
+| Goblin | Main talent | Second talent |
+|---|---|---|
+| **Captain Mumbleypeg** | Enemies beaten within 2 tiles of her drop double gold | Enemies drop gold 8 times in 10, not 6 |
+| **Bishop Stabscotch** | Any drink also restores a heart | Once a round, one of his 142 gods saves him from losing his last heart |
+| **Laurel Ipsum** | Her bombs throw glitter 1 tile past the blast. Each enemy it touches has a 25% chance to be dazed for 2 turns, even a Titan | Fireworks daze for 5 turns, not 4 |
+| **Mr. Pilcrow** | Remote: every 5 turns, sets off any one of his own bombs, even a Big Barrel | One more drink in the shop, with a slightly wrong description |
+| **Professor Plumbbob** | His bombs have a 25% chance to leave fire for a turn. Firepots burn for 4 turns, not 3 | 50% chance that a chain which catches him doesn't hurt him |
+| **Spooncroft** | A chain of 4 or more blasts takes a turn off the wait for all his explosives | After he is hurt, his next chain that scores starts at ×2 |
+| **Rahrah** | 4 drinks at once, not 3 | Drinks last 18 turns, and the chance of one dropping is 35%, not 25% |
+| **Grizzleghast** | Polymorph: every 8 turns, turns an enemy within 4 tiles into a sheep for 4 turns | 1 spell in 8 makes a chicken, which never stands still |
+| **Gobb** | None. Puzzles only | |
+
+- **Buttons:** Polymorph and the Remote sit at the end of the hotbar (F on the keyboard). Using one doesn't use up the turn's throw. Both are ready again in each new area.
+- **Sheep** wander, can't attack and pay as usual when blown up. The spell ends when its time is up or when the sheep survives a blast. An enemy wizard within 6 tiles of a sheep has a 50% chance on its turn to counterspell instead of attacking. Titans can't be polymorphed.
+- **"His own bombs"** means bombs the goblin threw. Powder kegs on the map get no glitter, fire or remote.
+- **Trimmings,** in `src/view/flair.js` and only for show: Laurel hovers just off the ground with her wings beating, landing on tiptoe for a few seconds now and then, and glitter always twinkles around her and trails behind, Plumbbob's hair smokes (more so after a blast catches him), and Grizzleghast gives off blue arcane power for a few seconds now and then, and whenever he casts Polymorph.
+- **Defeat:** the skull cloud blows away to show the goblin sitting on the ground in tears, each in its own way, and the same picture is on the Kaput card. Gobb does it when a puzzle is lost, even just by running out of bombs.
+- **Catchphrases** appear in a speech bubble at the start of a round, after long chains, and on being hurt, winning, drinking, using a talent and going Kaput. They are text only. All goblins share the same yelps and laughs.
+- High scores stay in one table per mode, with a column for the goblin.
+
+## 9. Runs and modes
 
 Both modes are a series of rounds with a shop between them. Losing all hearts ends the run. High scores are saved separately for each mode, in the browser.
 
 - **Last Goblin Standing (survival):** each round lasts 20 turns and enemies keep arriving. The aim is the highest score.
-- **Clear 'Em Out (defeat everyone):** each round has 2–3 waves. Clear them all to finish. Waves stop growing at 11 enemies. Finishing in few turns pays up to 30 bonus gold.
+- **Clear 'Em Out (defeat everyone):** each round has 2–3 waves. Each wave has an area of its own (see below). Clear them all to finish. Waves stop growing at 11 enemies. Finishing in few turns pays up to 30 bonus gold.
+- **Puzzle:** no enemies, no hearts and no shop. Each arena comes with a few bombs, and every obstacle has to go.
+  - Puzzles never run out. Each is built around the blast shapes of the bombs it gives: crates along a cross, trees in a row for a rocket, thickets for a Firepot, walls round a barrel that something else must light.
+  - The generator then plays its own answer by the real rules, and throws the puzzle away if that fails. So every puzzle can be solved, though often in more than one way.
+  - Bombs don't come back and nothing regrows. There's no turn limit.
+  - Running out of bombs loses, and so does one hit from your own blast. **Try again** resets the same puzzle and the score you came in with.
+  - Chains score as usual, and the best five runs are kept. Only solved puzzles count.
+  - It starts with Gob Bombs alone. Cross Crackers join at puzzle 2, rockets at 3, barrels at 4, powder kegs at 5 and Firepots at 6. The terrain changes every three puzzles.
+- **Gates:** every arena has a gate in one of its two far walls. Once a wave is beaten the goblin runs up to it, blows it open (laughing about it half the time) and dashes through into the next area: the same terrain in a different shape, entered from the opposite side past the wreck of the gate. Gold and drinks left behind are collected first, and every bomb is ready again. The last wave's gate leads to the shop, as does the one at the end of a survival round. Pressing a key or clicking hurries the scene along.
 - When a round is won, remaining enemies flee, gold and drinks on the ground are collected for you, and the next round starts on a fresh field. The first enemies are already there when it begins.
-- **Shop:** 3 random explosives and 2 random drinks after each round. Drinks cost 35 to 50 gold.
+- **Shop:** 3 random explosives and 2 random drinks after each round. Drinks cost 35 to 50 gold after round 1.
+  - Prices rise as rounds pay more, so there is usually enough for some of the shop but not all of it. In Clear 'Em Out they climb to 4.5 times by round 7. In Last Goblin Standing, which pays much less, they stay level for three rounds and reach 1.6 times.
+  - Captain Mumbleypeg earns enough extra to buy most or all of it in Clear 'Em Out. `node test/economy.mjs` plays random rounds and compares gold with prices.
 
 Rounds get harder by adding more enemies, new mixes and shorter gaps, not by giving enemies more health. Bosses and permanent unlocks come later.
 
-## 9. Look
+## 10. Look
 
 - **Fixed isometric camera** that shows the whole field, leans slightly toward the goblin and the pointer, turns up to 0.5° with the pointer, shakes with blasts (more tiles and longer chains shake harder), and widens for long chains.
 - **Characters** are painted sprites from Kingdom Marches standing upright in the 3D scene. **Terrain, obstacles, explosives and explosions** are real 3D, with flat bright shading and dark outlines to match the sprites.
@@ -175,7 +221,10 @@ Rounds get harder by adding more enemies, new mixes and shorter gaps, not by giv
 
 | Role | Kingdom Marches art | State |
 |---|---|---|
-| Goblin | `goblin_miscreant.png` | 4 poses; the raised-arm one works as a throw |
+| Runeforged Titan | `runeforged_titan.png` | 4 poses: standing, walking, two raised fists |
+| Ice and fire elementals | none | New art made with the Kingdom Marches Gemini pipeline (prompts in `art/prompts/`): standing, striding, gathering power, striking. Live flames, embers, orbiting shards, frost and mist are added in `src/view/auras.js` |
+| Gobb | `goblin_miscreant.png` | 4 poses; the raised-arm one works as a throw |
+| The eight goblins, sheep and chicken | none | New art made with the Kingdom Marches Gemini pipeline. `art/goblin-prompts.mjs` writes the prompts and `art/make-sheet.mjs` turns each picture into a sheet of four poses: standing, throwing, running, cheering. Laurel's wing is a picture of its own (`laurel_wing.png`), so that it can beat. The pictures in tears are `down_*.png` |
 | Musket dwarf | `musketeer_1.png` | Ready: standing and aiming poses |
 | Knight | `knight_1.png` | Ready: standing poses, on horseback |
 | Wizard | `wizard_1.png`, `animated/wizard.webp` | Full walk, attack, hurt and death animation |
@@ -187,22 +236,23 @@ Rounds get harder by adding more enemies, new mixes and shorter gaps, not by giv
 
 - Files are **copied** into this project. Kingdom Marches is not changed.
 - Only the wizard has full animation. The others move by hopping, stretching, squashing and tilting in code, which suits a hopping game.
-- **Known gaps:** the goblin holds knives rather than bombs, and nobody has a back view. The goblin is also only 128 pixels tall, so it may look soft on large screens. New goblin art is the first art upgrade to make.
+- **Known gaps:** nobody has a back view. Gobb still holds knives and is only 128 pixels tall; the other goblins are 256. The Bishop's cheering picture lost its hat, so he uses the throwing one.
 
-## 10. Sound
+## 11. Sound
 
-The music is `audio/music/music.mp3` in the field and `level_between.mp3` in the shop. It dips under explosions. All sound is muted while the browser window isn't active. Every sound effect plays up to 5% higher or lower each time, but the chain's climbing notes stay in tune. Explosions use recordings from Kingdom Marches, deeper and louder for bigger blasts. So do muskets, horses, wizards, defeated enemies, the goblin's yelps, fire and the shop. The rest is generated in code: fuse fizz, hops, coins, gulps and hiccups. Chain booms climb a musical scale, so a long chain plays a tune. The Kingdom Marches credits include a voice pack with a non-commercial license, so trace the voice clips here before selling the game.
+The music in `audio/music/` is `title.mp3` on the start screen, `level_between.mp3` in the shop and one track named after each terrain, with the meadow's standing in for any that are missing. It dips under explosions. All sound is muted while the browser window isn't active. Every sound effect plays up to 5% higher or lower each time, but the chain's climbing notes stay in tune. Explosions use recordings from Kingdom Marches, deeper and louder for bigger blasts. So do muskets, horses, wizards, defeated enemies, the goblin's yelps, fire and the shop. The rest is generated in code: fuse fizz, hops, coins, gulps and hiccups. Chain booms climb a musical scale, so a long chain plays a tune. The Kingdom Marches credits include a voice pack with a non-commercial license, so trace the voice clips here before selling the game.
 
-## 11. How it is built
+## 12. How it is built
 
 - three.js with Vite and plain JavaScript, running entirely in the browser.
 - The rules (grid, turns, fuses, chains, enemies, scoring) are kept separate from the graphics and sound. That allows automatic tests of chains, and lets mouse and touch share the same rules.
 - **Touch:** tap an explosive to pick it up, which marks every tile it can be thrown to, then tap a marked tile to throw. Holding a finger down previews the blast, and sliding off the marked tiles cancels. Tapping the explosive again puts it away. A four-arrow pad moves and its middle button stays put. Phones start zoomed in 1.8 times and tablets 1.15, and the view follows the goblin; pinching goes from the whole field to 3 times. With no explosive picked, dragging scrolls the field, and the view returns to the goblin when it next moves.
+- **Finding the goblin:** each round opens 1.5 times closer in, centred on the goblin, which flashes four times while its ring closes in. The view then eases back out, or sooner if the player starts playing.
 - **Full screen:** touch devices have a button for it on the start screen and during play. iPhones don't allow it in the browser, so there it explains adding the game to the Home Screen.
 - **Vibration:** blasts buzz longer the bigger they are and the longer the chain; being hurt, traps, payouts and going Kaput have their own patterns. It can be turned off, and iPhones don't support it in the browser. The layout adapts to phones and tablets either way up.
 - Explosives, enemies, drinks and rounds live in data files, so tuning and additions are simple.
 
-## 12. Build order
+## 13. Build order
 
 1. **Toy (done):** meadow, hopping, throwing, all four explosives, chains, big explosions and booms, with dummy targets. *Stop here and play. If chaining isn't fun yet, fix that first.*
 2. **Fight (done):** three enemies, hearts, gold and coin piles.

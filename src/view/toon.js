@@ -44,7 +44,7 @@ function shell(geo, width) {
 export function model(parts, width = 0.038) {
   const body = mergeGeometries(parts);
   // Outline each part on its own so overlapping parts get a line between them.
-  const ink = mergeGeometries(parts.map((g) => shell(g, width)));
+  const ink = mergeGeometries(parts.map((g) => shell(g, g.userData.ink ?? width)));
   return () => {
     const group = new THREE.Group();
     const mesh = new THREE.Mesh(body, toonMat);

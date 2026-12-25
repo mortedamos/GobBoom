@@ -3,32 +3,39 @@ import './style.css';
 import * as THREE from 'three';
 import { World } from './sim/world.js';
 import { makeField } from './data/fields.js';
+import { makePuzzle } from './sim/puzzle.js';
 import { MEADOW, MEADOW_HUTS } from './data/meadow.js';
-import { DRINKS, EXPLOSIVES, FALL_TIME, SPREAD_DELAY, TRAPS } from './data/tuning.js';
+import { GODS, GOBLINS, PLAYABLE } from './data/goblins.js';
+import { DRINKS, ENEMIES, EXPLOSIVES, FALL_TIME, SPREAD_DELAY, TRAPS } from './data/tuning.js';
 import { Stage } from './view/stage.js';
 import { Effects } from './view/fx.js';
 import { Actors } from './view/actors.js';
 import { AimView } from './view/aim.js';
 import { GoblinView } from './view/goblin.js';
+import { Flair } from './view/flair.js';
 import { EnemyViews, SKINS } from './view/foes.js';
+import { LIFE } from './view/skull.js';
 import { RiverView } from './view/river.js';
 import { Weather } from './view/weather.js';
 import { Wildlife } from './view/wildlife.js';
 import { TrowView } from './view/trow.js';
+import { Gate, gateColors } from './view/gates.js';
 import { windBlows } from './view/banners.js';
+import { sail } from './view/ship.js';
 import { LOOKS } from './view/ground.js';
 import { setUpFullscreen } from './view/fullscreen.js';
 import { Haptics } from './view/haptics.js';
 import { Touch } from './view/touch.js';
 import { Hud } from './view/hud.js';
+import { Picker } from './view/picker.js';
 import { Sound } from './view/sound.js';
 import { hutColors, middle } from './view/huts.js';
-import { makeDrink, makeExplosive, modelIcons } from './view/models.js';
+import { makeCoins, makeDrink, makeExplosive, modelIcons } from './view/models.js';
 
 const $ = (s) => document.querySelector(s);
 const loader = new THREE.ImageLoader();
 const art = Object.fromEntries(await Promise.all(
-  ['goblin', 'trow', 'trap_fire', 'trap_frost', 'deer', 'stag', 'rabbit', ...SKINS]
+  ['goblin', ...PLAYABLE.map((id) => `goblin_${id}`), 'laurel_wing', ...['gobb', ...PLAYABLE].map((id) => `down_${id}`), 'trow', 'trap_fire', 'trap_frost', 'deer', 'stag', 'rabbit', ...SKINS]
     .map(async (n) => [n, await loader.loadAsync(`${import.meta.env.BASE_URL}art/${n}.png`)]),
 ));
 
@@ -38,15 +45,20 @@ const stage = new Stage($('#game'), world);
 const fx = new Effects(stage);
 const actors = new Actors(stage, fx, { fire: art.trap_fire, ice: art.trap_frost });
 const aim = new AimView(stage);
-const goblin = new GoblinView(stage, art.goblin);
+const goblin = new GoblinView(stage, { gobb: art.goblin, ...Object.fromEntries(PLAYABLE.map((id) => [id, art[`goblin_${id}`]])) },
+  Object.fromEntries(['gobb', ...PLAYABLE].map((id) => [id, art[`down_${id}`]])), art.laurel_wing);
+goblin.onDead = (x, y, z, size) => { fx.skulls.burst(x, y, z, size); sound.poof(); };
+const flair = new Flair(stage, fx, goblin);
 const foes = new EnemyViews(stage, fx, Object.fromEntries(SKINS.map((n) => [n, art[n]])));
 const river = new RiverView(stage);
+const gate = new Gate(stage);
 const weather = new Weather(stage);
 const wildlife = new Wildlife(stage, { deer: art.deer, stag: art.stag, rabbit: art.rabbit });
 const trow = new TrowView(stage, fx, art.trow);
 // Everything that depends on the field, rebuilt for each one.
 function dress() {
   stage.build(world);
+  gate.build(world);
   river.build(world);
   weather.set(world.terrain);
   wildlife.build(world);
@@ -56,16 +68,21 @@ dress();
 const sound = new Sound();
 const { keg, ...sold } = makeExplosive;
 const drinkMakers = Object.fromEntries(Object.entries(makeDrink).map(([id, make]) => [`drink-${id}`, make]));
-const hud = new Hud(stage, modelIcons({ ...sold, ...drinkMakers }), (id) => choose(id));
+const hud = new Hud(stage, modelIcons({ ...sold, ...drinkMakers, coins: makeCoins }), (id) => choose(id));
+
+const picker = new Picker(hud, (mode) => begin(mode), () => sound.select());
 
 let playing = false;
+let quiet = 0;           // seconds before the goblin may speak again
 let hiccup = 2;          // seconds to the next one
 let snore = 0;
 let runBest = 0;         // longest chain this run
+let solvedBest = 0;      // the same, without the puzzle being played
 let time = 0;
 let freeze = 0;          // brief stop on impact
 let sinceFreeze = 9;
 let slow = 0;            // slow motion after a long chain
+let greeted = {};        // { goblin, turn }: the goblin already pointed out on this field
 let pointer = null;      // -1..1 screen coordinates
 let cursor = null;       // tile under the pointer
 let later = [];          // sounds and shatters that wait for the blast to arrive
@@ -81,8 +98,25 @@ function choose(id) {
   } else if (world.selected !== id) sound.select();
   world.select(id);
 }
+// Something in character. pressing: worth interrupting itself for.
+function say(kind, { pressing = false, chance = 1, god } = {}) {
+  const lines = GOBLINS[world.who].says[kind];
+  if (!playing || !lines || (quiet > 0 && !pressing) || Math.random() > chance) return;
+  const line = lines[Math.floor(Math.random() * lines.length)];
+  hud.say(line.replace('{god}', god), () => [goblin.pos.x, goblin.pos.y + 1.25 * goblin.big, goblin.pos.z]);
+  quiet = 5;
+}
+function take(n) { if (world.loot?.items[n] && !world.take(n)) sound.nope(); }
 window.addEventListener('keydown', (e) => {
   if (!playing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (world.loot) {
+    if (e.repeat) return;
+    if (/^Digit[1-3]$/.test(e.code)) take(e.code[5] - 1);
+    else if (e.code === 'KeyE') world.takeAll();
+    else if (e.code === 'KeyQ' || e.code === 'Escape') world.leaveChest();
+    else if (KEYS[e.code]) e.preventDefault();
+    return;
+  }
   if (world.offer) {
     if (e.code === 'KeyE' || e.code === 'KeyQ' || e.code === 'Escape') world.answer(e.code === 'KeyE');
     else if (e.code === 'Space' || KEYS[e.code]) e.preventDefault();
@@ -96,6 +130,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (!e.repeat) world.stay();
   } else if (/^Digit[1-6]$/.test(e.code) && world.unlocked[e.code[5] - 1]) choose(world.unlocked[e.code[5] - 1]);
+  else if (e.code === 'KeyF' && world.power && !e.repeat) choose(world.selected === 'power' ? 'gob' : 'power');
   else if (e.code === 'KeyM') toggleMute();
 });
 const canvas = $('#game');
@@ -104,6 +139,7 @@ canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') t
 canvas.addEventListener('pointerleave', () => { pointer = null; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
+  world.hurry = true;
   if (!playing || e.button !== 0 || e.pointerType === 'touch') return;
   track(e);
   const t = stage.pick(...pointer);
@@ -111,13 +147,14 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 const touch = new Touch(canvas, stage, { world: () => world, playing: () => playing, throwAt: (x, y) => world.requestThrow(x, y) });
 // Phones can stop the sound when a call or another app cuts in.
-window.addEventListener('pointerdown', () => sound.wake(), true);
+// Browsers allow no sound before the first tap or click.
+window.addEventListener('pointerdown', () => sound.start(), true);
 let wheel = 0;
 window.addEventListener('wheel', (e) => {
   if (!playing) return;
   wheel += e.deltaY;
   if (Math.abs(wheel) < 40) return;
-  const list = world.unlocked;
+  const list = world.kit;
   const i = list.indexOf(world.selected) + Math.sign(wheel);
   wheel = 0;
   choose(list[(i + list.length) % list.length]);
@@ -153,13 +190,20 @@ $('#mute').addEventListener('click', (e) => { toggleMute(); e.target.blur(); });
 $('#calm').addEventListener('click', (e) => { setCalm(!stage.calm); e.target.blur(); });
 $('#reset').addEventListener('click', (e) => {
   e.target.blur();
-  if (playing) begin(world.mode);
+  if (playing && world.puzzle) retry(); else if (playing) begin(world.mode);
 });
 function begin(mode) {
   const wanted = $('[name=terrain]:checked').value || null;      // null: a new one each round
-  world = new World(mode === 'practice' ? PRACTICE : (random, last) => makeField(random, last, wanted), { mode });
+  const source = {
+    practice: PRACTICE,
+    puzzle: (random, last, terrain, through, number) => makePuzzle(random, number, last, wanted, through),
+  }[mode] || ((random, last, terrain, through) => makeField(random, last, terrain || wanted, through));
+  world = new World(source, { mode, goblin: picker.chosen });
+  goblin.become(GOBLINS[world.who]);
+  hud.hush();
+  quiet = 0;
   dress();
-  sound.setSong('field');
+  sound.setSong(world.terrain);
   actors.clear();
   foes.clear();
   goblin.sootT = 9;
@@ -171,14 +215,26 @@ function begin(mode) {
   $('#start').hidden = true;
   document.activeElement?.blur();
 }
+// The same puzzle again, from the start.
+function retry() {
+  if (!world.retry()) return;
+  actors.clear();
+  goblin.sootT = 9;
+  later = [];
+  runBest = solvedBest;
+  slow = freeze = 0;
+  hud.setMode('puzzle');
+  document.activeElement?.blur();
+}
 function menu() {
   begin('practice');
+  sound.setSong('title');
   playing = false;
   document.body.dataset.mode = 'menu';
   $('#start').hidden = false;
 }
 for (const b of document.querySelectorAll('[data-play]')) {
-  b.addEventListener('click', () => { sound.start(); begin(b.dataset.play); });
+  b.addEventListener('click', () => { sound.start(); if (b.dataset.play === 'puzzle') begin('puzzle'); else picker.open(b.dataset.play); });
 }
 $('#goods').addEventListener('click', (e) => {
   const id = e.target.closest('[data-buy]')?.dataset.buy;
@@ -187,25 +243,36 @@ $('#goods').addEventListener('click', (e) => {
   hud.updateShop(world);
 });
 for (const [q, yes] of [['#swapyes', true], ['#swapno', false]]) $(q).addEventListener('click', (e) => { e.currentTarget.blur(); world.answer(yes); });
+$('#prizes').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-take]');
+  if (b) take(Number(b.dataset.take));
+});
+$('#takeall').addEventListener('click', (e) => { e.currentTarget.blur(); world.takeAll(); });
+$('#leave').addEventListener('click', (e) => { e.currentTarget.blur(); world.leaveChest(); });
 $('#next').addEventListener('click', () => {
   $('#shop').hidden = true;
   document.activeElement?.blur();
-  sound.setSong('field');
   world.nextRound();
+  sound.setSong(world.terrain);
 });
 $('#stay').addEventListener('click', (e) => { e.target.blur(); world.stay(); });
-$('#practice').addEventListener('click', () => { sound.start(); begin('practice'); });
-$('#again').addEventListener('click', () => begin(world.mode));
+$('#practice').addEventListener('click', () => { sound.start(); picker.open('practice'); });
+$('#again').addEventListener('click', () => (world.puzzle ? retry() : begin(world.mode)));
+$('#afresh').addEventListener('click', () => begin(world.mode));
 $('#quit').addEventListener('click', menu);
 $('#menu').addEventListener('click', menu);
 
 // ---- what the player sees and hears for each thing that happens ----
 const CHUNKS = {
   crate: [0xa87b4c, 0x71502f], tree: [0x4a8a3c, 0x2c6633, 0x6b4238], wall: [0xb3afc4, 0xa29eb5, 0xdcd9e6],
+  spikes: [0x8fd3f2, 0xd6f3ff, 0x5fa9e0],
+  tavern: [0x8a4f2c, 0xc88a4c, 0x7a4426, 0xb9bdc9],        // furniture, and a tankard or two
+  ship: [0x8a5a34, 0x9c6a40, 0x3a3b47, 0xd2b27a],
   idol: [0x5f9c86, 0x4b8070, 0xf0b23c],
   straw: [0xc9a659, 0xdcc07c, 0x8d6236], helmet: [0xa3a9b5, 0xc9a659, 0x4b678f],
 };
-const chunksOf = ({ type }) => (type === 'crate' && world.terrain === 'jungle' ? CHUNKS.idol : CHUNKS[type]);
+const chunksOf = ({ type }) => (['tavern', 'ship'].includes(world.terrain) && type !== 'spikes' ? CHUNKS[world.terrain] : type === 'crate' && world.terrain === 'jungle' ? CHUNKS.idol : type === 'tree' && world.terrain === 'castle' ? CHUNKS.wall : CHUNKS[type]);
+const GLITTER = [0xff8fd8, 0xb47cff, 0xffe14d, 0x7de8ff, 0x9dff8a, 0xffffff];
 const wait = (delay, run) => (delay > 0 ? later.push({ t: delay, run }) : run());
 const react = {
   hop() { sound.hop(); },
@@ -213,7 +280,7 @@ const react = {
   landed({ was }) {
     if (was === 'bump') return;
     goblin.onLanded();
-    fx.dust(stage.x(world.goblin.x), stage.x(world.goblin.y), was === 'fling' ? 12 : 3);
+    if (was === 'fling' || goblin.hover < 0.3) fx.dust(stage.x(world.goblin.x), stage.x(world.goblin.y), was === 'fling' ? 12 : 3);
     if (was === 'fling') { sound.thud(); stage.shake(0.25); }
   },
   throw() { goblin.onThrow(); sound.toss(); haptics.buzz(12); },
@@ -272,17 +339,22 @@ const react = {
     hud.floater(n === 1 ? 'Privy party!' : n < 4 ? 'Shed-splosion!' : 'Demolished!', x, 2, z, 0xffd23e, 1 + n * 0.07);
   },
   chest() { wait(0.75, () => { sound.thud(); sound.clink(); }); },
-  opened({ chest, prize, id, next }) {
+  opened({ chest, prize }) {
     const [x, z] = [stage.x(chest.x), stage.x(chest.y)];
-    actors.openChest(chest);
     sound.shop();
-    const nasty = prize === 'trap' || prize === 'keg';
+    const nasty = !!prize;
     haptics.buzz(...(nasty ? [70, 40, 70] : [25, 30, 25]));
     fx.poof(x, z, nasty ? 0x8a7f96 : 0xffe08a, 9);
-    if (prize === 'unlock') hud.floater(`${EXPLOSIVES[id].name} ${next ? 'for next round' : 'unlocked'}!`, x, 1.8, z, EXPLOSIVES[id].tint, 1);
-    else if (prize === 'keg') { hud.floater('It\u2019s lit! Run!', x, 1.8, z, 0xff6a5a, 1.2); sound.fuse(); }
+    if (prize === 'keg') { hud.floater('It\u2019s lit! Run!', x, 1.8, z, 0xff6a5a, 1.2); sound.fuse(); }
     else if (prize === 'trap') hud.floater('It\u2019s a trap!', x, 2.2, z, 0xff6a5a, 1.1);
   },
+  took({ chest, item: { kind, id }, next }) {
+    haptics.buzz(12);
+    if (kind !== 'unlock') return;
+    sound.buy();
+    hud.floater(`${EXPLOSIVES[id].name} ${next ? 'for next round' : 'unlocked'}!`, stage.x(chest.x), 1.8, stage.x(chest.y), EXPLOSIVES[id].tint, 1);
+  },
+  emptied({ chest }) { actors.openChest(chest); },
   targetHit({ target }) { actors.wobble(target.id); sound.crack(); },
   targetDown({ target, from }) {
     const x = stage.x(target.x);
@@ -292,34 +364,69 @@ const react = {
     sound.down();
   },
   fling() { goblin.onFling(); sound.fling(); },
-  hurt({ cost }) {
+  hurt({ cost, saved }) {
+    if (saved) {
+      sound.choir();
+      hud.announce('Divine intervention!');
+      fx.ring(goblin.pos.x, goblin.pos.z, 1.6, 0xffe98a, 0.8);
+      say('knack', { pressing: true, god: GODS[Math.floor(Math.random() * GODS.length)] });
+    } else if (world.hearts) say('hurt', { chance: 0.6 });
     sound.hurt();
     haptics.buzz(90, 50, 60);
     hud.hurt();
     stage.shake(0.35);
-    hud.floater(`-${cost}`, goblin.pos.x, 1.2, goblin.pos.z, 0xff4256, 1.3);
+    if (cost) hud.floater(`-${cost}`, goblin.pos.x, 1.2, goblin.pos.z, 0xff4256, 1.3);
   },
   kaput() {
     const ended = world;
-    slow = 0.9;
+    say('kaput', { pressing: true });
+    if (ended.dead) slow = 0.9;
     sound.kaput();
     haptics.buzz(180, 70, 120, 70, 260);
-    // Let the last chain finish paying before the results.
+    // Let the last chain finish paying, and the skull cloud blow away, before the results.
     const show = () => {
       if (world !== ended) return;
-      if (ended.liveChains.size) wait(0.3, show); else hud.gameOver(ended, runBest);
+      if (ended.liveChains.size || (ended.dead && !(goblin.deadT > LIFE))) wait(0.3, show); else hud.gameOver(ended, runBest);
     };
-    wait(1.6, show);
+    wait(ended.dead ? 1.6 : 1, show);
   },
   round({ round }) {
     fx.cleanGround();
     if (round > 1) dress();
     if (round > 1 || world.mode === 'survival') { hud.announce(`Round ${round}`); sound.horn(); }
+    wait(1.2, () => say('start'));
+  },
+  puzzle({ number }) {
+    solvedBest = runBest;
+    hud.announce(`Puzzle ${number}`);
+    wait(1.2, () => say('start', { chance: 0.6 }));
+    if (number > 1) hud.record(world, runBest);       // kept even if you stop here
   },
   wave({ wave, of }) { hud.announce(`Wave ${wave} of ${of}`); sound.horn(); },
-  roundWon({ round }) { hud.announce(`Round ${round} won!`); sound.victory(); },
+  areaWon({ wave }) { hud.announce(world.puzzle ? `Puzzle ${wave} solved!` : `Wave ${wave} cleared!`); sound.payout(3); },
+  patter() { sound.patter(); fx.dust(goblin.pos.x, goblin.pos.z, 1, stage.look.dirt[1]); },
+  gateBlown({ laughs }) {
+    const [gx, gy] = world.gateway(0);
+    const [x, z] = world.gateway(0.6).map((v) => stage.x(v));
+    const right = world.gate.side === 'right';
+    const tiles = [-1, 0, 1].flatMap((i) => [0, 1].map((n) => ({ x: right ? gx + i : -n, y: right ? -n : gy + i, dist: Math.abs(i) })));
+    fx.explosion({ tiles, tint: 0xffa63d, x, z, reach: 1.4, count: 4 });
+    fx.shatter(x, z, gateColors(world.terrain), 34, 0);
+    fx.flash(x, 0.9, z, 4);
+    gate.blow();
+    sound.boom('barrel', 1, 12);
+    sound.wreck(3);
+    haptics.buzz(110, 40, 60, 30, 30);
+    stage.shake(0.75);
+    if (!stage.calm) slow = 0.35;
+    wildlife.spook(x, z, 9);
+    hud.floater('Knock knock!', x, 2.2, z, 0xffd23e, 1.2);
+    if (laughs) { wait(0.25, () => { goblin.laugh(); sound.laugh(); hud.floater('Heh heh heh!', goblin.pos.x, 1.7, goblin.pos.z, 0xa8e05a, 1); }); }
+  },
+  area() { fx.cleanGround(); dress(); sound.setSong(world.terrain); },
+  roundWon({ round }) { hud.announce(`Round ${round} won!`); sound.victory(); goblin.laugh(); wait(0.6, () => say('won', { pressing: true })); },
   retreat({ enemy }) { if (enemy.state !== 'arrive') fx.poof(stage.x(enemy.x), stage.x(enemy.y), 0xd8d0e8); },
-  shop() { hud.openShop(world); sound.shop(); sound.setSong('shop'); },
+  shop() { hud.openShop(world); sound.shop(); sound.setSong('level_between'); },
   bottle() { sound.clink(); },
   offer() { sound.clink(); haptics.buzz(25); },
   drink({ bottle, lost, party }) {
@@ -330,11 +437,45 @@ const react = {
     if (lost) wait(0.5, () => hud.floater(`${DRINKS[lost].name} wears off`, goblin.pos.x, 1.7, goblin.pos.z, 0xb9b3c4, 0.7));
     if (bottle.type === 'trow') wait(0.6, () => sound.fiddle());
     if (party) { hud.announce('Beverage Goblin!'); sound.party(); }
+    if (world.phase !== 'shop') { if (party && world.who === 'rahrah') say('knack', { pressing: true }); else say('drink', { chance: 0.6 }); }
   },
   woreOff({ drink }) { hud.floater(`${DRINKS[drink].name} wears off`, goblin.pos.x, 1.7, goblin.pos.z, 0xb9b3c4, 0.7); },
   heal({ amount }) { hud.floater(`+${amount} heart${amount > 1 ? 's' : ''}`, goblin.pos.x, 1.8, goblin.pos.z, 0xe58a9a, 0.9); },
-  arrived({ enemy }) { fx.poof(stage.x(enemy.x), stage.x(enemy.y), 0xffffff, 6); sound.thud(); },
-  windup({ enemy }) { ({ knight: () => sound.hooves(), dwarf: () => sound.cock(), wizard: () => sound.cast(), archer: () => sound.draw(), longbow: () => sound.draw() })[enemy.type]?.(); },
+  arrived({ enemy }) {
+    if (ENEMIES[enemy.type].name) { hud.announce(`${ENEMIES[enemy.type].name}!`); stage.shake(0.35); }
+    fx.poof(stage.x(enemy.x), stage.x(enemy.y), 0xffffff, 6);
+    sound.thud();
+  },
+  windup({ enemy }) { ({ knight: () => sound.hooves(), dwarf: () => sound.cock(), wizard: () => sound.cast(), archer: () => sound.draw(), longbow: () => sound.draw(), ice: () => sound.chill(), flame: () => sound.crackle(), titan: () => sound.creak() })[enemy.type]?.(); },
+  stomp({ enemy }) { sound.stomp(); stage.shake(0.14); fx.dust(stage.x(enemy.x), stage.x(enemy.y), 6, stage.look.dirt[1]); },
+  punch({ tiles }) {
+    sound.punch();
+    haptics.buzz(90, 30, 50);
+    stage.shake(0.6);
+    const [t] = tiles;
+    fx.ring(stage.x(t.x), stage.x(t.y), 1.7, 0xffc06a);
+    for (const q of tiles) { fx.dust(stage.x(q.x), stage.x(q.y), 9, stage.look.dirt[1]); stage.mow(q.x, q.y); }
+  },
+  spikes({ enemy, tiles }) {
+    sound.spikes();
+    haptics.buzz(35, 20, 35);
+    stage.shake(0.3);
+    actors.ripple = new Map(tiles.map((t, i) => [`${t.x},${t.y}`, i * 0.045]));
+    foes.auras.sweep('ice', tiles, enemy);
+  },
+  scorch({ enemy, tiles }) {
+    const mid = tiles[Math.floor(tiles.length / 2)];
+    if (!mid) return;
+    fx.explosion({
+      tiles: tiles.map((t) => ({ ...t, dist: Math.abs(t.x - enemy.x) })), tint: 0xff7a1e, x: stage.x(mid.x), z: stage.x(mid.y), reach: 0.6, count: 1,
+    });
+    foes.auras.sweep('flame', tiles, enemy);
+    sound.fireball();
+    haptics.blast(tiles.length, 1, 1);
+    stage.shake(0.4);
+    wildlife.spook(stage.x(mid.x), stage.x(mid.y), tiles.length);
+  },
+  melted({ x, y }) { fx.splash(stage.x(x), stage.x(y), true, 5); },
   gallop({ enemy }) { sound.gallop(); fx.dust(stage.x(enemy.fromX), stage.x(enemy.fromY), 5); },
   crash({ x, y }) {
     sound.crash();
@@ -364,11 +505,49 @@ const react = {
     fx.poof(stage.x(enemy.x), stage.x(enemy.y), 0x2fe08a);
     sound.blink();
   },
+  // ---- what each goblin can do ----
+  glitter({ bomb, tiles }) {
+    sound.sparkle();
+    for (const t of tiles) for (let i = 0; i < 3; i++) {
+      const [x, z] = [stage.x(t.x) + Math.random() - 0.5, stage.x(t.y) + Math.random() - 0.5];
+      fx.bit(fx.sparks, x, 0.3 + Math.random() * 0.8, z, 1.2, 2.6, 0.13, 0.9, GLITTER[Math.floor(Math.random() * GLITTER.length)]);
+    }
+    fx.ring(stage.x(bomb.x), stage.x(bomb.y), world.reachOf(bomb.type) + 1, 0xff9be0, 0.5);
+  },
+  plunder({ x, y }) { hud.floater('Plunder!', stage.x(x), 1.9, stage.x(y), 0xffd23e, 1.1); say('knack', { chance: 0.35 }); },
+  shrug() { hud.floater('Didn\u2019t feel a thing!', goblin.pos.x, 1.4, goblin.pos.z, 0xff9a3c, 0.9); goblin.laugh(); sound.laugh(); say('knack'); },
+  ballad() { sound.ballad(); hud.floater('Power ballad!', goblin.pos.x, 1.7, goblin.pos.z, 0x9fb4ff, 1.1); say('knack', { pressing: true }); },
+  power({ kind }) {
+    goblin.onThrow();
+    haptics.buzz(20);
+    if (kind === 'remote') { sound.click(); say('knack'); } else { sound.cast(); flair.surge(2.5); }
+  },
+  polymorphed({ enemy }) {
+    const [x, z] = [stage.x(enemy.x), stage.x(enemy.y)];
+    fx.poof(x, z, 0x6fd6c8, 12);
+    const wrong = enemy.form === 'chicken';
+    if (wrong) sound.cluck(); else sound.baa();
+    hud.floater(wrong ? 'Bawk?!' : 'Baa!', x, 1.6, z, 0xfff6df, 1.2);
+    say(wrong ? 'backfire' : 'knack', { pressing: true });
+  },
+  restored({ enemy, by }) {
+    const [x, z] = [stage.x(enemy.x), stage.x(enemy.y)];
+    fx.poof(x, z, by ? 0x2fe08a : 0xd8d0e8, 8);
+    sound.poof();
+    if (!by) return;
+    foes.wobble(by.id);
+    sound.cast();
+    fx.poof(stage.x(by.x), stage.x(by.y), 0x2fe08a, 5);
+    hud.floater('Counterspell!', stage.x(by.x), 1.9, stage.x(by.y), 0x7dffb8, 1.1);
+    say('countered', { pressing: true });
+  },
   dazzled({ enemy }) { foes.wobble(enemy.id); hud.floater('Dazzled!', stage.x(enemy.x), 1.5, stage.x(enemy.y), 0x8ff0e4, 0.9); },
   burn() { sound.crackle(); },
   enemyHit({ enemy }) { foes.wobble(enemy.id); sound.crack(); },
-  enemyDown({ enemy, x, y, from }) {
-    foes.launch(enemy, from);
+  enemyDown({ enemy, x, y }) {
+    foes.perish(enemy);
+    sound.poof();
+    if (enemy.type === 'ice' || enemy.type === 'flame') foes.auras.burst(enemy.type, stage.x(x), stage.x(y));
     fx.shatter(stage.x(x), stage.x(y), [0xffd23e, 0xffe98a, 0xb9c4dc], 14, 0);
     if (world.terrain === 'graveyard') sound.rattle(); else sound.foeDown(enemy.type);
   },
@@ -379,6 +558,7 @@ const react = {
   chainEnd({ count, pot, total }) {
     runBest = Math.max(runBest, count);
     if (count >= 6) slow = 0.55;
+    if (count >= 4 && !world.over && playing) { goblin.laugh(); say('chain'); }
     wait(0.3, () => { hud.pay(count, pot, total); if (total && count > 1) { sound.payout(count); haptics.buzz(...Array(Math.min(5, count)).fill([14, 45]).flat()); } });
   },
   loose({ enemy, tiles }) {
@@ -387,6 +567,13 @@ const react = {
   },
   arrows({ tiles }) { sound.arrows(); for (const t of tiles) fx.dust(stage.x(t.x), stage.x(t.y), 4, stage.look.dirt[1]); },
   trapThrown() { sound.trap(); },
+  kick({ bomb }) {
+    const [x, z] = [stage.x(bomb.fromX), stage.x(bomb.fromY)];
+    sound.kick();
+    haptics.buzz(30);
+    fx.dust(x, z, 6);
+    hud.floater('Boot!', x, 1.5, z, 0xffb45e, 1);
+  },
   trapSprung({ trap }) {
     const [x, z] = [stage.x(trap.x), stage.x(trap.y)];
     sound.snap(trap.type);
@@ -407,6 +594,17 @@ const react = {
 };
 
 // ---- the loop ----
+// Closes on the goblin as it runs out of one area, opens on it in the next.
+const iris = $('#iris');
+function showIris() {
+  const s = world.scene;
+  const k = !s ? 1 : s.step === 'enter' ? s.t / 0.55 : world.lastArea ? 1 : (s.left - 0.03) / 0.3;
+  iris.hidden = k >= 1;
+  if (k >= 1) return;
+  const [x, y] = stage.toScreen(goblin.pos.x, 0.5, goblin.pos.z);
+  const size = Math.max(0, k) ** 1.6 * Math.hypot(innerWidth, innerHeight) * 2;
+  Object.assign(iris.style, { left: `${x}px`, top: `${y}px`, width: `${size}px`, height: `${size}px` });
+}
 function step(real) {
   sinceFreeze += real;
   let speed = 1;
@@ -414,9 +612,16 @@ function step(real) {
   if (freeze > 0) { freeze -= real; speed = 0; }
   const dt = real * speed;
   time += real;
+  quiet -= dt;
   const look = touch.on ? null : pointer;
   cursor = !playing || world.over || world.phase === 'shop' ? null : touch.on ? touch.aimed : look && stage.pick(...look);
   if (playing) world.update(dt);
+  stage.follow = world.phase === 'leaving';
+  if (playing && world.goblin !== greeted.goblin) {
+    greeted = { goblin: world.goblin, turn: world.turn };
+    goblin.hello();
+    stage.open();
+  } else if (world.turn !== greeted.turn || world.queued || world.flying) stage.endIntro();
   for (const e of world.drain()) react[e.type]?.(e);
   const due = later.filter((l) => (l.t -= dt) <= 0);
   later = later.filter((l) => l.t > 0);
@@ -429,6 +634,7 @@ function step(real) {
   }
   goblin.calm = stage.calm;
   goblin.update(dt, world, time);
+  flair.update(dt, world, time);
   if (goblin.asleep && playing && (snore -= dt) <= 0) {
     snore = 1.5;
     hud.floater('z', goblin.pos.x + 0.3, 1, goblin.pos.z, 0xcfe0ff, 0.9);
@@ -439,13 +645,16 @@ function step(real) {
   river.sync(world, dt, time);
   weather.update(dt, time);
   windBlows(time);
+  sail(stage, time);
   wildlife.update(dt, time);
   aim.update(world, cursor, time, touch.on && touch.holding);
   fx.update(dt);
+  gate.update(dt);
   stage.updateTufts(dt);
   const chain = Math.max(0, ...[...world.liveChains].map((c) => c.count));
   stage.updateCamera(real, goblin.pos, cursor && look, chain);
   touch.sync(world);
+  showIris();
   hud.update(real, world, touch);
   sound.setFizz(world.bombs.filter((b) => b.state === 'armed' && b.fuse !== null).length);
   stage.renderer.render(stage.scene, stage.camera);
@@ -460,5 +669,5 @@ stage.renderer.setAnimationLoop((now) => {
 });
 
 if (import.meta.env.DEV) {
-  window.gob = { actors, haptics, get world() { return world; }, step, stage, fx, sound, foes, wildlife, dress, begin, stop: () => stage.renderer.setAnimationLoop(null) };
+  window.gob = { actors, haptics, get world() { return world; }, step, stage, fx, sound, foes, wildlife, dress, begin, picker, goblin, hud, say, stop: () => stage.renderer.setAnimationLoop(null) };
 }

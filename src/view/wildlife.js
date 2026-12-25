@@ -10,9 +10,9 @@ const KINDS = {
   stag: { size: 1.75, foot: 14 / 128, run: 6, room: 1.1 },
   rabbit: { size: 0.62, foot: 8 / 128, run: 4.5, room: 0.7 },
 };
-const HERDS = { meadow: ['deer', 'deer', 'stag', 'rabbit', 'rabbit'], winter: ['stag', 'deer', 'rabbit'], graveyard: [], castle: [], jungle: [] };
-const FLOCKS = { meadow: 3, winter: 2, graveyard: 3, castle: 2, jungle: 4 };
-const FEATHERS = { meadow: 0x6b5444, winter: 0xb5493a, graveyard: 0x23222a, castle: 0x8d92a3, jungle: [0xd8382f, 0x2f7fd0, 0x3fae49] };       // parrots
+const HERDS = { meadow: ['deer', 'deer', 'stag', 'rabbit', 'rabbit'], winter: ['stag', 'deer', 'rabbit'], graveyard: [], castle: [], jungle: [], tavern: [], ship: [] };
+const FLOCKS = { meadow: 3, winter: 2, graveyard: 3, castle: 2, jungle: 4, tavern: 3, ship: 3 };
+const FEATHERS = { meadow: 0x6b5444, winter: 0xb5493a, graveyard: 0x23222a, castle: 0x8d92a3, tavern: 0x8d92a3, ship: 0xf4f4f0, jungle: [0xd8382f, 0x2f7fd0, 0x3fae49] };       // parrots
 
 export class Wildlife {
   constructor(stage, images) {
@@ -50,11 +50,17 @@ export class Wildlife {
     }
   }
 
-  // Somewhere birds can settle: open ground, or a castle's far parapets.
+  // Somewhere birds can settle: open ground, a castle's far parapets or a ship's far rails.
   perch() {
-    if (this.terrain !== 'castle') return this.stage.clearing(0.5);
-    const { ex, ez } = this.stage;
-    return R() < 0.5 ? [(R() - 0.5) * ex * 1.6, this.stage.mid - ez, 0.66] : [-ex, this.stage.mid + (R() - 0.5) * ez * 1.6, 0.66];
+    if (!['castle', 'ship'].includes(this.terrain)) return this.stage.clearing(0.5);
+    const { ex, ez, lanes } = this.stage;
+    if (this.terrain === 'ship') {              // the far rail with the gate in it, away from the gate itself
+      const [c, left] = lanes.find(([, , out]) => out < 0) || [0, false];
+      const reach = left ? ez : ex;
+      const along = (c > 0 ? -1 : 1) * reach * (0.25 + R() * 0.55);
+      return left ? [-ex, this.stage.mid + along, 0.54, true] : [along, this.stage.mid - ez, 0.54];
+    }
+    return R() < 0.5 ? [(R() - 0.5) * ex * 1.6, this.stage.mid - ez, 0.66] : [-ex, this.stage.mid + (R() - 0.5) * ez * 1.6, 0.66, true];
   }
 
   animal(kind) {
@@ -74,10 +80,12 @@ export class Wildlife {
     return { kind, root, body, frames, home: at, to: null, speed: 0, wait: 2 + R() * 6, look: R() * 3, flip: R() < 0.5 ? 1 : -1, away: 0, t: R() * 9 };
   }
 
+  // at: x, z, how high, and whether that is a rail running along z.
   bird(at) {
+    const spread = at[2] ? 0.1 : 0.9;
     const colors = [FEATHERS[this.terrain]].flat();
     const root = makeBird(colors[Math.floor(R() * colors.length)]);
-    root.position.set(at[0] + (R() - 0.5) * 0.9, at[2] || 0, at[1] + (R() - 0.5) * (at[2] ? 0.1 : 0.9));
+    root.position.set(at[0] + (R() - 0.5) * (at[3] ? spread : 0.9), at[2] || 0, at[1] + (R() - 0.5) * (at[3] ? 0.9 : spread));
     root.rotation.y = R() * 6;
     this.stage.scene.add(root);
     this.birds.push({ root, floor: at[2] || 0, state: 'peck', t: R() * 3, v: new THREE.Vector3(), from: null, to: null });

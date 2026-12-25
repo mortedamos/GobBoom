@@ -12,7 +12,7 @@ export const FALL_TIME = 0.4;        // a wizard's fireball dropping
 export const CHARGE_STEP = 0.1;      // a charging knight, per tile
 export const INPUT_BUFFER = 0.2;     // a key or click this early still counts
 
-export const THROW_RANGE = 6;        // tiles, unless an explosive has its own range
+export const THROW_RANGE = 4;        // tiles, unless an explosive has its own range
 export const THROWS = 1;             // a turn
 export const MOVES = 1;              // a turn
 export const FLING_TILES = 2;
@@ -23,7 +23,7 @@ export const FLING_TILES = 2;
 // The order here is the order of the hotbar.
 export const EXPLOSIVES = {
   gob: {
-    name: 'Gob Bomb', shape: 'cross', reach: 1, power: 1, range: 4,
+    name: 'Gob Bomb', shape: 'cross', reach: 1, power: 1, range: 3,
     fuse: 2, recharge: 2, tint: 0xf07c1e,
     blurb: 'Small plus · 2 turns',
   },
@@ -65,7 +65,10 @@ export const OBSTACLES = {
   crate: { toughness: 1, points: 10, regrow: 10 },
   tree: { toughness: 2, points: 10, regrow: 12 },
   wall: { toughness: 3, points: 20, regrow: 15 },
+  spikes: { toughness: 1, points: 5 },              // left by ice elementals; never regrow
 };
+
+export const SPIKE_TURNS = 14;       // before ice spikes melt away
 
 // ---- sheds and outhouses ----
 export const HUT_CHANCE = 0.6;       // of a round having any at all
@@ -84,15 +87,25 @@ export const HUTS = {
 // What is in a chest, and how often. A drawn prize that would be no use, such
 // as hearts at full health, becomes gold.
 export const CHEST = { gold: 36, drink: 20, unlock: 16, hearts: 15, trap: 7, keg: 6 };
-export const CHEST_GOLD = (tiles, luck) => Math.round(18 + tiles * 5 + luck * 14);
+export const CHEST_ITEMS = (tiles) => (tiles > 2 ? 3 : 2);      // different good things in one chest, at most
+export const CHEST_GOLD = (tiles, luck) => Math.round(12 + tiles * 4 + luck * 12);
 export const CHEST_HEARTS = 2;
 
 // ---- terrain ----
-export const TERRAINS = ['meadow', 'castle', 'winter', 'graveyard', 'jungle'];     // one at random each round
-export const RIVER_CHANCE = 0.5;     // never in a castle
+export const TERRAINS = ['meadow', 'castle', 'winter', 'graveyard', 'jungle', 'tavern', 'ship'];     // one at random each round
+export const RIVER_CHANCE = 0.5;     // never in a castle, a tavern or a ship
 export const BRIDGE_TOUGHNESS = 8;   // blast power one chain must land on it: three barrels, say
 export const BRIDGE_REBUILD = 14;    // turns
 export const ICE_TURNS = 4;          // turns a hole in the ice stays open
+
+// ---- puzzles ----
+export const PUZZLE = {
+  // Which bombs a puzzle can use, from which puzzle on.
+  kinds: [{ id: 'gob', from: 1 }, { id: 'cross', from: 2 }, { id: 'rocket', from: 3 }, { id: 'barrel', from: 4 }, { id: 'fire', from: 6 }],
+  kegs: 5,                                                       // powder kegs lying about, from this one on
+  bombs: (level) => Math.min(8, 2 + Math.floor(level / 2)),
+  scenery: 3,                                                    // puzzles before the terrain changes
+};
 
 export const TARGETS = {
   straw: { health: 1, points: 100, regrow: 3 },
@@ -109,6 +122,13 @@ export const PRICES = {
   cross: 20, rocket: 25, barrel: 20, fire: 25, firework: 20,
   gold: 40, boom: 50, stout: 40, mead: 35, cider: 45, punch: 45, trow: 35,
 };
+// The shopkeeper can hear a full purse. Prices rise with what a round pays, so there is
+// usually enough for some of the shop but not all of it.
+const RISE = { clear: [1, 1.2, 2.1, 3.2, 3.8, 4.3, 4.5], survival: [1, 1, 1, 1.1, 1.3, 1.5, 1.6] };
+export const priceOf = (id, mode, round) => {
+  const rise = RISE[mode] || [1];
+  return Math.round((PRICES[id] * rise[Math.max(0, Math.min(round, rise.length) - 1)]) / 5) * 5;
+};
 export const SHOP_SLOTS = { explosives: 3, drinks: 2 };
 
 // ---- rounds ----
@@ -120,6 +140,9 @@ export const SURVIVAL = {
 };
 export const wavesIn = (round) => (round <= 2 ? 2 : 3);    // Clear 'Em Out
 export const QUICK = { perEnemy: 6, base: 4, gold: 2, most: 30 };   // turns allowed, and gold per turn saved
+export const AREA_END = 1.3;         // the same, between waves
+// Leaving through the gate, in seconds.
+export const EXIT = { step: 0.11, longest: 1.3, wind: 0.2, fizz: 0.45, laugh: 1.25, admire: 0.35, laughs: 0.5, beyond: 3, enter: 0.75, hurry: 3 };
 export const ROUND_END = 2.2;        // seconds to enjoy the last boom before the shop
 
 // ---- drinks ----
@@ -140,20 +163,31 @@ export const DRINKS = {
 };
 export const TROW_REACH = 3;         // tiles from the goblin
 export const TROW_SPEED = 7;         // tiles a second
+// rank: how dangerous, 1 to 5. Tougher ones become more common in later rounds.
 // windup: turns of warning before the attack lands. rest: turns until it acts again.
 export const ENEMIES = {
-  knight: { health: 2, points: 100, gold: 10, windup: 1, cost: 2, range: 9 },
-  dwarf: { health: 2, points: 120, gold: 12, windup: 2, rest: 2, cost: 1, range: 9 },
-  wizard: { health: 1, points: 150, gold: 15, windup: 2, rest: 2, cost: 1 },
-  archer: { health: 1, points: 110, gold: 11, windup: 1, rest: 2, cost: 1, range: 5, arrows: 1 },
-  longbow: { health: 2, points: 170, gold: 17, windup: 1, rest: 2, cost: 1, range: 6, arrows: 3 },
-  trouble: { health: 1, points: 130, gold: 13, rest: 3, range: 5 },
+  knight: { rank: 2, health: 2, points: 100, gold: 10, windup: 1, cost: 2, range: 9 },
+  dwarf: { rank: 1, health: 2, points: 120, gold: 12, windup: 2, rest: 2, cost: 1, range: 9 },
+  wizard: { rank: 3, health: 1, points: 150, gold: 15, windup: 2, rest: 2, cost: 1 },
+  archer: { rank: 1, health: 1, points: 110, gold: 11, windup: 1, rest: 2, cost: 1, range: 5, arrows: 1 },
+  longbow: { rank: 3, health: 2, points: 170, gold: 17, windup: 1, rest: 2, cost: 1, range: 6, arrows: 3 },
+  trouble: { rank: 2, health: 1, points: 130, gold: 13, rest: 3, range: 5 },
+  ice: { rank: 4, health: 2, points: 160, gold: 16, windup: 1, rest: 3, cost: 1, range: 5 },
+  flame: { rank: 4, health: 2, points: 160, gold: 16, windup: 1, rest: 3, cost: 1, range: 5 },
+  // steadfast: only a blast this strong staggers it.
+  titan: { name: 'Runeforged Titan', rank: 5, health: 8, points: 600, gold: 50, windup: 1, rest: 1, cost: 3, steadfast: 3 },
 };
-// How common each enemy is, and the first round it turns up in.
+// How common each enemy is to begin with, and the first round it turns up in.
 export const MIX = {
   dwarf: { weight: 24, from: 1 }, knight: { weight: 24, from: 1 }, archer: { weight: 18, from: 1 },
   wizard: { weight: 17, from: 2 }, trouble: { weight: 14, from: 2 }, longbow: { weight: 14, from: 4 },
+  ice: { weight: 14, from: 3 }, flame: { weight: 14, from: 3 }, titan: { weight: 10, from: 4 },
 };
+// Every round tilts the odds toward higher ranks: by round 9 the easiest are about
+// a quarter as common as they started, and titans nearly four times.
+export const TILT = 0.12;
+export const oddsOf = (type, round) => MIX[type].weight * 2 ** ((ENEMIES[type].rank - 3) * Math.min(round - 1, 8) * TILT);
+export const mostTitans = (round) => (round < 8 ? 1 : 2);     // on the field at once
 // Troublemakers' traps. Each costs a heart, and some do more.
 export const TRAPS = {
   jaws: { name: 'Snap!' },
@@ -162,12 +196,16 @@ export const TRAPS = {
   snare: { name: 'Snared!', holds: true },            // no moving next turn
 };
 export const MAX_TRAPS = 7;
+// Troublemakers beside an explosive: how often they kick it at you, how many tiles it rolls, seconds a tile.
+export const KICK = { chance: 0.5, range: 4, time: 0.13 };
 export const TRAP_POINTS = 20;
 export const STAGGER = 2;            // turns lost by an enemy that survives a blast
 export const CRASH = 3;              // turns lost by a knight that hits something solid
 export const ARRIVE = 1;             // turns of warning before an enemy appears
 export const MAX_ENEMIES = 10;       // on the field at once
 export const COIN_TURNS = 15;
+export const GOLD_CHANCE = 0.6;      // of a beaten enemy dropping any; titans always do
+export const GOLD_DROUGHT = 2;       // after this many without, the next one always does
 // Hand-made opening waves; later ones are drawn at random.
 export const waveSize = (round) => Math.min(11, 2 + round);
 export const WAVES = [
@@ -175,5 +213,5 @@ export const WAVES = [
   ['knight', 'knight'],
   ['wizard', 'archer', 'knight'],
   ['trouble', 'knight', 'dwarf', 'archer'],
-  ['wizard', 'trouble', 'knight', 'dwarf'],
+  ['ice', 'flame', 'trouble', 'knight', 'dwarf'],
 ];

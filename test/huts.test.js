@@ -78,15 +78,28 @@ test('a chest can hold everything promised, and nobody can tell beforehand', () 
     chests++;
     const [c] = w.chests;
     Object.assign(w.goblin, { x: c.x, y: c.y, fromX: c.x, fromY: c.y });
-    const before = { gold: w.gold, hearts: w.hearts, unlocked: w.unlocked.length };
+    const before = { gold: w.gold, unlocked: w.unlocked.length };
     w.update(1 / 60);
     const [open] = of(w.drain(), 'opened');
-    seen[open.prize] = (seen[open.prize] || 0) + 1;
+    if (open.prize) {
+      seen[open.prize] = (seen[open.prize] || 0) + 1;
+      assert.equal(w.loot, null);
+      if (open.prize === 'trap') assert.equal(w.hearts, 2);
+    } else {
+      assert.equal(w.loot, c);
+      assert.equal(c.items.length, 3);
+      assert.equal(new Set(c.items.map((o) => o.kind)).size, 3);
+      for (const [n, item] of [...c.items].entries()) {
+        seen[item.kind] = (seen[item.kind] || 0) + 1;
+        assert.ok(w.take(n));
+        if (item.kind === 'gold') assert.ok(w.gold > before.gold);
+        if (item.kind === 'hearts') assert.ok(w.hearts >= 5);
+        if (item.kind === 'drink') assert.ok(w.drinking(item.id));
+        if (item.kind === 'unlock') { assert.equal(w.unlocked.length, before.unlocked + 1); assert.equal(w.ammo[item.id], 1); }
+      }
+      assert.equal(w.loot, null);
+    }
     assert.equal(w.chests.length, 0);
-    if (open.prize === 'gold') assert.ok(w.gold > before.gold);
-    if (open.prize === 'hearts') assert.equal(w.hearts, 5);
-    if (open.prize === 'unlock') { assert.equal(w.unlocked.length, before.unlocked + 1); assert.equal(w.ammo[open.id], 1); }
-    if (open.prize === 'trap') assert.equal(w.hearts, 2);
   }
   assert.ok(chests / 700 > 0.68 && chests / 700 < 0.82, `${chests} chests`);
   for (const prize of Object.keys(CHEST)) assert.ok(seen[prize] > 8, `${prize}: ${seen[prize]}`);
@@ -108,6 +121,42 @@ test('a lit keg in a chest leaves time to get away', () => {
   }
 });
 
+test('everything waits while you choose, and what you leave stays in the chest', () => {
+  const w = lot(1, 1, { x: 0, y: 0 });
+  Object.assign(w, { hearts: 3, unlocked: ['gob'] });
+  const items = [{ kind: 'gold', amount: 20 }, { kind: 'hearts', amount: 2 }, { kind: 'unlock', id: 'fire' }];
+  w.chests.push({ id: 5, x: 1, y: 4, tiles: 6, items });
+  const step = (n = 90) => { for (let i = 0; i < n && !w.loot; i++) w.update(1 / 60); };
+  w.press([1, 0]);
+  step();
+  assert.ok(w.loot);
+  const { turn: now } = w;
+  w.press([1, 0]);
+  w.requestThrow(2, 4);
+  for (let i = 0; i < 60; i++) w.update(1 / 60);
+  assert.deepEqual([w.turn, w.queued, w.pendingThrow, w.myTurn], [now, null, null, false]);
+  assert.ok(w.take(0));
+  assert.equal(w.take(0), false);                      // not twice
+  assert.equal(w.gold, 20);
+  w.leaveChest();
+  settle(w);
+  turn(w);                                             // standing on it doesn't nag
+  assert.deepEqual([w.chests.length, w.hearts], [1, 3]);
+  turn(w, [1, 0]);
+  w.hearts = HEARTS;
+  w.press([-1, 0]);
+  step();
+  assert.ok(w.loot, 'opens again');
+  assert.equal(w.take(1), false, 'hearts are no use when full');
+  w.takeAll();
+  assert.ok(w.unlocked.includes('fire'));
+  assert.deepEqual([w.loot, w.chests.length], [null, 1]);
+  w.hearts = 4;
+  w.endRound();
+  settle(w);                                           // the last chance
+  assert.deepEqual([w.hearts, w.chests.length, w.phase], [HEARTS, 0, 'shop']);
+});
+
 test('chests are opened for you when the round is won, without the nasty ones', () => {
   for (const luck of [0, 0.4, 0.6, 0.8, 0.999]) {
     const w = lot(1, 1, { x: 0, y: 0 });
@@ -116,7 +165,9 @@ test('chests are opened for you when the round is won, without the nasty ones', 
     w.random = () => luck;
     w.endRound();
     const e = settle(w);
-    assert.ok(!['trap', 'keg'].includes(of(e, 'opened')[0].prize));
+    assert.equal(of(e, 'opened')[0].prize, null);
+    assert.ok(of(e, 'took').length > 1);
+    assert.equal(w.chests.length, 0);
     assert.ok(!w.offers.some((o) => w.bought.includes(o.id)), 'the shop sells something already won');
   }
 });

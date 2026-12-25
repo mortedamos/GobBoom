@@ -3,3 +3,6 @@ dist/
 
 # Unused music sketches, kept locally
 audio/*motif*
+
+# Raw Gemini pictures
+art/working/

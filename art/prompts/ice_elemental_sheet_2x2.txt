@@ -1,0 +1,19 @@
+Game asset: Ice Elemental, animation sheet (category: unit).
+
+This is a SINGLE image containing a 2x2 grid of 4 equal square panels with a thin gap between them (like a comic strip laid out 2 wide, 2 tall). CRITICAL: there is exactly ONE character in this image, appearing exactly once per panel -- never two, never a duplicate, twin, or mirrored copy standing side by side in the same panel. All 4 panels show the SAME character -- identical identity, art style, color palette, proportions, size and camera angle -- only its POSE changes from panel to panel.
+
+Style: cel-shaded outline style, thick clean black outlines around the silhouette and major interior linework, sharp details, cel-shaded FLAT colors with a limited palette (2-3 hard-edged tonal steps per surface -- base, shadow, occasional highlight -- no soft airbrushed gradients, no blurry glow, no transparency). Muted, weathered dark-fantasy palette, lived-in and a little menacing, not cute. Single consistent light direction from the upper left in every panel. This asset must stay legible when shrunk to a very small size: strong contrast between neighboring color regions, hands held OUT and away from the body so they never overlap the torso or face, minimal ornamental detail, a small number of bold simple shapes.
+
+Subject (locked across all 4 panels): an ice elemental, a hulking humanoid creature made entirely of jagged glacier ice, with stubby chibi proportions (roughly 1:3 head-to-body ratio), broad shoulders and a narrow waist. Its body is a few big faceted slabs of ice in cold slate blue and pale frost blue, with near-white frosted highlights on the top edges and deep navy blue in the shadowed cracks. A crown of three tall straight icicle spikes rises from its head, and two large ice spikes jut from each shoulder. Its face is a dark navy hollow with two narrow, bright pale-cyan eyes. Its arms are thick and end in big fists of clustered ice shards; it has two short, sturdy ice-block legs. Bold flat facets, not realistic glass: fully opaque, no transparency, no refraction. No clothing, no weapon.
+
+Panel-by-panel pose (each panel needs a real, unmistakable difference in where the arms and head are):
+- Panel 1 (top-left): STANDING. Upright and alert, both arms held low and out to the sides at hip height, head level, facing the camera and turned slightly toward the RIGHT side of the image.
+- Panel 2 (top-right): STRIDING toward the right side of the image, body leaning forward into the step, one arm swung ahead and the other behind, legs clearly apart.
+- Panel 3 (bottom-left): GATHERING POWER. BOTH arms raised high above the shoulders, hands wide apart, head tilted up, chest thrown out. Its fists have grown into larger clusters of sharp ice spikes. The arms must be unmistakably higher than in panel 1.
+- Panel 4 (bottom-right): STRIKING toward the right side of the image. Body lunging right, BOTH arms thrust straight out toward the right, hands open, mouth open in a roar. The ice spikes on its hands point forward to the right.
+
+Framing: each panel uses an elevated 3/4 top-down strategy-game view. The character is the same size in every panel, centered, with about 12% padding on all sides, full body visible from head to feet, feet at the same height in every panel. Nothing may touch or cross the panel edge. Do NOT paint a ground shadow, ground, rocks or puddle under the character.
+
+Background: a single flat, solid, saturated magenta (#FF00FF) background in every panel, completely uniform, no gradient, no shadow or glow cast onto it -- this will be chroma-keyed out, so nothing in the subject itself should be magenta, pink, purple or near-magenta.
+
+Do not include any text, watermark, logo, panel numbers, UI elements, or border decoration in the image -- only the 2x2 grid of character panels on the magenta background.

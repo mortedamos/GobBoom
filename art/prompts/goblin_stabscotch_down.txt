@@ -1,0 +1,15 @@
+Game asset: a playable goblin character who has just lost, ONE single picture (category: unit).
+
+The attached picture shows the character. Keep the identity exactly: the same face, GREEN skin, ears, hair, clothes, colors, proportions with an oversized head, and the same drawing style. Change ONLY the pose and the expression.
+
+New pose: Kneeling on the ground, robes pooled around him, his tall black mitre hat crumpled and bent over to one side but still on his head. He is furious with all his gods: ONE arm is thrust straight up high above him, shaking a clenched FIST at the sky, and the other arm hangs down with its hand flat on the ground, far away from the first. His hands are far apart and NEVER touch: no praying, no clasped hands. Face tipped up, mouth wide open in an outraged, heartbroken howl, tears streaming.
+
+Comical and sympathetic, like a sad cartoon, never gory. The tears are big, bold, pale blue-white cartoon streams and drops with dark outlines, attached to the face: no loose drops floating in the air, and no puddle.
+
+Style: cel-shaded outline style, thick clean black outlines around the silhouette and major interior linework, sharp details, cel-shaded FLAT colors with a limited palette (2-3 hard-edged tonal steps per surface, no soft gradients, no glow, no transparency). Weathered fantasy palette with a few clear accent colors. Single consistent light direction from the upper left. This asset must stay legible when shrunk to about 80 pixels tall: strong contrast between neighboring color regions, a bold and distinctive silhouette, a small number of simple shapes.
+
+Framing: an elevated 3/4 top-down strategy-game view, the character facing the camera and turned slightly toward the RIGHT side of the image. Exactly ONE character, one pose, full body visible, large and centered, with about 10% padding on all sides. Nothing may touch the edge of the picture. Do NOT paint a ground shadow or any ground.
+
+Background: a single flat, solid, saturated magenta (#FF00FF), completely uniform, with no frames, borders, lines, gradient, shadow or glow. It will be chroma-keyed out, so nothing in the subject itself should be magenta, pink, purple or near-magenta.
+
+No text, letters, watermark or logo.

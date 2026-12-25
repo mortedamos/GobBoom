@@ -1,0 +1,61 @@
+// The screen for choosing a goblin, between picking a mode and playing it.
+import { GOBLINS, PLAYABLE } from '../data/goblins.js';
+
+const $ = (s) => document.querySelector(s);
+const SAVED = 'gobboom.goblin';
+const css = (tint) => `#${tint.toString(16).padStart(6, '0')}`;
+const art = (name) => `style="background-image:url(${import.meta.env.BASE_URL}art/${name}.png)"`;
+// Wings are a picture of their own, so that they can beat.
+const picture = (id) => (GOBLINS[id].wings
+  ? `<i class="winged"><b ${art('laurel_wing')}></b><b ${art('laurel_wing')}></b><i ${art(`goblin_${id}`)}></i></i>`
+  : `<i ${art(`goblin_${id}`)}></i>`);
+
+export class Picker {
+  // hud: for the browser's storage. onPlay(mode) starts the game.
+  constructor(hud, onPlay, onChange) {
+    this.hud = hud;
+    const last = hud.load(SAVED);
+    this.chosen = PLAYABLE.includes(last) ? last : PLAYABLE[0];
+    this.mode = null;
+    $('#goblins').innerHTML = PLAYABLE.map((id) => `<label style="--tint:${css(GOBLINS[id].tint)}">
+      <input type="radio" name="goblin" value="${id}" aria-label="${GOBLINS[id].name}"><span>${picture(id)}</span></label>`).join('');
+    $('#goblins').addEventListener('change', (e) => { this.show(e.target.value); onChange(); });
+    const play = () => {
+      if (!this.mode) return;
+      const { mode } = this;
+      this.close();
+      hud.save(SAVED, this.chosen);
+      onPlay(mode);
+    };
+    $('#pickgo').addEventListener('click', play);
+    $('#goblins').addEventListener('dblclick', play);
+    $('#pickback').addEventListener('click', () => this.back());
+    window.addEventListener('keydown', (e) => {
+      if (!this.mode) return;
+      if (e.code === 'Escape') this.back();
+      else if (e.code === 'Enter' && e.target.name === 'goblin') { e.preventDefault(); play(); }
+    });
+  }
+
+  open(mode) {
+    this.mode = mode;
+    $('#start').hidden = true;
+    $('#pick').hidden = false;
+    const input = $(`#goblins [value=${this.chosen}]`);
+    input.checked = true;
+    this.show(this.chosen);
+    input.focus();
+  }
+
+  close() { this.mode = null; $('#pick').hidden = true; }
+  back() { this.close(); $('#start').hidden = false; }
+
+  show(id) {
+    this.chosen = id;
+    const { name, role, line, talents, tint } = GOBLINS[id];
+    $('#who').style.setProperty('--tint', css(tint));
+    $('#who').innerHTML = `${picture(id)}<div><h3>${name}</h3><em>${role}</em><p>${line}</p>
+      <ul>${talents.map((t) => `<li>${t}</li>`).join('')}</ul></div>`;
+    $('#pickgo').textContent = `Play as ${name.replace(/^(Captain|Bishop|Professor) /, '')}`;
+  }
+}

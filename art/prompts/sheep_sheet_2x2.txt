@@ -1,0 +1,19 @@
+Game asset: two polymorphed animals, animation sheet (category: unit).
+
+This is a SINGLE image containing a 2x2 grid of 4 equal square panels (2 wide, 2 tall). CRITICAL: there is exactly ONE animal in each panel. The two TOP panels show the same sheep, and the two BOTTOM panels show the same chicken.
+
+Style: cel-shaded outline style, thick clean black outlines around the silhouette and major interior linework, sharp details, cel-shaded FLAT colors with a limited palette (2-3 hard-edged tonal steps per surface, no soft gradients, no glow, no transparency). Weathered fantasy palette with a few clear accent colors. Single consistent light direction from the upper left in every panel. This asset must stay legible when shrunk to about 80 pixels tall: strong contrast between neighboring color regions, a bold and distinctive silhouette, a small number of simple shapes.
+
+Subjects: a round, very fluffy cream-white sheep with a dark grey face and legs, small floppy ears and a bewildered, worried expression; and a plump russet-brown hen with a red comb, an alarmed expression, and a tiny crooked teal wizard's hat with a yellow star on its head. Both are comical, and about equally large in their panels.
+
+Panel by panel, every animal facing the RIGHT side of the image:
+- Panel 1 (top-left): the sheep STANDING still.
+- Panel 2 (top-right): the same sheep HOPPING, all four legs off the ground and tucked, ears flying up.
+- Panel 3 (bottom-left): the hen STANDING, looking alarmed.
+- Panel 4 (bottom-right): the same hen RUNNING in a panic, wings spread, one leg forward and one back.
+
+Framing: each panel uses an elevated 3/4 top-down strategy-game view. The character is the same size in every panel, centered, with about 12% padding on all sides, full body visible from the top of the head (and any hat) to the feet, feet at the same height in every panel. Nothing may touch or cross the panel edge. Do NOT paint a ground shadow or any ground under the character.
+
+Background: a single flat, solid, saturated magenta (#FF00FF) background in every panel, completely uniform, running edge to edge with no frames, boxes, black lines, white margins or gaps between the panels, no gradient, no shadow or glow cast onto it -- this will be chroma-keyed out, so nothing in the subject itself should be magenta, pink, purple or near-magenta.
+
+Do not include any text, letters, watermark, logo, panel numbers, UI elements, or border decoration in the image.

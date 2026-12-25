@@ -90,6 +90,7 @@ export class Touch {
   down(e) {
     this.showMore(false);
     if (!this.game.playing()) return;
+    this.stage.endIntro();
     this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.fingers.size === 2) {
       this.aimed = null;
@@ -136,7 +137,7 @@ export class Touch {
       // Fit the field between the controls. On its side, the top corners are free.
       const y = (q, edge) => $(q).getBoundingClientRect()[edge] / innerHeight;
       const tall = innerHeight > innerWidth;
-      this.stage.frame = [tall ? y(document.body.dataset.mode === 'fight' ? '#round' : '#score', 'bottom') : 0, y('#prompt', 'top')];
+      this.stage.frame = [tall ? y(document.body.dataset.mode !== 'practice' ? '#round' : '#score', 'bottom') : 0, y('#prompt', 'top')];
     }
     const mine = world.myTurn;
     const { x, y } = world.goblin;

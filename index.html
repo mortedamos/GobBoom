@@ -13,6 +13,7 @@
 <body data-mode="menu">
   <canvas id="game"></canvas>
   <div id="floaters" aria-hidden="true"></div>
+  <div id="speech" aria-hidden="true"></div>
   <header>
     <div>
       <h1>Gob<i>Boom!</i></h1>
@@ -23,6 +24,7 @@
     <div id="round"><b></b><span></span></div>
     <div id="tally"><b id="score">0</b><span id="best"></span></div>
   </header>
+  <div id="iris" hidden></div>
   <div id="ouch"></div>
   <div id="banner"></div>
   <div id="chain" aria-live="off"></div>
@@ -54,6 +56,7 @@
         <li><span><kbd>Space</kbd></span> Stay put, ending your turn</li>
         <li><span>Mouse</span> Aim, click to throw before you move</li>
         <li><span><kbd>1</kbd>–<kbd>6</kbd> or wheel</span> Switch explosive</li>
+        <li><span><kbd>F</kbd></span> Special ability, if your goblin has one</li>
       </ul>
       <ul class="bytouch">
         <li><span>Tap a bomb</span> See where it can go</li>
@@ -70,12 +73,23 @@
         <label><input type="radio" name="terrain" value="winter"><span>Winter</span></label>
         <label><input type="radio" name="terrain" value="graveyard"><span>Graveyard</span></label>
         <label><input type="radio" name="terrain" value="jungle"><span>Jungle Temple</span></label>
+        <label><input type="radio" name="terrain" value="tavern"><span>Tavern</span></label>
+        <label><input type="radio" name="terrain" value="ship"><span>Pirate Ship</span></label>
       </fieldset>
       <div class="row"><button class="main" data-play="clear">Clear ’Em Out<small>Beat every wave to win the round</small><em></em></button>
         <button class="main" data-play="survival">Last Goblin Standing<small>Survive 20 turns a round</small><em></em></button>
+        <button class="main" data-play="puzzle">Puzzle<small>Destroy everything with the bombs you’re given</small><em></em></button>
         <button id="practice">Practice on dummies</button>
         <button id="startfull" class="full"><svg viewBox="0 0 24 24"><path class="out" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="in" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg><span>Full screen</span></button>
         <button id="how" class="bytouch" aria-expanded="false">How to play</button></div>
+    </div>
+  </div>
+  <div id="pick" class="veil" hidden>
+    <div class="card" role="dialog" aria-labelledby="picktitle">
+      <h2 id="picktitle">Choose your goblin</h2>
+      <fieldset id="goblins" aria-label="Goblin"></fieldset>
+      <div id="who" aria-live="polite"></div>
+      <div class="row"><button id="pickback">Back</button><button id="pickgo" class="main"></button></div>
     </div>
   </div>
   <div id="shop" class="veil" hidden>
@@ -85,6 +99,15 @@
       <div id="goods"></div>
       <ul id="bar" class="drinks"></ul>
       <div class="row"><button id="next" class="main"></button></div>
+    </div>
+  </div>
+  <div id="loot" class="veil" hidden>
+    <div class="card" role="dialog" aria-labelledby="lootname">
+      <h2 id="lootname">Treasure!</h2>
+      <p>Take whatever you want</p>
+      <div id="prizes"></div>
+      <p id="lootnote"></p>
+      <div class="row"><button id="takeall" class="main">Take it all <kbd>E</kbd></button><button id="leave"><span></span> <kbd>Q</kbd></button></div>
     </div>
   </div>
   <div id="swap" class="veil" hidden>
@@ -100,9 +123,11 @@
   </div>
   <div id="over" class="veil" hidden>
     <div class="card">
+      <img id="wept" alt="">
       <h2>Kaput!</h2>
+      <p id="why"></p>
       <div id="result"></div>
-      <div class="row"><button id="again" class="main">Fight again</button><button id="quit">Main menu</button></div>
+      <div class="row"><button id="again" class="main">Fight again</button><button id="afresh" hidden>New puzzles</button><button id="quit">Main menu</button></div>
     </div>
   </div>
   <script type="module" src="/src/main.js"></script>

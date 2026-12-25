@@ -1,0 +1,5 @@
+Game asset: ONE single fairy wing, by itself. Just one wing, the right-hand one of a pair, with no body, no character and no second wing.
+A butterfly-style faerie wing in translucent-looking pink and lilac with darker violet veins and a few pale highlights: one big upper lobe sweeping up and to the RIGHT, and one smaller rounded lower lobe going down and to the RIGHT, joined at a single narrow root point at the middle of the LEFT side of the wing.
+Style: cel-shaded cartoon with thick clean dark violet-black outlines, flat colors, 2-3 tonal steps, no gradients, no glow, no sparkles, no transparency. Seen flat, face on. It must stay legible at 40 pixels tall, so only a few bold veins.
+The wing fills most of the image with about 8% padding and nothing touches the edge.
+Background: one flat, solid, saturated green (#00FF00), completely uniform, no shadow, no border, no text.

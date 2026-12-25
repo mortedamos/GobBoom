@@ -7,10 +7,15 @@ import {
   makePost, makeRailing, makeRock, makeSnowBush, makeSnowRock, makeTemple, makeTower, makeWindow, obstacleModels,
 } from './models.js';
 
+import { buildRoom } from './tavern.js';
+import { buildShip } from './ship.js';
+import { buildTown } from './town.js';
+
 export const YAW = THREE.MathUtils.degToRad(35);
 export const PITCH = THREE.MathUtils.degToRad(40);
 const TURN = THREE.MathUtils.degToRad(0.5);      // how far the pointer turns the view
 const UP = new THREE.Vector3(0, 1, 0);
+const INTRO = { hold: 1.5, ease: 0.9, close: 1.5 };      // a new field opens this much closer in, on the goblin
 
 
 export function random(seed) {
@@ -18,7 +23,7 @@ export function random(seed) {
   return () => { s = (s * 48271) % 2147483647; return s / 2147483647; };
 }
 
-const DROP = 11;                       // from the castle's walls to the ground
+export const DROP = 11;                       // from the castle's walls to the ground
 const MAX_SHAKE = 1.5;
 
 export class Stage {
@@ -56,6 +61,7 @@ export class Stage {
     this.seed = 11;
     this.build(world);
     this.frame = null;       // [top, bottom] of the space between touch controls, 0..1 down the screen
+    this.intro = 0;          // seconds left of the opening shot
     this.scroll = { x: 0, z: 0 };     // how far a finger has dragged the view
     this.close = 1;          // pinched in, up to 2.5 times
     this.resize();
@@ -79,6 +85,8 @@ export class Stage {
       wide: (world.w * Math.cos(YAW) + world.h * Math.sin(YAW)) / 2 + 0.6,
       tall: (world.w * Math.sin(YAW) + world.h * Math.cos(YAW)) / 2 * Math.sin(PITCH),
     };
+    // A little further back at sea, to take in the bow and stern.
+    if (world.terrain === 'ship' && !this.small) for (const k of ['wide', 'tall']) this.fit[k] *= 1.12;
     this.sun.position.set(-9, 16, 7 + this.mid);
     this.sun.target.position.set(0, 0, this.mid);
     const [sun, bright] = this.look.sun;
@@ -142,6 +150,7 @@ export class Stage {
   // Everything past the edge: more of the same, or for a castle the sheer walls
   // and the country far below.
   buildBeyond(world, rnd) {
+    if (this.terrain === 'ship') return;       // the sea comes with the ship
     const castle = this.terrain === 'castle';
     const map = this.beyond[this.terrain] ||= groundTexture(castle ? LOOKS.meadow : { paint: this.look.wild || this.look.paint }, 12, 12, random(23), false);
     map.wrapS = map.wrapT = THREE.RepeatWrapping;
@@ -171,23 +180,27 @@ export class Stage {
     block.receiveShadow = true;
     this.field.add(block);
     this.own.push(top, block.geometry);
-    this.dressWall(wide, rnd, (x, y) => [x, y, this.mid + deep / 2], 0);
-    this.dressWall(deep, rnd, (z, y) => [wide / 2, y, this.mid - z], Math.PI / 2);
+    const cloth = Math.floor(rnd() * 3);        // one colour for the whole castle
+    // Nothing hangs where the wall from the last tower joins on.
+    const joint = world.entry && this.x(world.entry.at);
+    const [frontJoint, sideJoint] = [world.entry?.side === 'right' ? joint : null, world.entry?.side === 'left' ? this.mid - joint : null];
+    this.dressWall(wide, rnd, cloth, frontJoint, (x, y) => [x, y, this.mid + deep / 2], 0);
+    this.dressWall(deep, rnd, cloth, sideJoint, (z, y) => [wide / 2, y, this.mid - z], Math.PI / 2);
   }
 
   // Now and then a window or a banner, on the two walls that can be seen.
-  dressWall(length, rnd, at, turn) {
+  dressWall(length, rnd, cloth, joint, at, turn) {
     const bays = Math.floor((length - 1.4) / 1.9);
-    const cloth = Math.floor(rnd() * 3);
     let since = Math.floor(rnd() * 2);
     for (let i = 0; i < bays; i++) {
       const along = (i - (bays - 1) / 2) * 1.9;
+      if (joint !== null && Math.abs(along - joint) < 1.9) continue;
       const hang = (thing, y) => {
         thing.position.set(...at(along, y));
         thing.rotation.y = turn;
         this.field.add(thing);
       };
-      if (++since >= 3) { since = 0; hang(makeBanner(cloth + (i % 2)), -1.1); continue; }
+      if (++since >= 3) { since = 0; hang(makeBanner(cloth), -1.1); continue; }
       if (rnd() < 0.6) hang(makeWindow(rnd() < 0.55), -2.1 - Math.floor(rnd() * 2) * 1.8);
       if (rnd() < 0.35) hang(makeWindow(rnd() < 0.3), -6.2);
     }
@@ -227,7 +240,11 @@ export class Stage {
       return p;
     };
     this.spots = [];
+    this.blocks = [];        // what the town around the tavern stands on
     this.temple = null;
+    // Where the gates and the tracks through them go: [centre, runs along x, way out].
+    this.lanes = [[world.gate, -1], [world.entry, 1]].filter(([g]) => g).map(([g, out]) => [this.x(g.at) - (g.side === 'right' ? 0 : this.mid), g.side === 'left', out]);
+    const gap = (x, z) => this.lanes.some(([c, flat, out]) => (flat ? Math.sign(x) === out && Math.abs(x) >= ex && Math.abs(z - c) < 0.5 : Math.sign(z) === out && Math.abs(z) >= ez && Math.abs(x - c) < 0.5));
     this.flames = [];
     // Where the river leaves the field nothing else may stand.
     this.streams = [...world.river.values()].flatMap(({ x, y }) => {
@@ -235,8 +252,8 @@ export class Stage {
       return [...(y === 0 ? [[X, -1, 0]] : []), ...(y === world.h - 1 ? [[X, 1, 0]] : []), ...(x === 0 ? [[-1, Z, 1]] : []), ...(x === world.w - 1 ? [[1, Z, 1]] : [])];
     });
     if (castle) {
-      for (let i = 0; i < world.w; i++) for (const z of [-ez, ez]) put(makeParapet, i + 0.5 - world.w / 2, z);
-      for (let i = 0; i < world.h; i++) for (const x of [-ex, ex]) put(makeParapet, x, i + 0.5 - world.h / 2, true);
+      for (let i = 0; i < world.w; i++) for (const z of [-ez, ez]) if (!gap(i + 0.5 - world.w / 2, z)) put(makeParapet, i + 0.5 - world.w / 2, z);
+      for (let i = 0; i < world.h; i++) for (const x of [-ex, ex]) if (!gap(x, i + 0.5 - world.h / 2)) put(makeParapet, x, i + 0.5 - world.h / 2, true);
       for (const x of [-1, 1]) for (const z of [-1, 1]) put(x > 0 && z > 0 ? makeLowTower : makeTower, x * (ex + 0.3), z * (ez + 0.3));
       // Treetops a long way down.
       for (let i = 0; i < 150; i++) {
@@ -247,10 +264,18 @@ export class Stage {
       }
       return;
     }
-    if (this.terrain === 'jungle') this.buildTemple(world, rnd, put);
+    if (this.terrain === 'jungle') this.buildTemple(world, rnd, put, gap);
+    if (this.terrain === 'ship') { buildShip(this, world, rnd); return; }
+    const inside = this.terrain === 'tavern';
+    if (inside) {
+      buildRoom(this, world, rnd);
+      buildTown(this, world, rnd);
+      return;
+    }
+    const open = !this.temple;
     const fence = this.terrain === 'graveyard' ? makeRailing : makePost;
-    if (!this.temple) for (let i = 0; i < world.w; i++) for (const z of [-ez, ez]) put(fence, i - world.w / 2, z);
-    if (!this.temple) for (let i = 0; i < world.h; i++) for (const x of [-ex, ex]) put(fence, x, i + 1 - world.h / 2, true);
+    if (open) for (let i = 0; i < world.w; i++) for (const z of [-ez, ez]) if (!gap(i + 0.5 - world.w / 2, z)) put(fence, i - world.w / 2, z);
+    if (open) for (let i = 0; i < world.h; i++) for (const x of [-ex, ex]) if (!gap(x, i + 0.5 - world.h / 2)) put(fence, x, i + 1 - world.h / 2, true);
     const trees = obstacleModels('tree', this.terrain);
     const [low, rock] = { winter: [makeSnowBush, makeSnowRock], graveyard: [null, makeRock], jungle: [makeFern, makeMossRock] }[this.terrain] || [makeBush, makeRock];
     const shrub = () => (this.temple && rnd() < 0.3 ? makeBlooms[Math.floor(rnd() * 3)] : low || makeGrave[Math.floor(rnd() * 3)])();
@@ -272,10 +297,10 @@ export class Stage {
   }
 
   // A broken kerb with a brazier at each corner, and a stepped pyramid behind,
-  // on whichever far side the river doesn't leave by.
-  buildTemple(world, rnd, put) {
+  // on whichever far side has neither the gate nor a river.
+  buildTemple(world, rnd, put, gap) {
     const { ex, ez } = this;
-    const wet = (x, z) => this.streams.some(([a, b, flat]) => (flat ? a * x > 0 && Math.abs(x) >= ex && Math.abs(b - z) < 0.9 : b * z > 0 && Math.abs(z) >= ez && Math.abs(a - x) < 0.9));
+    const wet = (x, z) => gap(x, z) || this.streams.some(([a, b, flat]) => (flat ? a * x > 0 && Math.abs(x) >= ex && Math.abs(b - z) < 0.9 : b * z > 0 && Math.abs(z) >= ez && Math.abs(a - x) < 0.9));
     const kerb = () => makeKerb[Math.floor(rnd() * makeKerb.length)];
     for (let i = 0; i < world.w; i++) for (const z of [-ez, ez]) if (!wet(i + 0.5 - world.w / 2, z)) put(kerb(), i - world.w / 2, z);
     for (let i = 0; i < world.h; i++) for (const x of [-ex, ex]) if (!wet(x, i + 0.5 - world.h / 2)) put(kerb(), x, i + 1 - world.h / 2, true);
@@ -283,7 +308,7 @@ export class Stage {
       put(makeBrazier, x * (ex + 0.25), z * (ez + 0.25));
       this.flames.push([x * (ex + 0.25), 0.95, this.mid + z * (ez + 0.25)]);
     }
-    const left = this.streams.some(([, b, flat]) => !flat && b < 0);
+    const left = world.gate ? world.gate.side === 'right' : this.streams.some(([, b, flat]) => !flat && b < 0);
     const at = left ? [-ex - 4.6, 0] : [0, -ez - 4.6];
     put(makeTemple, ...at, left);
     this.temple = { x: at[0], z: at[1], room: 4.1 };
@@ -293,8 +318,10 @@ export class Stage {
   isClear(x, z, room) {
     z -= this.mid;
     if (Math.abs(x) < this.ex + 0.9 && Math.abs(z) < this.ez + 0.9) return false;
+    if (this.blocks.some(([a, b, c, d]) => Math.abs(x - a) < c + room / 2 && Math.abs(z - b) < d + room / 2)) return false;
     const t = this.temple;
     if (t && Math.abs(x - t.x) < t.room + room / 2 && Math.abs(z - t.z) < t.room + room / 2) return false;
+    if (this.lanes.some(([c, flat, out]) => (flat ? Math.abs(z - c) < 0.75 + room / 2 && x * out > 0 : Math.abs(x - c) < 0.75 + room / 2 && z * out > 0))) return false;
     if (this.streams.some(([a, b, flat]) => (flat ? Math.abs(z - b) < 1.1 && x * a > 0 : Math.abs(x - a) < 1.1 && z * b > 0))) return false;
     return !this.spots.some((s) => Math.hypot(s[0] - x, s[1] - z) < room);
   }
@@ -322,15 +349,25 @@ export class Stage {
 
   // goblin is a world position; chain is the longest one running now.
   // look: where the pointer is, -1..1 each way, or null.
+  // The opening shot of a field: close on the goblin, then back out.
+  open() { this.intro = INTRO.hold + INTRO.ease; this.jump = true; }
+  // The player got going, so don't keep them waiting for it.
+  endIntro() { this.intro = Math.min(this.intro, INTRO.ease); }
+
   updateCamera(dt, goblin, look, chain, snap = false) {
     this.time += dt;
+    this.intro = Math.max(0, this.intro - dt);
+    if (this.jump) { snap = true; this.jump = false; this.closeUp = 0; }
+    // Close in on the goblin at the start of a field, and as it leaves by the gate.
+    this.closeUp = THREE.MathUtils.clamp((this.closeUp || 0) + (this.follow ? dt : -dt) / 0.8, 0, 1);
+    const opening = Math.max(THREE.MathUtils.smoothstep(this.intro, 0, INTRO.ease), THREE.MathUtils.smoothstep(this.closeUp, 0, 1));
     // The whole field stays roughly in view, leaning toward the goblin and
     // toward the pointer. Using the pointer's place on the screen, not the tile
     // under it, keeps the camera from chasing itself.
-    const [lx, ly] = look || [0, 0];
+    const [lx, ly] = (look || [0, 0]).map((v) => v * (1 - opening));
     const right = lx * 1.3;
     const down = -ly * 1.1;
-    const near = Math.max(0.2, 1.12 - 1 / this.close);       // zoomed in, it follows the goblin, but never far past the field's edge
+    const near = THREE.MathUtils.lerp(Math.max(0.2, 1.12 - 1 / this.close), 1, opening);       // zoomed in, it follows the goblin, but never far past the field's edge
     const wantX = goblin.x * near + Math.cos(YAW) * right + Math.sin(YAW) * down;
     const wantZ = this.mid + (goblin.z - this.mid) * near - Math.sin(YAW) * right + Math.cos(YAW) * down;
     const k = snap ? 1 : 1 - Math.exp(-dt * 4);
@@ -349,7 +386,7 @@ export class Stage {
     const sy = Math.cos(t * 1.3) * s + Math.sin(t * 2.1) * s * 0.5;
     const c = this.camera;
     const [from, to] = this.frame || [0, 1];
-    const h = Math.max(this.fit.tall * (this.frame ? 1.2 : 1.36) / (to - from), this.fit.wide / this.aspect) * this.zoom / this.close;
+    const h = Math.max(this.fit.tall * (this.frame ? 1.2 : 1.36) / (to - from), this.fit.wide / this.aspect) * this.zoom / this.close / (1 + (INTRO.close - 1) * opening);
     const top = this.frame ? h * (from + to) : h;
     Object.assign(c, { top, bottom: top - 2 * h, left: -h * this.aspect, right: h * this.aspect });
     c.position.copy(this.back).applyAxisAngle(UP, this.turn).multiplyScalar(45).add(this.focus);

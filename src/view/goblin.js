@@ -3,12 +3,14 @@
 import * as THREE from 'three';
 import { PITCH, YAW } from './stage.js';
 import { makeExplosive } from './models.js';
+import { HIDDEN } from './skull.js';
 
 const SIZE = 1.05;                     // world size of the 128px picture
 const FOOT = 9 / 128;                  // empty space under the feet
 const FRAMES = { stand: 0, throw: 1, hop: 2 };
-// Where the knife hand is in each picture, as pixels in the 128px frame.
-const HANDS = [[15, 74], [21, 26], [96, 74]];
+// Where the knife hand is in each of Gobb's pictures, as fractions. The others have
+// their own in goblins.js.
+const HANDS = [[15, 74], [21, 26], [96, 74]].map((at) => at.map((v) => v / 128));
 
 // The world shares the Kingdom Marches palette, so the art needs only a small
 // lift to stand out from the grass.
@@ -51,15 +53,35 @@ const ANTICS = {
   juggle: [3.6, (t) => ({ juggle: true, dx: wave(t, 0.6) * 0.07, sy: 1 - hop(t, 3) * 0.05, frame: FRAMES.hop })],
   cartwheel: [1.8, (t) => ({ dx: Math.sin(t / 1.8 * Math.PI * 2) * 0.4, turn: -Math.sin(t / 1.8 * Math.PI * 2) * Math.PI * 2, lift: hop(t, 1 / 0.9) * 0.18, frame: FRAMES.throw })],
 };
+const HELLO = { flashes: 4, each: 0.5 };   // at the start of a field; slow enough not to strobe
 const REST = [6, 11];                  // seconds of standing about between antics
+const WING = { size: 0.58, root: [0.05, 0.77], droop: 0.42 };     // of her picture, where it joins on in its own, and its tilt outward
+const HOVER = { height: 0.17, bob: 0.035, fly: [11, 20], rest: [2, 3.5] };     // the last two in seconds
+const between = ([a, b]) => a + Math.random() * (b - a);
+const SAT = 0.9;                       // the size of the picture in tears
 const SLEEPY = 75;                     // seconds of nothing before it nods off
 
 export class GoblinView {
-  constructor(stage, image) {
+  // images: one sheet of four pictures for each goblin.
+  // downs: a picture of each in tears, for when it goes kaput.
+  constructor(stage, images, downs, wing) {
     this.stage = stage;
-    this.map = new THREE.CanvasTexture(brighten(image, 1.3));
-    this.map.colorSpace = THREE.SRGBColorSpace;
-    this.map.repeat.set(1 / 4, 1);
+    this.maps = Object.fromEntries(Object.entries(images).map(([id, image]) => {
+      const map = new THREE.CanvasTexture(brighten(image, id === 'gobb' ? 1.3 : 1.08));
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.repeat.set(1 / 4, 1);
+      return [id, map];
+    }));
+    this.downs = Object.fromEntries(Object.entries(downs).map(([id, image]) => {
+      const map = new THREE.CanvasTexture(brighten(image, 1.08));
+      map.colorSpace = THREE.SRGBColorSpace;
+      return [id, map];
+    }));
+    this.map = this.maps.gobb;
+    this.down = this.downs.gobb;
+    this.crying = false;
+    this.big = 1;
+    this.hands = HANDS;
     const geo = new THREE.PlaneGeometry(SIZE, SIZE / Math.cos(PITCH));
     const mat = new THREE.MeshBasicMaterial({ map: this.map, transparent: true, alphaTest: 0.35 });
     this.mat = mat;
@@ -73,6 +95,27 @@ export class GoblinView {
     this.ghost.renderOrder = 3;
     this.spin = new THREE.Group();
     this.spin.add(this.sprite, this.ghost);
+    // Laurel's wings, joined on behind her so that they can beat.
+    const wingMap = new THREE.CanvasTexture(brighten(wing, 1.08));
+    wingMap.colorSpace = THREE.SRGBColorSpace;
+    this.wingMat = new THREE.MeshBasicMaterial({ map: wingMap, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide });
+    const [wx, wy] = WING.root;
+    const tall = 1 / Math.cos(PITCH);
+    const wingGeo = new THREE.PlaneGeometry(1, tall).translate(0.5 - wx, (wy - 0.5) * tall, 0);
+    this.wings = [1, -1].map((side) => {
+      const m = new THREE.Mesh(wingGeo, this.wingMat);
+      m.scale.setScalar(side * WING.size * SIZE);
+      m.scale.y = WING.size * SIZE;
+      m.renderOrder = 1;
+      this.spin.add(m);
+      return m;
+    });
+    this.wingAt = null;      // where they join in each picture; null for goblins without
+    this.hover = 0;          // how far off the ground, 0..1
+    this.aloft = true;
+    this.aloftT = 0;
+    this.beat = 0;
+    this.airT = 0;
     this.root = new THREE.Group();
     this.root.rotation.y = YAW;
     this.root.add(this.spin);
@@ -102,9 +145,27 @@ export class GoblinView {
     this.anticT = 0;
     this.rest = REST[0];
     this.throwT = 9;
+    this.helloT = 9;
+    this.laughT = 9;
     this.landT = 9;
     this.sootT = 9;
+    this.deadT = null;       // seconds since it went kaput, once it has landed
     this.pos = new THREE.Vector3();
+  }
+
+  // Someone else's turn to play.
+  become({ id, size, hands, cheer, wings }) {
+    this.wingAt = wings || null;
+    this.hover = 0;
+    this.aloft = true;
+    this.aloftT = between(HOVER.fly);
+    this.map = this.sprite.material.map = this.ghost.material.map = this.maps[id];
+    this.down = this.downs[id];
+    this.big = size;
+    this.idle = 0;
+    this.antic = null;
+    this.hands = hands || HANDS;
+    this.cheer = cheer ?? FRAMES.throw;
   }
 
   get asleep() { return this.idle > SLEEPY; }
@@ -130,6 +191,32 @@ export class GoblinView {
     return this.calm ? { turn: wave(this.idle, 0.4) * 0.06 } : pose(this.anticT);
   }
 
+  // Mostly up in the air, with a short rest on tiptoe now and then.
+  flutter(dt, g, world) {
+    for (const w of this.wings) w.visible = !!this.wingAt;
+    if (!this.wingAt) return 0;
+    if ((this.aloftT -= dt) <= 0) { this.aloft = !this.aloft; this.aloftT = between(this.aloft ? HOVER.fly : HOVER.rest); }
+    if (g.mode !== 'idle') { this.aloft = true; this.aloftT = Math.max(this.aloftT, 3); }
+    const up = !world.over && !this.asleep && g.mode !== 'fling' && this.aloft;
+    this.hover += ((up ? 1 : 0) - this.hover) * (1 - Math.exp(-dt * 4));
+    // Quick beats in the air, a lazy one on the ground.
+    this.beat += dt * (this.calm ? 3 : world.dead || this.asleep ? 1.5 : 4 + this.hover * 40);
+    // Drawn narrower rather than turned away: seen from above, turned wings look like rabbit ears.
+    const open = 0.86 + Math.cos(this.beat) * (0.05 + 0.14 * this.hover);
+    this.wings.forEach((w, i) => {
+      const side = i ? -1 : 1;
+      w.scale.x = side * WING.size * SIZE * this.big * open;
+      w.rotation.z = -side * ((this.crying ? 1.05 : WING.droop) + Math.cos(this.beat) * 0.14 * this.hover);
+    });
+    return this.hover * (HOVER.height + (this.calm ? 0 : Math.sin((this.airT += dt) * 2.6) * HOVER.bob));
+  }
+
+  onDead() {}                          // set by the game: bring on the skull cloud
+
+  // Here I am!
+  hello() { this.helloT = 0; }
+  // Doubled up at its own handiwork.
+  laugh() { this.laughT = 0; }
   onThrow() { this.throwT = 0; this.idle = 0; }
   onLanded() { this.landT = 0; }
   onFling(soot = true) { if (soot) this.sootT = 0; }
@@ -138,6 +225,8 @@ export class GoblinView {
     const g = world.goblin;
     const { x, y, k } = world.goblinPos();
     this.throwT += dt;
+    this.helloT += dt;
+    this.laughT += dt;
     this.landT += dt;
     this.sootT += dt;
     let lift = 0;
@@ -149,13 +238,29 @@ export class GoblinView {
     let frame = FRAMES.stand;
     let mirror = 1;
     let juggle = false;
-    if (g.mode !== 'idle' || world.over) { this.idle = 0; this.antic = null; }
+    if (g.mode !== 'idle' || world.dead) { this.idle = 0; this.antic = null; }
     if (g.mode === 'hop' && k < 1) {
       lift = Math.sin(k * Math.PI) * 0.42;
       sy = 1 + Math.sin(k * Math.PI) * 0.12;
       sx = 2 - sy;
       turn = -0.13 * Math.sin(k * Math.PI);
       frame = FRAMES.hop;
+    } else if (g.mode === 'run') {
+      // Scurrying: quick low bounds, leaning into it.
+      const stride = Math.abs(Math.sin(time * 15));
+      lift = stride * 0.15;
+      sy = 0.94 + stride * 0.12;
+      sx = 2 - sy;
+      turn = -0.24;
+      frame = Math.floor(time * 15 / Math.PI) % 2 ? FRAMES.hop : FRAMES.stand;
+    } else if (this.laughT < 1.2 && !world.dead) {
+      const k = Math.min(1, (1.2 - this.laughT) / 0.2);
+      const ha = Math.abs(Math.sin(this.laughT * 17));
+      lift = ha * 0.07 * k;
+      sy = 1 - ha * 0.13 * k;
+      sx = 1 + ha * 0.1 * k;
+      turn = (0.22 + ha * 0.1) * k;           // head thrown back
+      frame = this.cheer;
     } else if (g.mode === 'bump') {
       const n = Math.sin(Math.min(1, k * 2) * Math.PI) * 0.18;
       px += g.face[0] * n;
@@ -165,9 +270,10 @@ export class GoblinView {
       lift = Math.sin(k * Math.PI) * 1.9;
       turn = -k * Math.PI * 4;
       frame = FRAMES.throw;
-    } else if (world.over) {
-      turn = -Math.PI / 2;               // flat on its back
-      lift = -SIZE * 0.28;
+    } else if (world.dead) {
+      if (this.deadT === null) { this.deadT = 0; this.onDead(px, (SIZE * (0.5 - FOOT)) / Math.cos(PITCH), pz, SIZE * 1.25); }
+      this.deadT += dt;
+      if (this.deadT < HIDDEN) px += Math.sin(this.deadT * 70) * 0.03;
     } else {
       sy = 1 + Math.sin(time * 5) * 0.018;
       const a = this.fool(dt);
@@ -177,6 +283,8 @@ export class GoblinView {
         pz -= Math.sin(YAW) * (a.dx || 0);
       }
     }
+    const hover = this.flutter(dt, g, world);
+    lift += hover;
     if (g.mode !== 'fling' && this.landT < 0.16) {
       const q = Math.sin((this.landT / 0.16) * Math.PI) * 0.2;
       sy *= 1 - q;
@@ -186,13 +294,31 @@ export class GoblinView {
       frame = FRAMES.throw;
       turn += Math.sin((this.throwT / 0.24) * Math.PI) * -0.22;
     }
-    if (world.party && !world.over && g.mode !== 'fling') turn += Math.sin(time * 3.1) * 0.13;   // tipsy
+    if (world.party && !world.dead && g.mode !== 'fling') turn += Math.sin(time * 3.1) * 0.13;   // tipsy
+    // The skull cloud blows away to show it sitting there in tears. Running out of bombs
+    // in a puzzle is no better.
+    if (!world.dead) this.deadT = null;
+    this.crying = this.deadT > HIDDEN || (world.over && !world.dead && g.mode === 'idle');
+    this.ring.visible = !this.crying;
+    const picture = this.crying ? this.down : this.map;
+    if (this.mat.map !== picture) this.mat.map = this.ghost.material.map = picture;
+    if (this.crying) {
+      const sob = this.calm ? 0 : Math.max(0, Math.sin(time * 2.2)) * Math.sin(time * 19);
+      sy = 1 + sob * 0.035;
+      sx = 1 - sob * 0.02;
+      lift = -0.05;                         // sitting in the middle of its shadow
+      turn = 0;
+      mirror = 1;
+      juggle = false;
+    }
     // Which way the goblin faces on screen.
     const right = g.face[0] * Math.cos(YAW) - g.face[1] * Math.sin(YAW);
     if (Math.abs(right) > 0.01) this.flip = Math.sign(right);
 
     this.map.offset.x = frame / 4;
-    const mid = SIZE * 0.45;
+    const scale = this.big * (this.crying ? SAT : 1);
+    const size = SIZE * scale;
+    const mid = size * 0.45;
     this.root.position.set(px, lift, pz);
     this.pos.set(px, lift, pz);
     this.spin.position.y = mid;
@@ -201,15 +327,28 @@ export class GoblinView {
     this.spin.scale.set(sx * side, sy, 1);
     // Keep the feet planted while squashing.
     if (g.mode !== 'fling') this.spin.position.y = mid * sy;
-    const h = SIZE / Math.cos(PITCH);
+    const h = size / Math.cos(PITCH);
+    this.sprite.scale.setScalar(scale);
+    this.ghost.scale.setScalar(scale);
     this.sprite.position.y = this.ghost.position.y = h / 2 - FOOT * h - mid;
 
-    const soot = world.over ? 0.45 : this.sootT < 2 ? 0.3 + 0.7 * Math.max(0, (this.sootT - 1.2) / 0.8) : 1;
-    this.mat.color.setRGB(soot, soot, soot);
-    this.sprite.visible = !(g.safe && !world.over && g.mode !== 'fling' && Math.sin(time * 40) > 0.4);
+    this.sprite.visible = !(g.safe && !world.dead && g.mode !== 'fling' && Math.sin(time * 40) > 0.4);
+    const soot = this.crying ? 1 : world.dead ? 0.45 : this.sootT < 2 ? 0.3 + 0.7 * Math.max(0, (this.sootT - 1.2) / 0.8) : 1;
+    // Each flash of the goblin sends its ring rippling in from outside.
+    const beat = this.helloT / HELLO.each;
+    const flash = beat < HELLO.flashes ? 1 - (beat % 1) : 0;
+    const glow = soot + (flash > 0.5 ? (this.calm ? 0.8 : 3) : 0);
+    this.mat.color.setRGB(glow, glow, glow);
+    this.ghost.material.color.setRGB(glow, glow, glow);
+    this.wingMat.color.setRGB(glow, glow, glow);
+    if (this.wingAt) {
+      const [x, y] = this.crying ? this.wingAt[4] : this.wingAt[frame];
+      for (const w of this.wings) { w.position.set((x - 0.5) * size, (1 - y - FOOT) * h - mid, -0.04); w.visible = this.sprite.visible; }
+    }
+    this.ring.scale.setScalar(1 + (this.calm ? 0.5 : 2) * flash ** 2);
 
-    const [hx, hy] = HANDS[frame];
-    const showHeld = this.sprite.visible && g.mode !== 'fling' && this.throwT > 0.24 && !this.asleep && world.readyToThrow(world.selected);
+    const [hx, hy] = this.hands[frame] || this.hands[FRAMES.throw];
+    const showHeld = this.sprite.visible && g.mode !== 'fling' && this.throwT > 0.24 && !this.asleep && !this.crying && world.readyToThrow(world.selected);
     for (const [id, m] of Object.entries(this.held)) {
       const i = ['gob', 'cross', 'barrel'].indexOf(id);
       m.visible = juggle ? i >= 0 : showHeld && id === world.selected;
@@ -221,7 +360,7 @@ export class GoblinView {
         continue;
       }
       m.rotation.z = 0;
-      m.position.set((hx / 128 - 0.5) * SIZE, (1 - hy / 128 - FOOT) * h - mid - 0.1, 0.08);
+      m.position.set((hx - 0.5) * size, (1 - hy - FOOT) * h - mid - 0.1, 0.08);
     }
     this.shadow.position.set(px, 0.02, pz);
     this.ring.material.color.set(world.drinking('stout') ? 0xb58cf0 : 0xe0bc6a);

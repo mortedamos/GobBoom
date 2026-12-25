@@ -2,6 +2,7 @@
 // Everything is pooled and drawn in a handful of calls, however long the chain.
 import * as THREE from 'three';
 import { SPREAD_DELAY } from '../data/tuning.js';
+import { SkullClouds } from './skull.js';
 import { Vapour } from './vapour.js';
 import { INK, plainToonMat } from './toon.js';
 
@@ -89,7 +90,9 @@ export class Effects {
     this.obj = new THREE.Object3D();
 
     this.vapour = new Vapour(stage.scene);
+    this.skulls = new SkullClouds(stage);
     this.arrows = [];
+    this.flares = [];
 
     // Fireballs
     const base = new THREE.IcosahedronGeometry(1, 3);
@@ -193,6 +196,20 @@ export class Effects {
     }
   }
 
+  // A flame that leaps up and dies down by itself.
+  flare(x, z, w, h, life, delay = 0) { this.flares.push({ x, z, w, h, life, t: -delay, seed: R() }); }
+
+  flareUp(dt) {
+    this.flares = this.flares.filter((f) => {
+      f.t += dt;
+      if (f.t < 0) return true;
+      const k = f.t / f.life;
+      if (k >= 1) return false;
+      this.vapour.flame(f.x, 0.01, f.z, f.w, f.h * Math.min(1, k * 7) * (1 - k * 0.55), f.seed, 1 - Math.max(0, k - 0.55) / 0.45);
+      return true;
+    });
+  }
+
   // Bursts of coloured stars, and nothing burnt.
   firework({ tiles, tint, x, z, reach }) {
     const colors = [...PARTY_COLORS, tint];
@@ -253,7 +270,7 @@ export class Effects {
     for (let i = 0; i < 6; i++) this.puff(x + R() * 0.4 - 0.2, y, z, R() - 0.5, 1.6 + R() * 1.6, R() - 0.5, 0.07 + R() * 0.07, 0.9, 0xbfe6ff, i * 0.05);
   }
 
-  cleanGround() { for (const m of this.marks) m.t = 99; }
+  cleanGround() { this.skulls.clear(); for (const m of this.marks) m.t = 99; }
 
   dust(x, z, n = 4, color = 0xd9e8a0) {
     for (let i = 0; i < n; i++) this.bit(this.debris, x, 0.06, z, 1.3, 1.6, 0.08, 0.35, color);
@@ -360,6 +377,8 @@ export class Effects {
   // ---- every frame ----
   update(dt) {
     this.updatePuffs(dt);
+    this.skulls.update(dt);
+    this.flareUp(dt);
     this.vapour.update(dt);
     this.updateArrows(dt);
     this.updateBits(this.debris, dt, true);

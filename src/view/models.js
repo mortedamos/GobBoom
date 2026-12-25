@@ -89,7 +89,22 @@ const bricks = (v, stone, mortar, extra = []) => model([
   ...extra,
 ], 0.02);
 
+// ---- ice spikes ----
+const ICE = [0x8fd3f2, 0x5fa9e0, 0xd6f3ff, 0x3f7fc4];
+// A crystal pointing up from its middle, tipped over by lean and turned round by turn.
+const shard = (x, y, z, r, up, color, lean = 0, turn = 0) => {
+  const long = new THREE.ConeGeometry(r, up, 5).translate(0, up / 2, 0);
+  const short = new THREE.ConeGeometry(r, up * 0.35, 5).rotateX(Math.PI).translate(0, -up * 0.175, 0);
+  return [part(long, color, { p: [x, y, z], r: [0, turn, lean] }), part(short, ICE[3], { p: [x, y, z], r: [0, turn, lean] })];
+};
+export const makeIceShard = model([...shard(0, 0, 0, 0.085, 0.3, ICE[0])], 0.02);
+const spikes = (turn) => model([
+  ...shard(0, 0.2, 0, 0.2, 0.85, ICE[0], 0.08, turn), ...shard(-0.24, 0.12, 0.12, 0.13, 0.55, ICE[1], 0.4, turn), ...shard(0.24, 0.12, 0.1, 0.14, 0.6, ICE[2], -0.35, turn),
+  ...shard(0.06, 0.1, -0.25, 0.13, 0.55, ICE[1], -0.15, turn), ...shard(0.02, 0.08, 0.28, 0.1, 0.36, ICE[2], 0.1, turn),
+], 0.022);
+
 export const makeObstacle = {
+  spikes: [spikes(0), spikes(1.3)],
   tree: [tree(0x2c6633, 0x4a8a3c), tree(0x336b2f, 0x5a9440), pine],
   crate: [model([
     part(box(0.7, 0.66, 0.7), 0xa87b4c, { p: [0, 0.34, 0] }),
@@ -166,10 +181,43 @@ const vine = (x, z, len, top) => [
   part(box(0.07, len, 0.05), LEAF[2], { p: [x, top - len / 2, z] }),
   part(ball(0.075, 1), LEAF[1], { p: [x + 0.04, top - len * 0.45, z] }), part(ball(0.065, 1), LEAF[1], { p: [x - 0.03, top - len, z] }),
 ];
+// Carvings for the front (+z) of a wall, centred on x, y. Fine work, so finely
+// outlined. onSide() turns them to face +x, or -x.
+const GROOVE = 0x55593f;
+const CLAY = 0xb4563c;
+const TEAL = 0x2f8f86;
+const GOLD = 0xe0a93c;
+const fine = (parts) => parts.map((g) => { g.userData.ink = 0.009; return g; });
+const onSide = (parts, way = 1) => parts.map((g) => g.rotateY(way * Math.PI / 2));
+const chip = (x, y, z, w, h, color, deep = 0.05) => part(box(w, h, deep), color, { p: [x, y, z] });
+const carveFace = (x, y, z, s) => fine([                      // a scowling god
+  chip(x, y, z, 0.56 * s, 0.6 * s, OLD[4]),
+  chip(x, y + 0.24 * s, z + 0.03, 0.62 * s, 0.13 * s, TEAL), chip(x, y + 0.24 * s, z + 0.05, 0.12 * s, 0.12 * s, GOLD),
+  ...[-0.15, 0.15].flatMap((d) => [chip(x + d * s, y + 0.08 * s, z + 0.03, 0.15 * s, 0.11 * s, 0x33352a), chip(x + d * s, y + 0.07 * s, z + 0.05, 0.06 * s, 0.06 * s, GOLD)]),
+  chip(x, y + 0.01 * s, z + 0.05, 0.11 * s, 0.2 * s, OLD[2]),
+  chip(x, y - 0.19 * s, z + 0.03, 0.4 * s, 0.14 * s, 0x33352a),
+  ...[-0.12, 0, 0.12].map((d) => chip(x + d * s, y - 0.16 * s, z + 0.05, 0.07 * s, 0.08 * s, 0xe6e2c8)),
+]);
+const carveFret = (x, y, z, s, color = GROOVE) => fine([      // a square spiral
+  [0, -0.25, 0.56, 0.08], [-0.24, 0, 0.08, 0.56], [0, 0.25, 0.56, 0.08], [0.24, 0.06, 0.08, 0.42],
+  [0.06, -0.11, 0.42, 0.08], [-0.08, 0.01, 0.08, 0.3], [0.02, 0.1, 0.24, 0.08],
+].map(([a, b, w, h]) => chip(x + a * s, y + b * s, z, w * s, h * s, color)));
+const carveSun = (x, y, z, s) => fine([
+  ...Array.from({ length: 8 }, (_, i) => part(box(0.1 * s, 0.62 * s, 0.04), CLAY, { p: [x, y, z], r: [0, 0, i * Math.PI / 8] })),
+  part(tube(0.23 * s, 0.23 * s, 0.07, 16), GOLD, { p: [x, y, z + 0.01], r: FLAT }),
+  part(tube(0.13 * s, 0.13 * s, 0.08, 12), TEAL, { p: [x, y, z + 0.02], r: FLAT }),
+]);
+const carveSteps = (x, y, z, s, color) => fine([0, 1, 2].map((i) => chip(x, y + (i - 1) * 0.14 * s, z, (0.5 - i * 0.16) * s, 0.14 * s, color)));
+const serpent = (x, y, z) => [                                // a head guarding the stair
+  part(box(0.36, 0.34, 0.5), OLD[2], { p: [x, y, z] }), part(box(0.3, 0.16, 0.36), OLD[3], { p: [x, y + 0.02, z + 0.36] }),
+  part(box(0.26, 0.07, 0.32), CLAY, { p: [x, y - 0.12, z + 0.34] }), part(box(0.42, 0.1, 0.36), TEAL, { p: [x, y + 0.2, z - 0.06] }),
+  ...fine([-0.15, 0.15].flatMap((d) => [part(ball(0.06, 1), GOLD, { p: [x + d, y + 0.1, z + 0.24] }), part(cone(0.03, 0.12, 4), 0xe6e2c8, { p: [x + d * 0.7, y - 0.09, z + 0.52], r: [Math.PI, 0, 0] })])),
+];
+const RELIEF = [(z) => carveFace(0.02, 0.5, z, 0.98), (z) => carveFret(-0.06, 0.52, z, 1, CLAY), (z) => carveSun(0.06, 0.52, z, 0.98)];
 const mossy = [0, 1, 2].map((v) => bricks(v, OLD, 0x4c5040, [
   part(ball(0.24, 1), MOSS, { p: [v === 1 ? 0.22 : -0.22, 1.05, 0.18], s: [1.1, 0.35, 1] }),
   ...vine(v === 2 ? -0.24 : 0.26, 0.47, 0.5 + v * 0.12, 0.98),
-  ...(v ? vine(0.02, 0.47, 0.34, 0.98) : []),
+  ...RELIEF[v](0.49), ...onSide(RELIEF[(v + 1) % 3](0.49)),
 ]));
 // A leaf reaching out at an angle, drooping toward its tip.
 const frond = (y, turn, color, len = 0.5, droop = 0.35) => {
@@ -225,9 +273,10 @@ export const makeMossRock = model([
   part(ball(0.26, 1), MOSS, { p: [0.02, 0.36, 0], s: [1.15, 0.42, 1.05] }),
 ]);
 // A tumbled-down kerb around the plaza, each piece one tile long.
+const bothFaces = (carve) => [...carve(0.135), ...carve(-0.135)];
 export const makeKerb = [
-  model([part(box(0.62, 0.34, 0.26), OLD[0], { p: [0.32, 0.17, 0] }), part(box(0.34, 0.26, 0.26), OLD[2], { p: [0.82, 0.13, 0] }), part(ball(0.13, 1), MOSS, { p: [0.3, 0.35, 0], s: [1.5, 0.4, 1] })], 0.022),
-  model([part(box(0.36, 0.24, 0.26), OLD[2], { p: [0.19, 0.12, 0] }), part(box(0.56, 0.38, 0.26), OLD[1], { p: [0.69, 0.19, 0] })], 0.022),
+  model([part(box(0.62, 0.34, 0.26), OLD[0], { p: [0.32, 0.17, 0] }), part(box(0.34, 0.26, 0.26), OLD[2], { p: [0.82, 0.13, 0] }), ...bothFaces((z) => carveFret(0.32, 0.17, z, 0.42)), part(ball(0.13, 1), MOSS, { p: [0.3, 0.35, 0], s: [1.5, 0.4, 1] })], 0.022),
+  model([part(box(0.36, 0.24, 0.26), OLD[2], { p: [0.19, 0.12, 0] }), part(box(0.56, 0.38, 0.26), OLD[1], { p: [0.69, 0.19, 0] }), ...bothFaces((z) => carveSteps(0.69, 0.19, z, 0.6, CLAY))], 0.022),
   model([part(box(0.44, 0.3, 0.26), OLD[1], { p: [0.23, 0.15, 0] }), part(box(0.4, 0.16, 0.26), OLD[3], { p: [0.74, 0.08, 0], r: [0, 0.15, 0.08] }), ...vine(0.2, 0.15, 0.24, 0.3)], 0.022),
 ];
 export const makeBrazier = model([
@@ -236,25 +285,80 @@ export const makeBrazier = model([
 ], 0.025);
 // The stepped pyramid that looms behind the plaza, its stair facing +z.
 const TIERS = 5;
+// Built like the walls in the arena: staggered courses of blocks with mortar between.
+const MORTAR = 0x4c5040;
+const GAP = 0.035;
+const PALE = [0xd2cfae, 0xc6c3a2, 0xdbd8ba];                    // steps worn smooth
+const pickStone = (a, b, c = 0) => OLD[Math.abs(Math.round(a * 7 + b * 13 + c * 5 + a * b * 3)) % 4];
+// Courses along +z, from x0 to x1, with their front at z. Bricks are about `long`
+// wide; gap leaves an opening (x from, x to).
+const courses = (x0, x1, y0, rows, tall, z, { long = 0.62, deep = 0.3, gap = null, seed = 0, pale = false } = {}) => {
+  const runs = gap ? [[x0, gap[0]], [gap[1], x1]] : [[x0, x1]];
+  return Array.from({ length: rows }, (_, row) => runs.flatMap(([a, b], side) => {
+    const n = Math.max(1, Math.round((b - a) / long));
+    const step = (b - a) / n;
+    // Every other course starts with half a brick.
+    const cuts = (row + seed) % 2 ? [a, ...Array.from({ length: n }, (_, k) => a + step * (k + 0.5)), b] : Array.from({ length: n + 1 }, (_, k) => a + step * k);
+    return cuts.slice(1).map((end, k) => {
+      const worn = ((k * 5 + row * 3 + seed) % 7) * 0.006;       // none quite flush with its neighbours
+      return part(box(end - cuts[k] - GAP, tall - GAP, deep), pale ? PALE[(k + seed) % 3] : pickStone(k + side * 4, row, seed), { p: [(end + cuts[k]) / 2, y0 + (row + 0.5) * tall, z - deep / 2 - worn] });
+    });
+  })).flat();
+};
+// The front and both sides of a square storey; nobody sees the back.
+const storey = (w, y, rows, tall, o = {}) => {
+  const { depth = w, deep = 0.3, seed = 0 } = o;
+  const [x, z] = [w / 2, depth / 2];
+  return [
+    ...courses(-x, x, y, rows, tall, z, o),
+    ...onSide(courses(-z + deep, z, y, rows, tall, x, { ...o, gap: null, seed: seed + 1 })),
+    ...onSide(courses(-z, z - deep, y, rows, tall, x, { ...o, gap: null, seed: seed + 1 }), -1),
+  ];
+};
+const STEPS = 13;
 export const makeTemple = model([
   ...Array.from({ length: TIERS }, (_, i) => {
     const w = 6.6 - i * 1.08;
+    const y = i * 0.76;
     return [
-      part(box(w, 0.62, w), OLD[i % 2 ? 1 : 0], { p: [0, i * 0.76 + 0.31, 0] }),
-      part(box(w + 0.16, 0.15, w + 0.16), OLD[3], { p: [0, i * 0.76 + 0.69, 0] }),
-      ...[-1, 1].map((s) => part(box(0.42, 0.28, 0.06), i % 2 ? 0x2f8f86 : 0xb4563c, { p: [s * w * 0.34, i * 0.76 + 0.33, w / 2 + 0.01] })),
-      part(ball(0.4, 1), MOSS, { p: [(i % 2 ? 1 : -1) * w * 0.42, i * 0.76 + 0.78, w * 0.42], s: [1.3, 0.3, 0.7] }),
-      ...vine((i % 2 ? -1 : 1) * w * 0.45, w / 2 + 0.09, 0.55, i * 0.76 + 0.72),
+      part(box(w - 0.12, 0.74, w - 0.12), MORTAR, { p: [0, y + 0.36, 0] }),
+      ...storey(w, y, 2, 0.305, { seed: i }),
+      // Capstones, wide enough to pave the ledge.
+      ...storey(w + 0.16, y + 0.61, 1, 0.15, { long: 0.8, deep: 0.66, seed: i + 1 }),
+      part(ball(0.4, 1), MOSS, { p: [(i % 2 ? 1 : -1) * w * 0.42, y + 0.78, w * 0.42], s: [1.3, 0.3, 0.7] }),
+      ...vine((i % 2 ? -1 : 1) * w * 0.45, w / 2 + 0.13, 0.55, y + 0.78),
     ];
   }).flat(),
-  ...Array.from({ length: 13 }, (_, i) => part(box(1.4, 0.3 * (i + 1), 0.24), OLD[i % 2 ? 2 : 4], { p: [0, 0.15 * (i + 1), 3.72 - i * 0.2] })),
-  ...[-0.82, 0.82].map((x) => part(box(0.26, 0.5, 0.5), OLD[1], { p: [x, 0.25, 3.6] })),
-  part(box(1.9, 1.05, 1.5), OLD[2], { p: [0, 4.3, -0.1] }), part(box(0.62, 0.8, 0.06), 0x2a2a24, { p: [0, 4.18, 0.66] }),
-  part(box(2.2, 0.2, 1.8), OLD[3], { p: [0, 4.92, -0.1] }), part(box(1.3, 0.5, 0.3), OLD[1], { p: [0, 5.26, -0.1] }),
-  part(box(0.3, 0.3, 0.34), 0xf0b23c, { p: [0, 5.26, -0.08] }),
-], 0.035);
+  // The stair, a course of blocks to each step.
+  ...Array.from({ length: STEPS }, (_, i) => {
+    const front = 3.84 - i * 0.2;
+    return [
+      part(box(1.3, 0.28, 1.2), MORTAR, { p: [0, 0.3 * i + 0.14, front - 0.66] }),
+      ...courses(-0.7, 0.7, 0.3 * i, 1, 0.3, front, { long: 0.7, deep: 0.62, seed: i, pale: true }),
+      ...[-0.5, 0.5].map((x) => part(box(0.4, 0.3 - GAP, 0.6), pickStone(i, x * 4, 2), { p: [x, 0.3 * i + 0.15, front - 0.94] })),
+    ];
+  }).flat(),
+  ...[-0.92, 0.92].flatMap((x) => serpent(x, 0.24, 3.55)),
+  // The shrine on top, with its dark doorway.
+  part(box(1.78, 1.05, 1.38), MORTAR, { p: [0, 4.32, -0.1] }), part(box(0.62, 0.8, 0.06), 0x2a2a24, { p: [0, 4.2, 0.6] }),
+  ...storey(1.9, 3.8, 3, 0.26, { depth: 1.5, long: 0.48, deep: 0.2, gap: [-0.31, 0.31], seed: 2 }).map((g) => g.translate(0, 0, -0.1)),
+  ...storey(1.9, 4.58, 1, 0.26, { depth: 1.5, long: 0.95, deep: 0.2 }).map((g) => g.translate(0, 0, -0.1)),
+  ...storey(2.2, 4.84, 1, 0.2, { depth: 1.8, long: 0.72, deep: 0.8, seed: 1 }).map((g) => g.translate(0, 0, -0.1)),
+  part(box(1.9, 0.18, 1.5), MORTAR, { p: [0, 4.92, -0.1] }),
+  ...courses(-0.65, 0.65, 5.02, 2, 0.25, 0.05, { long: 0.44, seed: 1 }),
+  part(box(0.3, 0.3, 0.34), 0xf0b23c, { p: [0, 5.27, -0.06] }),
+], 0.02);
 
+// A knight in stone. Castles only have them in puzzles, in place of trees.
+const statue = model([
+  part(box(0.72, 0.3, 0.72), 0x8f8aa3, { p: [0, 0.15, 0] }), part(box(0.58, 0.14, 0.58), 0xb3afc4, { p: [0, 0.36, 0] }),
+  ...[-0.11, 0.11].map((x) => part(box(0.16, 0.42, 0.2), 0xa29eb5, { p: [x, 0.62, 0] })),
+  part(box(0.46, 0.46, 0.3), 0xb3afc4, { p: [0, 1.02, 0] }), ...[-0.29, 0.29].map((x) => part(ball(0.14, 1), 0xdcd9e6, { p: [x, 1.18, 0] })),
+  part(box(0.28, 0.32, 0.28), 0xdcd9e6, { p: [0, 1.42, 0] }), part(box(0.2, 0.05, 0.04), 0x4b465c, { p: [0, 1.45, 0.14] }),
+  part(box(0.08, 0.86, 0.05), 0xdcd9e6, { p: [0, 0.78, 0.24] }), part(box(0.34, 0.07, 0.09), 0x8f8aa3, { p: [0, 1.08, 0.24] }),
+], 0.026);
 const WEAR = {
+  castle: { tree: [statue] },
   winter: { tree: [snowTree(0x3b6a52, 0x4b7d60), snowPine, snowPine] },
   graveyard: { tree: [deadTree(1), deadTree(-1)], crate: graves },
   jungle: { tree: [palm(1), palm(-1), broadleaf], crate: [idol, urn], wall: mossy },

@@ -1,0 +1,19 @@
+Game asset: playable goblin character, animation sheet (category: unit). The attached picture shows the goblin species and art style to match: olive-green skin, very large pointed ears, long nose, big round pale eyes, wiry limbs, big hands and feet. Match its linework and proportions, but draw the NEW character described below, not that one, and give it NO knife.
+
+This is a SINGLE image containing a 2x2 grid of 4 equal square panels (2 wide, 2 tall). CRITICAL: there is exactly ONE character in this image, appearing exactly once per panel -- never two, never a duplicate or twin in the same panel. All 4 panels show the SAME character -- identical identity, outfit, colors, proportions, size and camera angle -- only the POSE changes from panel to panel.
+
+Style: cel-shaded outline style, thick clean black outlines around the silhouette and major interior linework, sharp details, cel-shaded FLAT colors with a limited palette (2-3 hard-edged tonal steps per surface, no soft gradients, no glow, no transparency). Weathered fantasy palette with a few clear accent colors. Single consistent light direction from the upper left in every panel. This asset must stay legible when shrunk to about 80 pixels tall: strong contrast between neighboring color regions, a bold and distinctive silhouette, a small number of simple shapes.
+
+Subject (locked across all 4 panels): a male goblin bard, a melancholy romantic poet in the style of a 1980s goth rock singer. A small goblin with clearly GREEN olive skin, stubby proportions and an oversized head (roughly 1:2.5 head-to-body ratio). He has long, thick black hair hanging down over one eye, a very long dark charcoal coat that almost reaches the ground, a burgundy waistcoat, and big white lace cuffs and a lace cravat. A small lute is slung across his back, its neck visible over one shoulder. Expression: a wistful, brooding, sorrowful look. Both hands are EMPTY in every panel, with nothing held.
+
+Panel-by-panel pose (each panel needs a real, unmistakable difference in where the arms and legs are):
+- Panel 1 (top-left): STANDING, facing the camera and turned slightly toward the RIGHT side of the image, feet apart, both arms held low and out to the sides with open empty hands.
+- Panel 2 (top-right): THROWING. The arm on the LEFT side of the image is raised HIGH above the head with an open, empty, cupped hand, wound up to throw; the other arm points toward the right side of the image. Body leaning back.
+- Panel 3 (bottom-left): RUNNING toward the right side of the image, body leaning forward, legs wide apart mid-stride, the hand on the right side of the image reaching forward, empty.
+- Panel 4 (bottom-right): CHEERING. BOTH arms thrown up high and wide, head tilted back, mouth wide open in a triumphant cackle, one foot off the ground.
+
+Framing: each panel uses an elevated 3/4 top-down strategy-game view. The character is the same size in every panel, centered, with about 12% padding on all sides, full body visible from the top of the head (and any hat) to the feet, feet at the same height in every panel. Nothing may touch or cross the panel edge. Do NOT paint a ground shadow or any ground under the character.
+
+Background: a single flat, solid, saturated magenta (#FF00FF) background in every panel, completely uniform, running edge to edge with no frames, boxes, black lines, white margins or gaps between the panels, no gradient, no shadow or glow cast onto it -- this will be chroma-keyed out, so nothing in the subject itself should be magenta, pink, purple or near-magenta.
+
+Do not include any text, letters, watermark, logo, panel numbers, UI elements, or border decoration in the image.

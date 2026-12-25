@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { CHAIN_DELAY, EXPLOSIVES, FLIGHT_TIME } from '../data/tuning.js';
 import { makeCoins, makeDrink, makeExplosive, makeTarget, makeTrap, obstacleModels } from './models.js';
 import { Wreckage, hides, hutModel, makeChest, makeOpenChest, middle } from './huts.js';
+import { rigging } from './ship.js';
+import { furniture } from './tavern.js';
 import { flashMat, toonMat } from './toon.js';
 import { PITCH, YAW } from './stage.js';
 
@@ -66,6 +68,8 @@ export class Actors {
     return v;
   }
 
+  ripple = new Map();          // tile -> seconds before the spikes there break out
+
   sync(world, dt, time) {
     const seen = new Set();
     const X = (t) => this.stage.x(t);
@@ -87,11 +91,14 @@ export class Actors {
       }
       if (!v) {
         const kinds = obstacleModels(o.type, world.terrain);
-        v = this.add(o.id, kinds[o.id % kinds.length], 'obstacle');
+        const piece = o.type === 'spikes' ? null : { tavern: furniture, ship: rigging }[world.terrain]?.(o, world);
+        v = this.add(o.id, piece ? piece.make : kinds[o.id % kinds.length], 'obstacle');
         v.root.position.set(X(o.x), 0, X(o.y));
-        if (o.type === 'tree') v.root.rotation.y = o.id * 1.7;
+        if (piece) v.root.rotation.y = piece.turn;
+        else if (o.type === 'tree') v.root.rotation.y = o.id * 1.7;
         else if (o.type === 'crate' && ['graveyard', 'jungle'].includes(world.terrain)) v.root.rotation.y = YAW;
       }
+      if (o.type === 'spikes' && !v.age) v.age = -(this.ripple.get(`${o.x},${o.y}`) || 0);     // one after another
       this.pose(v, dt);
     }
     for (const t of world.targets) {
@@ -157,6 +164,16 @@ export class Actors {
       seen.add(b.id);
       const v = this.views.get(b.id) || this.add(b.id, makeExplosive[b.type], 'bomb');
       const def = EXPLOSIVES[b.type];
+      if (b.state === 'flying' && b.rolls) {
+        // Kicked: tumbles along the ground, in smaller and smaller bounces.
+        const k = 1 - Math.max(0, b.timer) / b.rolls;
+        const [dx, dz] = [b.x - b.fromX, b.y - b.fromY];
+        v.root.position.set(X(b.fromX + dx * k), 0.12 + Math.abs(Math.sin(k * Math.PI * 2.5)) * 0.5 * (1 - k), X(b.fromY + dz * k));
+        v.root.rotation.set(dz * k * 3.6, 0, -dx * k * 3.6);
+        v.age = 1;
+        if (Math.random() < dt * 25) this.fx.dust(v.root.position.x, v.root.position.z, 1);
+        continue;
+      }
       if (b.state === 'flying') {
         const k = 1 - Math.max(0, b.timer) / FLIGHT_TIME;
         v.root.position.set(

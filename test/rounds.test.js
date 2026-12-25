@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
-import { DRINKS, DRINK_DROUGHT, DRINK_TURNS, HEARTS, MEAD_EVERY, PRICES, SURVIVAL, THROWABLE } from '../src/data/tuning.js';
+import { priceOf, DRINKS, DRINK_DROUGHT, DRINK_TURNS, HEARTS, MEAD_EVERY, PRICES, SURVIVAL, THROWABLE } from '../src/data/tuning.js';
 import { hush, of, randomizer, settle, turn, turns } from './play.js';
 
 const quiet = (map = ['G.........', '..........', '..........'], mode = 'clear') => {
@@ -100,6 +100,17 @@ test('a bought explosive is unlocked for one round', () => {
   assert.notEqual(w.selected, 'barrel');
   w.endRound(); settle(w); w.nextRound();
   assert.deepEqual(w.unlocked, ['gob']);
+});
+
+test('prices rise with the rounds, more in the mode that pays more', () => {
+  assert.equal(priceOf('gold', 'clear', 1), PRICES.gold);
+  for (const mode of ['clear', 'survival']) for (let r = 1; r < 12; r++) assert.ok(priceOf('gold', mode, r + 1) >= priceOf('gold', mode, r));
+  assert.ok(priceOf('gold', 'clear', 5) > priceOf('gold', 'survival', 5));
+  assert.equal(priceOf('gold', 'clear', 30), priceOf('gold', 'clear', 7));      // up to a point
+  const w = quiet();
+  w.round = 4;
+  w.openShop();
+  for (const o of w.offers) assert.equal(o.price, priceOf(o.id, 'clear', 4));
 });
 
 test('the shop stops the controls', () => {
@@ -278,7 +289,7 @@ test('both modes hold together over many random rounds', () => {
   for (const mode of ['survival', 'clear']) {
     const w = new World(makeField, { mode, random });
     let drinks = 0; let bought = 0; let earned = 0;
-    for (let i = 0; i < 4000 && w.round < 8; i++) {
+    for (let i = 0; i < 9000 && w.round < 8; i++) {
       if (w.phase === 'shop') { for (const o of [...w.offers]) if (w.buy(o.id)) bought++; w.nextRound(); }
       w.hearts = HEARTS;
       const f = w.foes.list[pick(w.foes.list.length)];

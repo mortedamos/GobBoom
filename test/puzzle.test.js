@@ -1,0 +1,131 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { World } from '../src/sim/world.js';
+import { makePuzzle } from '../src/sim/puzzle.js';
+import { EXPLOSIVES, PUZZLE, TERRAINS } from '../src/data/tuning.js';
+import { of, randomizer, settle, turn } from './play.js';
+
+const puzzle = (rows, supply, more = {}) => new World({ terrain: 'meadow', rows, supply, ...more }, { mode: 'puzzle' });
+const draw = (random) => (r, last, terrain, through, level) => makePuzzle(random, level, last, null, through);
+const total = (supply) => Object.values(supply).reduce((a, b) => a + b);
+function follow(w, solution, dt) {
+  const events = [];
+  for (const s of solution) {
+    if (w.phase !== 'play') break;
+    if (s.type) assert.ok(w.throwNow(s.type, s.x, s.y), 'a throw in the answer is refused'); else w.press(s.move);
+    events.push(...settle2(w, dt));
+  }
+  return events;
+}
+// Until the player can act, the puzzle is solved, or it is lost.
+function settle2(w, dt = 1 / 60) {
+  const events = w.drain();
+  for (let i = 0; i < 6000 && !((w.myTurn && !w.queued && !w.flying) || w.phase !== 'play' || (w.over && !w.liveChains.size)); i++) {
+    w.update(dt);
+    events.push(...w.drain());
+  }
+  return events;
+}
+
+test('every puzzle can be solved with the bombs it comes with, and none to spare', () => {
+  const { random } = randomizer(5);
+  const used = new Set();
+  const seen = new Set();
+  let last = null;
+  let slowest = 0;
+  for (let i = 0; i < 160; i++) {
+    const level = 1 + (i % 20);
+    const t0 = performance.now();
+    const p = makePuzzle(random, level, last, null, i % 3 ? 'right' : null);
+    slowest = Math.max(slowest, performance.now() - t0);
+    last = p;
+    seen.add(p.terrain);
+    Object.keys(p.supply).forEach((id) => { used.add(id); assert.ok(level >= PUZZLE.kinds.find((k) => k.id === id).from); });
+    if (level > 1) assert.ok(Object.keys(p.supply).length > 1, 'only one kind of bomb');
+    const fresh = PUZZLE.kinds.find((k) => k.from === level);
+    if (fresh) assert.ok(p.supply[fresh.id], `puzzle ${level} should bring in ${fresh.id}`);
+    const w = new World(p, { mode: 'puzzle' });
+    assert.ok(w.obstacles.size >= 2 * total(p.supply) - 1, 'too bare');
+    assert.ok(w.unlocked.every((id) => w.ammo[id] > 0));
+    settle2(w);
+    const events = follow(w, p.solution, 1 / [60, 30, 144][i % 3]);      // on any screen
+    assert.equal(w.phase, 'ending', `${p.rows.join('\n')} at ${i % 3}`);
+    assert.equal(w.obstacles.size, 0);
+    assert.equal(total(w.ammo), 0);
+    assert.equal(of(events, 'areaWon').length, 1);
+    assert.ok(w.score > 0 && !w.over);
+  }
+  assert.deepEqual([...used].sort(), PUZZLE.kinds.map((k) => k.id).sort());
+  assert.equal(seen.size, TERRAINS.length);
+  console.log(`slowest puzzle ${slowest.toFixed(0)} ms`);
+});
+
+test('bombs are not given back, and nothing grows back', () => {
+  const w = puzzle(['G..C.', '.....', 'C....'], { gob: 3 });
+  settle(w);
+  w.throwNow('gob', 2, 0);
+  settle(w);
+  for (let i = 0; i < 20; i++) turn(w);
+  assert.equal(w.ammo.gob, 2);
+  assert.equal(w.obstacles.size, 1);
+  assert.ok(!w.over);
+});
+
+test('running out of bombs loses, but not while something may still go off', () => {
+  const w = puzzle(['G..C.', '.....', 'C....'], { gob: 1 });
+  settle(w);
+  w.throwNow('gob', 2, 0);
+  settle(w);
+  turn(w);
+  assert.ok(!w.over, 'the fuse is still burning');
+  const e = turn(w);
+  assert.equal(w.failed, 'empty');
+  assert.equal(of(e, 'kaput').length, 1);
+  assert.ok(!w.dead);
+});
+
+test('barrels with nothing to light them count as running out', () => {
+  const w = puzzle(['G...W', '.....'], { rocket: 1, barrel: 2 });
+  settle(w);
+  w.throwNow('rocket', 0, 1);
+  settle2(w);
+  assert.equal(w.failed, 'empty');
+});
+
+test('one hit from your own bomb loses, even if it clears the last obstacle', () => {
+  const w = puzzle(['G....', '.C...', '.....'], { gob: 2 });
+  settle(w);
+  w.throwNow('gob', 0, 1);
+  settle(w);
+  turn(w); turn(w);
+  assert.equal(w.obstacles.size, 0);
+  assert.equal(w.failed, 'blast');
+  assert.ok(w.dead);
+});
+
+test('trying again brings back the obstacles, the bombs and the old score', () => {
+  const { random } = randomizer(12);
+  const w = new World(draw(random), { mode: 'puzzle', random });
+  settle2(w);
+  follow(w, w.drawn.solution);
+  for (let i = 0; i < 3000 && !(w.round === 2 && w.phase === 'play'); i++) w.update(1 / 60);
+  assert.equal(w.round, 2);
+  assert.ok(w.myTurn && w.entry && !w.foes.list.length);
+  const { score } = w;
+  const { rows, supply } = w.drawn;
+  const n = w.obstacles.size;
+  assert.ok(score > 0);
+  w.score += 500;
+  for (const id of w.unlocked) w.ammo[id] = 0;
+  settle2(w);
+  w.press(null);
+  settle2(w);
+  assert.equal(w.failed, 'empty');
+  assert.ok(w.retry());
+  assert.equal(w.score, score);
+  assert.equal(w.obstacles.size, n);
+  assert.deepEqual([w.drawn.rows, w.ammo, w.over, w.round], [rows, supply, false, 2]);
+  settle2(w);
+  follow(w, w.drawn.solution);
+  assert.equal(w.phase, 'ending');
+});

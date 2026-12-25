@@ -1,0 +1,252 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { World } from '../src/sim/world.js';
+import { makeField } from '../src/data/fields.js';
+import { GOBLINS, MISREAD, PLAYABLE, POWERS } from '../src/data/goblins.js';
+import { DRINKS, ENEMIES, GOLD_CHANCE, GOLD_DROUGHT, HEARTS } from '../src/data/tuning.js';
+import { hush, of, randomizer, settle, turn, turns } from './play.js';
+
+// A fight with no waves, and enemies placed by hand. roll: what every die comes up as.
+const fight = (goblin, map, foes = [], roll = 0.5) => {
+  const dice = { roll };
+  const w = new World(map, { mode: 'clear', goblin, random: () => dice.roll });
+  hush(w);
+  const list = foes.map(([type, x, y]) => { const e = w.foes.spawn(type, x, y); w.foes.set(e, 'wait'); return e; });
+  w.drain();
+  return { w, list, dice };
+};
+const boom = (w, type, x, y, own = true) => w.detonate({ id: 0, type, x, y, chain: null, own });
+const OPEN = ['G........', '.........', '.........', '.........', '.........'];
+
+test('everyone has a name, lines for every occasion and at most two talents', () => {
+  assert.equal(PLAYABLE.length, 8);
+  assert.ok(!PLAYABLE.includes('gobb'));
+  for (const id of PLAYABLE) {
+    const g = GOBLINS[id];
+    assert.equal(g.talents.length, 2);
+    for (const kind of ['start', 'chain', 'hurt', 'won', 'kaput', 'knack']) assert.ok(g.says[kind]?.length, `${id} ${kind}`);
+  }
+  assert.deepEqual(Object.keys(MISREAD), Object.keys(DRINKS));
+});
+
+test('puzzles are always Gobb\u2019s', () => {
+  const w = new World({ terrain: 'meadow', rows: ['G.C'], supply: { gob: 1 } }, { mode: 'puzzle', goblin: 'laurel' });
+  assert.equal(w.who, 'gobb');
+});
+
+test('not every enemy drops gold, but no more than two in a row have none', () => {
+  const { w, dice } = fight('gobb', OPEN);
+  dice.roll = GOLD_CHANCE;       // unlucky
+  const got = Array.from({ length: 6 }, () => { const n = w.coins.length; w.maybeDropGold('dwarf', 5, 2, w.newChain()); return w.coins.length > n; });
+  assert.equal(GOLD_DROUGHT, 2);
+  assert.deepEqual(got, [false, false, true, false, false, true]);
+  w.coins = [];
+  w.maybeDropGold('titan', 5, 2, w.newChain());
+  assert.equal(w.coins.length, 1);
+});
+
+test('Mumbleypeg gets double gold for enemies beaten within two tiles', () => {
+  const { w } = fight('mumbleypeg', OPEN, [['archer', 2, 0], ['archer', 6, 4]]);
+  boom(w, 'gob', 3, 0);
+  boom(w, 'gob', 6, 4);
+  assert.deepEqual(w.coins.map((c) => c.amount), [ENEMIES.archer.gold * 2, ENEMIES.archer.gold]);
+  assert.ok(GOBLINS.mumbleypeg.knack.goldChance > GOLD_CHANCE);
+});
+
+test('Stabscotch heals from any drink, and is saved from the last heart once a round', () => {
+  const { w } = fight('stabscotch', OPEN);
+  w.hearts = 3;
+  w.drink({ type: 'gold' });
+  assert.equal(w.hearts, 4);
+  w.drink({ type: 'mead' });
+  assert.equal(w.hearts, HEARTS);
+  w.hearts = 2;
+  w.hurt(3, { x: 1, y: 0 }, 0);
+  assert.equal(w.hearts, 1);
+  assert.equal(w.over, false);
+  assert.ok(of(w.drain(), 'hurt')[0].saved);
+  settle(w);
+  turn(w);
+  w.hurt(1, { x: 1, y: 0 }, 0);
+  assert.equal(w.over, true);
+  const { w: next } = fight('stabscotch', OPEN);
+  next.blessed = false;
+  next.phase = 'shop';
+  next.nextRound();
+  assert.equal(next.blessed, true);
+});
+
+test('Laurel\u2019s glitter dazes beside the blast, titans included, and Fireworks last longer', () => {
+  const { w, list: [dwarf, titan, far] } = fight('laurel', OPEN, [['dwarf', 5, 1], ['titan', 4, 3], ['dwarf', 8, 4]], 0);
+  boom(w, 'gob', 4, 2);          // the dwarf is diagonal to it, outside the plus
+  assert.deepEqual([dwarf.state, dwarf.turns, dwarf.health], ['stunned', 2, 2]);
+  assert.equal(titan.state, 'stunned');
+  assert.equal(far.state, 'wait');
+  const b = fight('laurel', OPEN, [['dwarf', 5, 1]], 0.25);
+  boom(b.w, 'gob', 4, 2);
+  assert.equal(b.list[0].state, 'wait');
+  boom(b.w, 'firework', 4, 2);
+  assert.equal(b.list[0].turns, 5);
+  boom(b.w, 'firework', 4, 2, false);
+  assert.equal(b.list[0].turns, 4);
+});
+
+test('Plumbbob leaves fires that burn once, and may shrug off a whole chain', () => {
+  const { w, dice } = fight('plumbbob', OPEN, [], 0);
+  boom(w, 'gob', 4, 2);
+  assert.equal(w.fires.length, 5);
+  assert.ok(w.fires.every((f) => f.left === 1));
+  boom(w, 'gob', 0, 0);          // on his own feet
+  assert.equal(w.hearts, HEARTS);
+  assert.equal(of(w.drain(), 'shrug').length, 1);
+  w.fires = [];
+  dice.roll = 0.5;
+  boom(w, 'fire', 4, 2);
+  assert.ok(w.fires.every((f) => f.left === 4));
+  boom(w, 'gob', 0, 0);
+  assert.equal(w.hearts, HEARTS - 1);
+});
+
+test('new fires never cut short longer ones', () => {
+  const { w } = fight('gobb', OPEN);
+  w.light(3, 3, 3);
+  w.light(3, 3, 1);
+  assert.deepEqual(w.fires, [{ x: 3, y: 3, left: 3 }]);
+});
+
+test('Rahrah holds four drinks for 18 turns, and is asked about a fifth', () => {
+  const { w } = fight('rahrah', OPEN);
+  for (const type of ['gold', 'boom', 'stout', 'cider']) w.drink({ type });
+  assert.equal(Object.keys(w.drinks).length, 4);
+  assert.equal(w.drinks.gold, 18);
+  assert.equal(w.pickUp({ type: 'punch' }), false);
+  assert.equal(w.offer.lost, 'gold');
+});
+
+test('Spooncroft\u2019s long chains hurry his explosives back, and pain starts the next one at two', () => {
+  const { w } = fight('spooncroft', ['G..........', '...........', '..K.K.K.K..', '...........']);
+  w.hurt(1, { x: 1, y: 0 }, 0);
+  settle(w);
+  turn(w);
+  w.ammo.barrel = 0;
+  w.recharging = [{ type: 'barrel', turns: 1 }];
+  // Kegs reach a tile each way, so join them up with more.
+  for (const x of [3, 5, 7]) w.place('keg', 'keg', x, 2);
+  w.place('obstacle', 'crate', 9, 2);
+  w.drain();
+  w.spark([{ x: 2, y: 2 }]);
+  const e = settle(w);
+  assert.equal(of(e, 'explode').length, 7);
+  assert.equal(of(e, 'explode')[0].count, 2);
+  assert.equal(of(e, 'chainEnd')[0].count, 8);
+  assert.equal(of(e, 'ballad').length, 1);
+  assert.equal(w.ammo.barrel, 1);
+  assert.equal(w.heartbroken, false);
+});
+
+test('a sad song nobody hears, or a fire burning out, does not use up the heartbreak', () => {
+  const { w } = fight('spooncroft', OPEN);
+  w.heartbroken = true;
+  boom(w, 'gob', 5, 3);
+  assert.equal(w.heartbroken, true);
+  w.light(8, 4, 1);
+  w.burn();
+  assert.equal(w.heartbroken, true);
+});
+
+test('Pilcrow sets off one of his own bombs, but not a keg on the map', () => {
+  const { w } = fight('pilcrow', ['G........', '.........', '.....K...', '.........', '.........']);
+  assert.equal(w.readyToThrow('power'), false);
+  assert.ok(w.throwNow('barrel', 3, 1));
+  settle(w);
+  assert.equal(w.readyToThrow('power'), true);
+  assert.equal(w.throwNow('power', 6, 4), false);        // nothing there
+  assert.ok(w.throwNow('power', 3, 1));
+  const e = settle(w);
+  assert.deepEqual(of(e, 'explode').map((x) => x.bomb.type), ['barrel']);
+  assert.equal(w.charging, POWERS.remote.every);
+  assert.equal(w.stage, 'plan');                         // and he can still move
+  turns(w, 4);
+  assert.equal(w.charging, 1);
+  turn(w);
+  assert.equal(w.charging, 0);
+  w.openShop();
+  assert.equal(w.offers.length, 6);
+  assert.equal(w.offers.filter((o) => o.misread).length, 1);
+});
+
+test('a sheep is harmless for four turns, then itself again', () => {
+  const { w, list: [dwarf] } = fight('grizzleghast', OPEN, [['dwarf', 3, 0]]);
+  turn(w);
+  assert.equal(dwarf.state, 'windup');
+  assert.ok(w.throwNow('power', 3, 0));
+  assert.equal(dwarf.form, 'sheep');
+  assert.equal(w.foes.threats().length, 0);
+  const e = turns(w, 3);
+  assert.ok(dwarf.sheep);
+  e.push(...turn(w));
+  assert.equal(dwarf.sheep, 0);
+  assert.equal(of(e, 'shot').length, 0);
+  assert.equal(w.hearts, HEARTS);
+  turns(w, 5);
+  assert.ok(w.hearts < HEARTS);                          // back to work
+});
+
+test('a blast a sheep survives breaks the spell, and one it does not pays as usual', () => {
+  const { w, list: [dwarf, archer] } = fight('grizzleghast', OPEN, [['dwarf', 3, 0], ['archer', 3, 2]]);
+  for (const e of [dwarf, archer]) w.foes.polymorph(e, POWERS.sheep);
+  boom(w, 'gob', 3, 1);
+  assert.deepEqual([dwarf.sheep, dwarf.health, dwarf.state], [0, 1, 'stunned']);
+  assert.deepEqual(w.foes.list, [dwarf]);
+  assert.equal(w.score, ENEMIES.archer.points);
+});
+
+test('titans, sheep and enemies too far away cannot be polymorphed, and it can backfire', () => {
+  const { w, list, dice } = fight('grizzleghast', OPEN, [['titan', 2, 0], ['dwarf', 8, 4], ['archer', 3, 2]], 0);
+  assert.deepEqual(w.powerTargets(), [list[2]]);
+  w.throwNow('power', 3, 2);
+  assert.equal(list[2].form, 'chicken');
+  dice.roll = 0.5;
+  settle(w);
+  assert.equal(w.powerTargets().length, 0);
+});
+
+test('a wizard sometimes gives up its turn to turn a friend back', () => {
+  for (const [roll, saved] of [[0.4, true], [0.6, false]]) {
+    const { w, list: [dwarf, wizard] } = fight('grizzleghast', OPEN, [['dwarf', 4, 0], ['wizard', 6, 3]], roll);
+    w.throwNow('power', 4, 0);
+    const e = turn(w);
+    assert.equal(of(e, 'restored').some((r) => r.by === wizard), saved);
+    assert.equal(!dwarf.sheep, saved);
+    if (saved) assert.equal(wizard.state, 'wait');
+  }
+});
+
+test('abilities are ready again in each new area', () => {
+  const { w } = fight('grizzleghast', OPEN, [['archer', 3, 0]]);
+  w.throwNow('power', 3, 0);
+  assert.equal(w.charging, POWERS.sheep.every);
+  w.layOut();
+  assert.equal(w.charging, 0);
+});
+
+test('hundreds of turns of mayhem as every goblin never break the rules', () => {
+  for (const [n, goblin] of PLAYABLE.entries()) for (const mode of ['clear', 'survival']) {
+    const { random, pick } = randomizer(n * 7 + 11);
+    const w = new World((r, last, terrain, through) => makeField(r, last, terrain, through), { mode, goblin, random });
+    let used = 0;
+    for (let i = 0; i < 260; i++) {
+      if (w.over) { w.over = false; w.hearts = HEARTS; }
+      if (w.phase === 'shop') { w.gold += 60; for (const o of w.offers) w.buy(o.id); w.nextRound(); settle(w); continue; }
+      const [target] = w.powerTargets();
+      if (target && w.throwNow('power', target.x, target.y)) { used++; settle(w); }
+      if (w.myTurn) { w.throwNow(w.unlocked[pick(w.unlocked.length)], pick(w.w), pick(w.h)); settle(w); }
+      if (w.phase !== 'shop' && !w.over) turn(w, [[1, 0], [-1, 0], [0, 1], [0, -1], null][pick(5)]);
+      assert.ok(w.hearts >= 0 && w.hearts <= HEARTS && w.charging >= 0);
+      assert.ok(Object.keys(w.drinks).length <= w.knack.drinks);
+      const at = w.foes.list.map((e) => `${e.x},${e.y}`);
+      assert.equal(new Set(at).size, at.length, 'two enemies on one tile');
+    }
+    if (w.power) assert.ok(used > 5, `${goblin} used it ${used} times`);
+  }
+});
