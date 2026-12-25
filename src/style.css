@@ -181,7 +181,7 @@ kbd { font: 700 14px/1.6 Georgia, serif; display: inline-block; min-width: 1.75e
 
 /* ---- touch ---- */
 #prompt em { display: none; }
-body:not(.touch) :is(#pad, #throw, #more, .bytouch), body[data-mode=menu] :is(#pad, #throw, #more) { display: none !important; }
+body:not(.touch) :is(#pad, #throw, #more, .full, .bytouch), body[data-mode=menu] :is(#pad, #throw, #more, #full) { display: none !important; }
 .touch .bykeys, .touch #stay, .touch #best { display: none !important; }
 .touch {
   --gap: 12px; --left: max(12px, env(safe-area-inset-left)); --right: max(12px, env(safe-area-inset-right)); --low: max(12px, env(safe-area-inset-bottom));
@@ -207,8 +207,14 @@ body:not(.touch) :is(#pad, #throw, #more, .bytouch), body[data-mode=menu] :is(#p
 #throw { position: fixed; left: var(--left); bottom: var(--above); min-width: 118px; height: 66px; padding: 0 16px; font: 900 21px var(--title); color: #1a1a1a; background: var(--gold); border: 2px solid var(--ink); border-radius: 10px; }
 #throw:disabled { background: rgb(29 33 40 / .9); color: var(--dim); border-color: var(--border); opacity: .75; }
 #throw:active { color: var(--gold-hi); }
-#more { position: fixed; right: var(--right); top: calc(max(12px, env(safe-area-inset-top)) + 88px); width: 46px; height: 46px; padding: 9px; background: rgb(29 33 40 / .94); border: 1px solid var(--border); border-radius: 8px; }
-#more svg { display: block; stroke: var(--gold-hi); stroke-width: 2.6; stroke-linecap: round; }
+#more { right: var(--right); top: calc(max(12px, env(safe-area-inset-top)) + 88px); }
+#full { left: var(--left); bottom: calc(var(--above) + 74px); }            /* above Throw */
+#more, #full { position: fixed; width: 46px; height: 46px; padding: 9px; background: rgb(29 33 40 / .94); border: 1px solid var(--border); border-radius: 8px; }
+#more svg, .full svg { display: block; fill: none; stroke: var(--gold-hi); stroke-width: 2.6; stroke-linecap: round; }
+.full .in, .isfull .full .out { display: none; } .isfull .full .in { display: inline; }
+#startfull { display: flex; align-items: center; justify-content: center; gap: 9px; }
+#startfull svg { width: 20px; } #startfull:hover svg { stroke: currentColor; }
+#tip { position: fixed; z-index: 3; left: 50%; top: 40%; translate: -50% -50%; width: min(340px, 88vw); padding: 14px 18px; text-align: center; background: var(--panel); border: 1px solid var(--gold); border-radius: 6px; box-shadow: 0 8px 30px rgb(0 0 0 / .5); }
 .touch #options { display: none; }
 .touch.more #options { display: grid; z-index: 2; justify-items: stretch; top: calc(max(12px, env(safe-area-inset-top)) + 140px); bottom: auto; right: var(--right); }
 .touch #options button { padding: 11px 18px; font-size: 15px; }
@@ -228,6 +234,8 @@ body:not(.touch) :is(#pad, #throw, #more, .bytouch), body[data-mode=menu] :is(#p
   .touch { --slot: min(78px, calc((100vw - 340px) / 6)); --above: var(--low); }
   .touch #prompt { bottom: calc(var(--low) + var(--slot) + 12px); }
   .touch #banner { bottom: calc(var(--low) + var(--slot) + 72px); }
+  #full { left: auto; right: calc(var(--right) + 54px); bottom: auto; top: calc(max(12px, env(safe-area-inset-top)) + 88px); }      /* beside the menu */
+  .touch #start #practice:not(:has(+ .full[hidden])) { grid-column: 1; }
 }
 @media (max-height: 520px) {
   /* Buttons first; the instructions are a scroll away. */
@@ -239,7 +247,7 @@ body:not(.touch) :is(#pad, #throw, #more, .bytouch), body[data-mode=menu] :is(#p
   .touch #banner { bottom: calc(var(--low) + var(--slot) + 62px); }
   .touch #chain { top: 12%; }
   .touch #hearts svg { width: 21px; } .touch #gold { margin-top: 4px; }
-  .touch.more #options { grid-template-columns: 1fr 1fr; }
+  .touch.more #options { grid-template-columns: repeat(3, 1fr); }
   .card { width: min(720px, 94vw) !important; } #swap .card { width: min(460px, 94vw) !important; padding: 6px 20px 12px; }
 }
 /* Short phones held upright: drinks as a row of icons, clear of the field. */

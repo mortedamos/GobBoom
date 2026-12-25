@@ -16,6 +16,7 @@ import { Wildlife } from './view/wildlife.js';
 import { TrowView } from './view/trow.js';
 import { windBlows } from './view/banners.js';
 import { LOOKS } from './view/ground.js';
+import { setUpFullscreen } from './view/fullscreen.js';
 import { Haptics } from './view/haptics.js';
 import { Touch } from './view/touch.js';
 import { Hud } from './view/hud.js';
@@ -127,6 +128,7 @@ function toggleMute() {
 const checkAway = () => sound.setAway(document.hidden || !document.hasFocus());
 for (const type of ['blur', 'focus']) window.addEventListener(type, checkAway);
 document.addEventListener('visibilitychange', checkAway);
+setUpFullscreen();
 const haptics = new Haptics();
 $('#buzz').hidden = !haptics.able;
 $('#buzz').addEventListener('click', (e) => {

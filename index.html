@@ -37,6 +37,8 @@
   </div>
   <button id="throw" disabled>Throw</button>
   <button id="more" aria-label="Menu" aria-expanded="false" aria-controls="options"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <button id="full" class="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path class="out" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="in" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
+  <div id="tip" role="status" hidden></div>
   <div id="options">
     <button id="mute" aria-pressed="false">Sound on</button>
     <button id="buzz" aria-pressed="false" hidden>Vibration on</button>
@@ -71,7 +73,8 @@
       </fieldset>
       <div class="row"><button class="main" data-play="clear">Clear ’Em Out<small>Beat every wave to win the round</small><em></em></button>
         <button class="main" data-play="survival">Last Goblin Standing<small>Survive 20 turns a round</small><em></em></button>
-        <button id="practice">Practice on dummies</button></div>
+        <button id="practice">Practice on dummies</button>
+        <button id="startfull" class="full"><svg viewBox="0 0 24 24"><path class="out" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="in" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg><span>Full screen</span></button></div>
     </div>
   </div>
   <div id="shop" class="veil" hidden>
