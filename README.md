@@ -22,6 +22,7 @@ Every push to `main` is tested, built and published to https://mortedamos.github
 | Mouse, left click | Aim, throw (before you move) |
 | Tap an explosive, then a marked tile | Throw on a touch screen (before you move) |
 | On-screen arrows, Stay | Move or stay put on a touch screen |
+| Drag, with no explosive picked | Look around the field on a touch screen |
 | Pinch | Zoom on a touch screen |
 | 1–6 or wheel | Switch explosive |
 | M | Sound on/off |

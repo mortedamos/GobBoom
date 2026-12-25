@@ -56,6 +56,7 @@ export class Stage {
     this.seed = 11;
     this.build(world);
     this.frame = null;       // [top, bottom] of the space between touch controls, 0..1 down the screen
+    this.scroll = { x: 0, z: 0 };     // how far a finger has dragged the view
     this.close = 1;          // pinched in, up to 2.5 times
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -333,8 +334,9 @@ export class Stage {
     const wantX = goblin.x * near + Math.cos(YAW) * right + Math.sin(YAW) * down;
     const wantZ = this.mid + (goblin.z - this.mid) * near - Math.sin(YAW) * right + Math.cos(YAW) * down;
     const k = snap ? 1 : 1 - Math.exp(-dt * 4);
-    this.focus.x += (wantX - this.focus.x) * k;
-    this.focus.z += (wantZ - this.focus.z) * k;
+    this.base = { x: wantX, z: wantZ };
+    this.focus.x += (wantX + this.scroll.x - this.focus.x) * k;
+    this.focus.z += (wantZ + this.scroll.z - this.focus.z) * k;
     // A slight turn to the side the pointer is on; none with gentle shake.
     this.turn = (this.turn || 0) + ((this.calm ? 0 : lx * TURN) - (this.turn || 0)) * k;
     const wantZoom = 1 + Math.min(0.28, Math.max(0, chain - 3) * 0.035);
@@ -359,12 +361,30 @@ export class Stage {
     c.updateMatrixWorld();
   }
 
+  // Slide the view so the ground at one screen point moves to another, keeping
+  // its middle over a field of w by h tiles.
+  drag(from, to, w, h) {
+    if (!this.base) return;
+    const a = this.ground(...from);
+    const b = this.ground(...to);
+    for (const [axis, tiles] of [['x', w], ['z', h]]) {
+      const at = this.base[axis] + this.scroll[axis];
+      const next = Math.min(this.x(tiles - 1), Math.max(this.x(0), at + a[axis] - b[axis]));
+      this.scroll[axis] += next - at;
+      this.focus[axis] += next - at;
+    }
+  }
+
   // Tile under a point given in -1..1 screen coordinates.
   pick(nx, ny) {
+    const at = this.ground(nx, ny);
+    return { x: Math.round(at.x + this.half), y: Math.round(at.z + this.half) };
+  }
+
+  ground(nx, ny) {
     const o = new THREE.Vector3(nx, ny, -1).unproject(this.camera);
     const d = new THREE.Vector3(0, 0, -1).transformDirection(this.camera.matrixWorld);
-    const at = o.addScaledVector(d, -o.y / d.y);
-    return { x: Math.round(at.x + this.half), y: Math.round(at.z + this.half) };
+    return o.addScaledVector(d, -o.y / d.y);
   }
 
   // World position to CSS pixels.

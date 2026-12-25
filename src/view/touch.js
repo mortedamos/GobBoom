@@ -1,5 +1,6 @@
 // Touch controls. Tap an explosive to pick it up, which marks every tile it can
-// be thrown to, then tap one of those. The pad moves. Two fingers zoom.
+// be thrown to, then tap one of those. With nothing picked, dragging scrolls
+// the field until the goblin next moves. The pad moves. Two fingers zoom.
 const $ = (s) => document.querySelector(s);
 const MOVES = { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0] };
 
@@ -50,7 +51,7 @@ export class Touch {
     this.drop();
     document.body.classList.toggle('touch', on);
     this.world = null;
-    if (!on) { this.stage.close = 1; this.stage.frame = null; }
+    if (!on) { this.stage.close = 1; this.stage.frame = null; this.recentre(); }
   }
 
   showMore(on) {
@@ -58,9 +59,11 @@ export class Touch {
     $('#more').setAttribute('aria-expanded', on);
   }
 
-  tile(e) { return this.stage.pick((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); }
+  point(x, y) { return [(x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2]; }
+  tile(e) { return this.stage.pick(...this.point(e.clientX, e.clientY)); }
   spread() { const [a, b] = [...this.fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }
 
+  recentre() { this.stage.scroll = { x: 0, z: 0 }; }
   drop() { this.holding = false; this.aimed = null; }
 
   // An explosive was tapped. Tapping the one in hand puts it away. Returns
@@ -100,11 +103,16 @@ export class Touch {
   move(e) {
     const f = this.fingers.get(e.pointerId);
     if (!f) return;
+    const was = this.point(f.x, f.y);
     f.x = e.clientX;
     f.y = e.clientY;
     if (this.pinch) {
       if (this.fingers.size === 2) this.stage.close = this.chosen = Math.min(3, Math.max(1, this.pinch.close * this.spread() / Math.max(1, this.pinch.from)));
     } else if (this.holding) this.aimed = this.target(e);
+    else if (this.game.playing()) {
+      const w = this.game.world();
+      this.stage.drag(was, this.point(f.x, f.y), w.w, w.h);
+    }
   }
 
   up(e, lifted) {
@@ -132,6 +140,8 @@ export class Touch {
     }
     const mine = world.myTurn;
     const { x, y } = world.goblin;
+    // Once the goblin moves, by choice or not, or a new round starts, the view goes back to it.
+    if (x !== this.x || y !== this.y || world.goblin !== this.goblin) { this.x = x; this.y = y; this.goblin = world.goblin; this.recentre(); }
     for (const b of document.querySelectorAll('#pad button')) {
       const m = MOVES[b.dataset.move];
       const off = !mine || (!!m && (world.moves < 1 || !world.canEnter(x + m[0], y + m[1])));
