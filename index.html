@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GobBoom!</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💣</text></svg>">
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="floaters" aria-hidden="true"></div>
+  <header>
+    <div>
+      <h1>Gob<i>Boom!</i></h1>
+      <div id="hearts" role="img"></div>
+      <div id="gold"><i class="coin"></i><b>0</b></div>
+      <ul id="drinks" class="drinks"></ul>
+    </div>
+    <div id="round"><b></b><span></span></div>
+    <div id="tally"><b id="score">0</b><span id="best"></span></div>
+  </header>
+  <div id="ouch"></div>
+  <div id="banner"></div>
+  <div id="chain" aria-live="off"></div>
+  <div id="prompt"><span></span><button id="stay">Stay put <kbd>Space</kbd></button></div>
+  <nav id="hotbar" aria-label="Explosives"></nav>
+  <div id="options">
+    <button id="mute" aria-pressed="false">Sound on</button>
+    <button id="calm" aria-pressed="false">Full shake</button>
+    <button id="reset">Restart</button>
+    <button id="menu">Main menu</button>
+  </div>
+  <div id="start" class="veil">
+    <div class="card">
+      <h2 class="logo">Gob<i>Boom!</i></h2>
+      <p>Every explosive set off by another adds to the multiplier. Nothing moves until you do. Each turn, throw a bomb if you like, then move one tile. Big red tiles are hit this turn, small ones later.</p>
+      <ul>
+        <li><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> Move one tile, ending your turn</li>
+        <li><span><kbd>Space</kbd></span> Stay put, ending your turn</li>
+        <li><span>Mouse</span> Aim, click to throw before you move</li>
+        <li><span><kbd>1</kbd>–<kbd>6</kbd> or wheel</span> Switch explosive</li>
+      </ul>
+      <div class="row"><button class="main" data-play="clear">Clear ’Em Out<small>Beat every wave to win the round</small><em></em></button>
+        <button class="main" data-play="survival">Last Goblin Standing<small>Survive 20 turns a round</small><em></em></button>
+        <button id="practice">Practice on dummies</button></div>
+    </div>
+  </div>
+  <div id="shop" class="veil" hidden>
+    <div class="card wide">
+      <h2></h2>
+      <p class="purse"><span><i class="coin"></i><b id="purse"></b> to spend</span><span id="bonus"></span></p>
+      <div id="goods"></div>
+      <ul id="bar" class="drinks"></ul>
+      <div class="row"><button id="next" class="main"></button></div>
+    </div>
+  </div>
+  <div id="over" class="veil" hidden>
+    <div class="card">
+      <h2>Kaput!</h2>
+      <div id="result"></div>
+      <div class="row"><button id="again" class="main">Fight again</button><button id="quit">Main menu</button></div>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,199 @@
+// Keeps one model on screen for every obstacle, dummy and explosive.
+import * as THREE from 'three';
+import { CHAIN_DELAY, EXPLOSIVES, FLIGHT_TIME } from '../data/tuning.js';
+import { makeCoins, makeDrink, makeExplosive, makeObstacle, makeTarget } from './models.js';
+import { flashMat, toonMat } from './toon.js';
+import { YAW } from './stage.js';
+
+const backOut = (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
+
+const numerals = {};
+function numeral(n) {
+  if (numerals[n]) return numerals[n];
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  g.beginPath();
+  g.arc(32, 32, 27, 0, 7);
+  g.fillStyle = n === 1 ? '#c92f35' : '#1d2128';
+  g.fill();
+  g.lineWidth = 5;
+  g.strokeStyle = n === 1 ? '#ffe0a0' : '#e0bc6a';
+  g.stroke();
+  g.fillStyle = '#fff';
+  g.font = '900 40px Cinzel, Georgia, serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(n, 32, 34);
+  numerals[n] = new THREE.CanvasTexture(c);
+  numerals[n].colorSpace = THREE.SRGBColorSpace;
+  return numerals[n];
+}
+
+export class Actors {
+  constructor(stage, fx) {
+    this.stage = stage;
+    this.fx = fx;
+    this.views = new Map();
+    this.flying = [];
+  }
+
+  add(id, make, kind) {
+    const root = make();
+    this.stage.scene.add(root);
+    const v = { root, kind, age: 0, wobble: 9, toughness: null };
+    this.views.set(id, v);
+    return v;
+  }
+
+  sync(world, dt, time) {
+    const seen = new Set();
+    const X = (t) => this.stage.x(t);
+    for (const o of world.obstacles.values()) {
+      seen.add(o.id);
+      let v = this.views.get(o.id);
+      if (!v) {
+        const kinds = makeObstacle[o.type];
+        v = this.add(o.id, kinds[o.id % kinds.length], 'obstacle');
+        v.root.position.set(X(o.x), 0, X(o.y));
+        if (o.type === 'tree') v.root.rotation.y = o.id * 1.7;
+      }
+      this.pose(v, dt);
+    }
+    for (const t of world.targets) {
+      seen.add(t.id);
+      let v = this.views.get(t.id);
+      if (!v) {
+        v = this.add(t.id, makeTarget[t.type], 'target');
+        v.root.position.set(X(t.x), 0, X(t.y));
+      }
+      v.root.rotation.y = YAW + Math.sin(time * 1.6 + t.id) * 0.18;
+      this.pose(v, dt);
+    }
+    for (const c of world.coins) {
+      seen.add(c.id);
+      let v = this.views.get(c.id);
+      if (!v) {
+        v = this.add(c.id, makeCoins, 'coins');
+        v.root.position.set(X(c.x), 0, X(c.y));
+      }
+      this.pose(v, dt, 0.85 + Math.min(0.5, c.amount * 0.015));
+      v.root.position.y = 0.05 + Math.abs(Math.sin(time * 3 + c.id)) * 0.1;
+      v.root.rotation.y = time * 1.5 + c.id;
+      v.root.visible = c.left > 3 || Math.sin(time * 22) > -0.2;
+    }
+    for (const b of world.bottles) {
+      seen.add(b.id);
+      const v = this.views.get(b.id) || this.add(b.id, makeDrink[b.type], 'drink');
+      this.pose(v, dt, 1.15);
+      // Beside the coins the same enemy dropped, not inside them.
+      v.root.position.set(X(b.x) - 0.24, 0.12 + Math.sin(time * 3.4 + b.id) * 0.08, X(b.y) + 0.24);
+      v.root.rotation.set(0, YAW + Math.sin(time * 1.4) * 0.5, 0.12);
+      v.root.visible = b.left > 3 || Math.sin(time * 22) > -0.2;
+      this.fx.glint(v.root.position.x, v.root.position.z, dt);
+    }
+    for (const f of world.fires) this.fx.flame(X(f.x), X(f.y), dt);
+    for (const b of world.bombs) {
+      seen.add(b.id);
+      const v = this.views.get(b.id) || this.add(b.id, makeExplosive[b.type], 'bomb');
+      const def = EXPLOSIVES[b.type];
+      if (b.state === 'flying') {
+        const k = 1 - Math.max(0, b.timer) / FLIGHT_TIME;
+        v.root.position.set(
+          X(b.fromX + (b.x - b.fromX) * k),
+          (1 - k) * 1.1 + Math.sin(k * Math.PI) * 1.5,
+          X(b.fromY + (b.y - b.fromY) * k),
+        );
+        v.root.rotation.set(k * 6.28, YAW, 0);
+        v.age = 1;
+        continue;
+      }
+      v.root.rotation.set(0, YAW, 0);
+      v.root.position.set(X(b.x), 0, X(b.y));
+      let white = false;
+      if (b.state === 'triggered') {
+        white = Math.sin(time * 70) > -0.3;
+        const k = 1 - Math.min(1, b.timer / (CHAIN_DELAY * 1.5));
+        this.pose(v, dt, 1.1 + k * 0.35);
+      } else {
+        // Throbs on the turn it will go off.
+        const due = b.fuse !== null && b.fuse <= 1;
+        const pulse = due ? (1 - ((time * 1.8) % 1)) ** 3 * 0.16 : 0;
+        white = due && (time * 1.8) % 1 < 0.12;
+        this.badge(v, b.fuse);
+        this.pose(v, dt, 1 + pulse);
+        if (def.fuse) this.fx.fuse(v.root.position.x, 0.72, v.root.position.z, dt);
+      }
+      v.root.userData.body.material = white ? flashMat : toonMat;
+    }
+    for (const [id, v] of this.views) {
+      if (seen.has(id)) continue;
+      this.stage.scene.remove(v.root);
+      this.views.delete(id);
+    }
+    this.flying = this.flying.filter((f) => this.fly(f, dt));
+  }
+
+  // Pop in when new, wobble when hit.
+  pose(v, dt, scale = 1) {
+    v.age += dt;
+    v.wobble += dt;
+    const grow = v.age < 0.35 ? Math.max(0.01, backOut(v.age / 0.35)) : 1;
+    const w = v.wobble < 0.5 ? Math.sin(v.wobble * 38) * (0.5 - v.wobble) * 0.6 : 0;
+    v.root.scale.set(scale * grow * (1 - w * 0.4), scale * grow * (1 + w * 0.4), scale * grow * (1 - w * 0.4));
+    v.root.rotation.z = w;
+  }
+
+  // The number of turns left, floating above a lit bomb.
+  badge(v, n) {
+    if (n === null) return;
+    if (!v.badge) {
+      v.badge = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true }));
+      v.badge.position.y = 1.15;
+      v.badge.scale.setScalar(0.62);
+      v.badge.renderOrder = 8;
+      v.root.add(v.badge);
+    }
+    v.badge.visible = n > 0;
+    if (n > 0) v.badge.material.map = numeral(n);
+  }
+
+  clear() {
+    for (const v of [...this.views.values(), ...this.flying]) this.stage.scene.remove(v.root);
+    this.views.clear();
+    this.flying = [];
+  }
+
+  skipIntro() { for (const v of this.views.values()) v.age = 1; }
+  wobble(id) { const v = this.views.get(id); if (v) v.wobble = 0; }
+
+  // Send a beaten dummy sailing off in a cartoon arc.
+  launch(target, from) {
+    const v = this.views.get(target.id);
+    if (!v) return;
+    this.views.delete(target.id);
+    let dx = target.x - from.x;
+    let dz = target.y - from.y;
+    if (!dx && !dz) { dx = Math.random() - 0.5; dz = Math.random() - 0.5; }
+    const n = Math.hypot(dx, dz) || 1;
+    const speed = 3 + Math.random() * 2.5;
+    this.flying.push({
+      root: v.root, t: 0,
+      v: new THREE.Vector3((dx / n) * speed, 9 + Math.random() * 4, (dz / n) * speed),
+      spin: new THREE.Vector3(Math.random() * 14 - 7, Math.random() * 8 - 4, Math.random() * 14 - 7),
+    });
+  }
+
+  fly(f, dt) {
+    f.t += dt;
+    f.v.y -= 20 * dt;
+    f.root.position.addScaledVector(f.v, dt);
+    f.root.rotation.x += f.spin.x * dt;
+    f.root.rotation.y += f.spin.y * dt;
+    f.root.rotation.z += f.spin.z * dt;
+    f.root.scale.setScalar(Math.max(0.01, 1 - Math.max(0, f.t - 0.6) * 1.6));
+    if (f.t < 1.15 && f.root.position.y > -0.5) return true;
+    this.stage.scene.remove(f.root);
+    return false;
+  }
+}

@@ -1,0 +1,32 @@
+# GobBoom!
+
+You are a goblin with too many explosives. See [DESIGN.md](DESIGN.md) for the full plan.
+
+The game is turn-based: throw a bomb if you like, then move one tile. Then bombs and enemies take their turn.
+
+**Now playable:** build steps 1 to 3. Play Clear 'Em Out or Last Goblin Standing against knights, dwarves and wizards, with a shop between rounds, six explosives, six drinks and high scores for each mode. You can also practice on dummies.
+
+## Play
+
+    npm install
+    npm run dev
+
+Then open http://localhost:5183.
+
+| Control | Does |
+|---|---|
+| W A S D or arrows | Move one tile, ending your turn |
+| Space | Stay put, ending your turn |
+| Mouse, left click | Aim, throw (before you move) |
+| 1–6 or wheel | Switch explosive |
+| M | Sound on/off |
+
+## Find your way around
+
+- `src/data/tuning.js`: every number worth changing (fuses, warnings, reach, power, waits, prices, points)
+- `src/data/fields.js`: draws a new battlefield each round
+- `src/data/meadow.js`: the practice map, drawn in letters
+- `src/sim/`: the rules, with no graphics (`world.js`, and `enemies.js` for enemies and waves)
+- `audio/music/music.mp3`: the music; replace the file to change it
+- `src/view/`: models, explosions, sound, camera and on-screen display
+- `npm test`: checks the rules

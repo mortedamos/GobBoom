@@ -1,0 +1,243 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { World } from '../src/sim/world.js';
+import { makeField } from '../src/data/fields.js';
+import { COIN_TURNS, HEARTS, THROWABLE } from '../src/data/tuning.js';
+import { hush, of, randomizer, settle, turn, turns } from './play.js';
+
+// A fight with no waves, and enemies placed by hand, ready to act.
+const fight = (map, ...foes) => {
+  const w = new World(map, { mode: 'clear', random: () => 0.5 });
+  hush(w);
+  const list = foes.map(([type, x, y]) => { const e = w.foes.spawn(type, x, y); w.foes.set(e, 'wait'); return e; });
+  w.drain();
+  return [w, ...list];
+};
+const boom = (w, type, x, y) => w.detonate({ id: 0, type, x, y, chain: null });
+
+test('a knight gives one turn of warning, then costs two hearts', () => {
+  const [w, k] = fight(['G.......'], ['knight', 6, 0]);
+  assert.equal(of(turn(w), 'charge').length, 0);
+  assert.equal(k.state, 'windup');
+  const [threat] = w.foes.threats();
+  assert.equal(threat.tiles.length, 6);
+  assert.ok(threat.now);
+  assert.equal(of(turn(w), 'charge').length, 1);
+  assert.equal(w.hearts, HEARTS - 2);
+});
+
+test('stepping aside dodges the charge, and a wall stuns the knight', () => {
+  const [w, k] = fight(['W.G....', '.......'], ['knight', 6, 0]);
+  turn(w);
+  turn(w, [0, 1]);
+  assert.equal(w.hearts, HEARTS);
+  assert.equal(k.state, 'stunned');
+  assert.equal(k.x, 1);
+  // Long enough to be caught by a Gob Bomb thrown now.
+  w.throwNow('gob', 1, 0);
+  assert.equal(of(turns(w, 2), 'enemyHit').length, 1);
+});
+
+test('a knight baited into a barrel blows itself up, and you get the points', () => {
+  const [w] = fight(['G.K....', '.......', '.......'], ['knight', 6, 0]);
+  const e = turns(w, 2);
+  assert.equal(of(e, 'crash').length, 1);
+  assert.equal(of(e, 'enemyDown').length, 1);
+  assert.equal(w.score, 100);
+  assert.equal(w.hearts, HEARTS);
+});
+
+test('a dwarf aims for two turns, then its shot costs one heart', () => {
+  const [w] = fight(['G......'], ['dwarf', 5, 0]);
+  turn(w);
+  assert.equal(w.foes.threats()[0].now, false);
+  assert.equal(of(turn(w), 'shot').length, 0);
+  assert.equal(w.foes.threats()[0].now, true);
+  assert.equal(of(turn(w), 'shot').length, 1);
+  assert.equal(w.hearts, HEARTS - 1);
+});
+
+test('musket balls stop at walls and set off the first explosive they hit', () => {
+  const [w, d] = fight(['G..K....', '........'], ['dwarf', 7, 0]);
+  const e = turns(w, 3);
+  assert.equal(of(e, 'explode').length, 1);
+  assert.equal(w.hearts, HEARTS);
+  assert.ok(d.health > 0);
+  const [v] = fight(['G.W....'], ['dwarf', 5, 0]);
+  assert.equal(of(turns(v, 6), 'windup').length, 0);
+});
+
+test('a wizard marks 3x3 off to one side, burns it two turns later, and teleports', () => {
+  const map = ['...........', '...........', '..G........', '..K........', '...........', '...........'];
+  const [w, z] = fight(map, ['wizard', 8, 1]);
+  assert.equal(of(turns(w, 2), 'fireball').length, 0);
+  assert.equal(w.foes.threats()[0].tiles.length, 9);
+  assert.notDeepEqual(z.mark, { x: 2, y: 2 });
+  z.mark = { x: 2, y: 3 };
+  const e = turn(w);
+  assert.equal(of(e, 'fireball').length, 1);
+  assert.equal(of(e, 'explode').length, 1);
+  assert.equal(w.hearts, HEARTS - 1);     // hurt at most once a turn
+  assert.equal(of(turns(w, 2), 'blink').length, 1);
+  assert.ok(w.foes.distance(z.x, z.y) >= 4);
+});
+
+test('one step the right way always leaves a fireball, wherever it is aimed', () => {
+  for (let r = 0.01; r < 1; r += 0.06) {
+    const [w, z] = fight(['..........', '.G........', '..........', '..........'], ['wizard', 8, 0]);
+    w.random = () => r;
+    turn(w);
+    const away = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => w.canEnter(1 + dx, 1 + dy)
+      && Math.max(Math.abs(1 + dx - z.mark.x), Math.abs(1 + dy - z.mark.y)) > 1);
+    assert.ok(away, JSON.stringify(z.mark));
+    const e = [...turn(w), ...turn(w, away)];
+    assert.equal(of(e, 'fireball').length, 1);
+    assert.equal(w.hearts, HEARTS);
+  }
+});
+
+test('a Firework stuns enemies for a few turns without hurting anyone', () => {
+  const [w, d] = fight(['G......', '.......', '.......'], ['dwarf', 5, 0]);
+  w.unlocked.push('firework'); w.ammo.firework = 1;
+  turn(w);
+  assert.equal(d.state, 'windup');
+  assert.ok(w.throwNow('firework', 4, 1));
+  const e = turns(w, 4);
+  assert.equal(of(e, 'dazzled').length, 1);
+  assert.equal(of(e, 'shot').length, 0);
+  assert.equal(w.hearts, HEARTS);
+  assert.equal(d.health, 2);
+});
+
+test('a Firepot burns for three turns, hurting enemies and lighting barrels', () => {
+  const [w, d] = fight(['G........', '.........', '.........'], ['dwarf', 7, 1]);
+  w.foes.dazzle(7, 1, 9);
+  boom(w, 'fire', 6, 1);
+  assert.equal(d.health, 1);
+  assert.equal(w.fires.length, 9);
+  const e = turn(w);
+  assert.equal(of(e, 'enemyDown').length, 1);
+  assert.equal(w.score, 120);
+  w.place('bomb', 'keg', 6, 1);
+  assert.equal(of(turn(w), 'explode').length, 1);
+  turn(w);
+  assert.equal(w.fires.length, 0);
+});
+
+test('bombs cannot land on an enemy', () => {
+  const [w] = fight(['G........', '.........'], ['dwarf', 5, 0]);
+  for (const id of ['gob', 'barrel']) {
+    const a = w.aim(id, 5, 0);
+    assert.ok(a && !(a.x === 5 && a.y === 0));
+    assert.equal(Math.abs(a.x - 5) + Math.abs(a.y), 1);
+  }
+});
+
+test('a bomb thrown as a dwarf starts aiming goes off before it fires', () => {
+  const [w, d] = fight(['G......', '.......'], ['dwarf', 4, 0]);
+  turn(w);
+  assert.equal(d.state, 'windup');
+  w.throwNow('gob', 4, 1);
+  const e = turns(w, 2);
+  assert.equal(of(e, 'enemyHit').length, 1);
+  assert.equal(of(e, 'shot').length, 0);
+  assert.equal(d.health, 1);
+});
+
+test('enemies go around obstacles to reach a line of attack', () => {
+  const [w, k] = fight(['G.W....', '..W....', '.......'], ['knight', 6, 0]);
+  const e = turns(w, 12);
+  assert.ok(of(e, 'charge').length >= 1);
+  assert.ok(k.x < 6 || k.y > 0);
+});
+
+test('an enemy walks at most one tile a turn', () => {
+  const [w, k] = fight(['G.........', '..........', '..........', '..........'], ['knight', 8, 3]);
+  let [x, y] = [k.x, k.y];
+  for (let i = 0; i < 2; i++) {
+    turn(w);
+    assert.ok(Math.abs(k.x - x) + Math.abs(k.y - y) <= 1);
+    [x, y] = [k.x, k.y];
+  }
+});
+
+test('coins wait for the chain to end, grow with it, and fade away', () => {
+  const [w] = fight(['G....K.K..', '..........'], ['wizard', 6, 1]);
+  boom(w, 'gob', 5, 1);
+  assert.equal(w.coins[0].ready, false);
+  settle(w);
+  assert.equal(w.coins[0].amount, Math.round(15 * 1.1));   // keg one tile up: x2
+  assert.equal(w.gold, 0);
+  Object.assign(w.goblin, { x: 6, y: 1, fromX: 6, fromY: 1, mode: 'idle' });
+  settle(w);
+  assert.equal(w.gold, 17);
+  const [v] = fight(['G......'], ['wizard', 6, 0]);
+  boom(v, 'gob', 6, 0);
+  turns(v, COIN_TURNS - 1);
+  assert.equal(v.coins.length, 1);
+  turn(v);
+  assert.equal(v.coins.length, 0);
+});
+
+test('your own blast costs one heart however strong, and none in practice', () => {
+  const [w] = fight(['..G.....']);
+  boom(w, 'barrel', 1, 0);
+  assert.equal(w.hearts, HEARTS - 1);
+  const p = new World(['..G.....']);
+  boom(p, 'barrel', 1, 0);
+  assert.equal(p.hearts, HEARTS);
+  assert.equal(p.goblin.mode, 'fling');
+});
+
+test('losing the last heart ends the run and stops the controls', () => {
+  const [w] = fight(['..G.....']);
+  w.hearts = 1;
+  boom(w, 'gob', 1, 0);
+  assert.ok(w.over);
+  const at = w.goblin.x;
+  w.press([1, 0]); settle(w);
+  for (let i = 0; i < 200; i++) w.update(1 / 60);
+  assert.equal(w.goblin.x, at);
+  assert.equal(w.throwNow('gob', 5, 0), false);
+});
+
+test('enemies are on the field from the first moment, and later waves give a warning', () => {
+  for (const mode of ['clear', 'survival']) {
+    const w = new World(makeField, { mode });
+    assert.equal(w.foes.list.length, 2, mode);
+    assert.ok(w.foes.list.every((f) => f.state === 'wait' && w.foes.distance(f.x, f.y) >= 4));
+  }
+  const w = new World(makeField, { mode: 'clear' });
+  w.drain();
+  w.foes.list = []; w.foes.queue = [];
+  const e = turn(w);
+  assert.equal(of(e, 'wave')[0].wave, 2);
+  assert.ok(w.foes.list.length && w.foes.list.every((f) => f.state === 'arrive'));
+});
+
+test('three thousand turns of random fighting never break the rules', () => {
+  const { random, pick } = randomizer(99);
+  const types = THROWABLE;
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], null];
+  let runs = 0; let top = 0; const downs = {};
+  let w = null;
+  for (let i = 0; i < 3000; i++) {
+    if (w?.phase === 'shop') { w.buy(types[pick(6)]); w.nextRound(); }
+    if (!w || w.over) { w = new World(makeField, { mode: 'clear', random }); runs++; }
+    const f = w.foes.list[pick(w.foes.list.length)];
+    if (pick(4)) w.throwNow(types[pick(6)], f ? f.x : pick(15), f ? f.y : pick(15));
+    for (const e of turn(w, dirs[pick(5)])) if (e.type === 'enemyDown') downs[e.enemy.type] = (downs[e.enemy.type] || 0) + 1;
+    top = Math.max(top, w.foes.wave);
+    const spots = new Set();
+    for (const e of w.foes.list) {
+      assert.ok(w.inBounds(e.x, e.y) && !w.obstacleAt(e.x, e.y), `${e.type} inside something`);
+      assert.ok(!spots.has(`${e.x},${e.y}`), 'two enemies on one tile');
+      spots.add(`${e.x},${e.y}`);
+    }
+    const g = w.goblin;
+    assert.ok(w.inBounds(g.x, g.y) && !w.obstacleAt(g.x, g.y));
+    assert.ok(w.hearts >= 0);
+  }
+  assert.ok(downs.knight && downs.dwarf && downs.wizard, JSON.stringify(downs));
+  console.log(`runs ${runs}, top wave ${top}, downs ${JSON.stringify(downs)}`);
+});

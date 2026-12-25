@@ -1,0 +1,264 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { World } from '../src/sim/world.js';
+import { makeField } from '../src/data/fields.js';
+import { MEADOW } from '../src/data/meadow.js';
+import { THROWABLE, THROW_RANGE } from '../src/data/tuning.js';
+import { hush, of, randomizer, settle, turn, turns } from './play.js';
+
+const toss = (w, type, x, y) => w.throwNow(type, x, y);
+
+test('the meadow is 12 by 12 and has one goblin', () => {
+  const w = new World(MEADOW);
+  assert.deepEqual([w.w, w.h], [12, 12]);
+  assert.equal(MEADOW.join('').split('G').length, 2);
+});
+
+test('fields come in many shapes, about as big as 12 by 12, with every tile reachable', () => {
+  const { random } = randomizer(11);
+  const shapes = new Set();
+  let last = null; let kegs = 0;
+  for (let i = 0; i < 400; i++) {
+    const f = makeField(random, last);
+    const [w, h] = [f[0].length, f.length];
+    assert.ok(f.every((row) => row.length === w));
+    assert.ok(w >= 9 && w <= 15 && h >= 9 && h <= 15 && w * h >= 120 && w * h <= 156, `${w}x${h}`);
+    if (last) assert.ok(w !== last[0].length || h !== last.length, 'same shape twice running');
+    const text = f.join('');
+    assert.equal(text.split('G').length, 2);
+    kegs += text.split('K').length - 1;
+    const world = new World(f);
+    const { x, y } = world.goblin;
+    const seen = new Set([`${x},${y}`]);
+    const edge = [[x, y]];
+    while (edge.length) {
+      const [a, b] = edge.pop();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const k = `${a + dx},${b + dy}`;
+        if (!seen.has(k) && world.canEnter(a + dx, b + dy)) { seen.add(k); edge.push([a + dx, b + dy]); }
+      }
+    }
+    assert.equal(seen.size, text.replace(/[^.G]/g, '').length);
+    shapes.add(`${w}x${h}`);
+    last = f;
+  }
+  assert.ok(shapes.size > 10);
+  assert.ok(kegs / 400 >= 5, `${kegs / 400} kegs a field`);
+});
+
+test('every round gets a new field', () => {
+  const { random } = randomizer(5);
+  const w = new World(makeField, { mode: 'clear', random });
+  const first = w.map;
+  w.endRound(); settle(w); w.nextRound();
+  assert.notDeepEqual(w.map, first);
+  assert.equal(w.w, w.map[0].length);
+});
+
+test('a turn is one throw, if you want it, and one tile', () => {
+  const w = new World(['G.........']);
+  assert.ok(toss(w, 'gob', 5, 0));
+  assert.equal(toss(w, 'gob', 4, 0), false);      // one throw a turn
+  turn(w, [1, 0]);
+  assert.deepEqual([w.goblin.x, w.turn], [1, 2]);
+  turn(w, [1, 0]);                                // throwing is optional
+  assert.deepEqual([w.goblin.x, w.turn], [2, 3]);
+  turn(w);                                        // so is moving
+  assert.deepEqual([w.goblin.x, w.turn], [2, 4]);
+  assert.ok(toss(w, 'gob', 5, 0));
+});
+
+test('nothing happens while the player thinks', () => {
+  const w = new World(['G......K..']);
+  toss(w, 'gob', 5, 0);
+  const e = [];
+  for (let i = 0; i < 6000; i++) { w.update(1 / 60); e.push(...w.drain()); }
+  assert.equal(of(e, 'explode').length, 0);
+  assert.equal(w.turn, 1);
+});
+
+test('keys pressed early in the enemy turn are not saved up', () => {
+  const w = new World(['G.....', '......']);
+  w.press([1, 0]); w.update(1 / 60);
+  w.press([1, 0]); settle(w);
+  assert.equal(w.goblin.x, 1);
+});
+
+test('obstacles, dummies and barrels block hops; bombs do not', () => {
+  for (const c of 'TCWKdD') {
+    const w = new World([`G${c}.`]);
+    turn(w, [1, 0]);
+    assert.equal(w.goblin.x, 0, c);
+    assert.equal(w.turn, 1);                      // and a blocked move costs nothing
+  }
+  const w = new World(['G..']);
+  toss(w, 'gob', 1, 0); turn(w, [1, 0]);
+  assert.equal(w.goblin.x, 1);
+  const v = new World(['G..']);
+  toss(v, 'barrel', 1, 0); v.press([1, 0]); v.update(1 / 60);
+  assert.equal(v.goblin.x, 0);                    // not even while it is in the air
+});
+
+test('a Gob Bomb goes off at the end of the next turn, in a plus', () => {
+  const w = new World(['.......', '.......', '.......', 'G......']);
+  toss(w, 'gob', 4, 1);
+  assert.equal(of(turn(w), 'explode').length, 0);
+  const [boom] = of(turn(w), 'explode');
+  assert.equal(boom.tiles.length, 5);
+});
+
+test('aim stays in range and slides back off occupied tiles', () => {
+  const w = new World(['G...T...........']);
+  assert.equal(w.aim('barrel', 15, 0).x, THROW_RANGE);
+  assert.equal(w.aim('gob', 15, 0).x, THROW_RANGE - 1);     // Gob Bombs fall a tile shorter
+  assert.equal(w.aim('gob', 4, 0).x, 5);                    // the far side of the tree is safer
+  assert.deepEqual([w.aim('barrel', 0, 0).x, w.aim('barrel', 0, 0).y], [1, 0]);
+  assert.deepEqual(w.aim('rocket', 9, 0).dir, [1, 0]);
+});
+
+test('strong blasts pass through what they break; weak ones crack it and stop', () => {
+  const w = new World(['GTd....']);               // rocket power 2, tree 2
+  let e = [];
+  toss(w, 'rocket', 5, 0); e = w.drain();
+  assert.equal(of(e, 'obstacleBroken').length, 1);
+  assert.equal(of(e, 'targetDown').length, 1);
+  const v = new World(['GWd....']);               // wall 3
+  toss(v, 'rocket', 5, 0); e = v.drain();
+  assert.equal(of(e, 'obstacleCracked').length, 1);
+  assert.equal(of(e, 'targetDown').length, 0);
+  assert.equal(v.obstacleAt(1, 0).toughness, 1);
+  turns(v, 3); toss(v, 'rocket', 5, 0);
+  assert.equal(of(v.drain(), 'targetDown').length, 1);
+});
+
+test('barrels wait for ever until something sets them off', () => {
+  const w = new World(['G.....']);
+  toss(w, 'barrel', 4, 0);
+  assert.equal(of(turns(w, 20), 'explode').length, 0);
+  assert.equal(w.bombAt(4, 0).state, 'armed');
+});
+
+test('a chain counts every blast and multiplies the whole pot at the end', () => {
+  // Pot: 3 straw dummies. (The rocket stops short of the tree.)
+  const w = new World([
+    '......dd.....',
+    'G...K.K.K.T..',
+    '.......d.....',
+  ]);
+  // kegs are 2 apart, so put barrels between them to carry the chain
+  toss(w, 'barrel', 5, 1); turn(w);
+  toss(w, 'rocket', 9, 1);
+  const e = settle(w);
+  const booms = of(e, 'explode');
+  const [end] = of(e, 'chainEnd');
+  assert.equal(of(e, 'chainEnd').length, 1);
+  assert.equal(end.count, booms.length);
+  assert.deepEqual(booms.map((b) => b.count), booms.map((_, i) => i + 1));
+  assert.equal(end.pot, 300);
+  assert.equal(end.total, end.pot * end.count);
+  assert.equal(w.score, end.total);
+});
+
+test('chained blasts are spaced out, not simultaneous', () => {
+  const w = new World(['GKKKK..']);
+  toss(w, 'gob', 0, 0); turn(w); w.stay();
+  let t = 0; const at = [];
+  while (t < 3) { w.update(1 / 240); t += 1 / 240; for (const x of w.drain()) if (x.type === 'explode') at.push(t); }
+  assert.equal(at.length, 5);
+  for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] > 0.1);
+});
+
+test('explosives caught by the same blast still go off one after another', () => {
+  const w = new World(['.KKK.....', '.KKK.....', 'G........']);
+  toss(w, 'gob', 0, 1); turn(w); w.stay();
+  let t = 0; const at = [];
+  while (t < 4) { w.update(1 / 240); t += 1 / 240; for (const x of w.drain()) if (x.type === 'explode') at.push(t); }
+  assert.equal(at.length, 7);
+  for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] > 0.08, at.join(' '));
+});
+
+test('an explosive hit twice counts once, and separate chains stay separate', () => {
+  const w = new World(['.KKK.....', '.KKK.....', 'G.......K']);
+  toss(w, 'gob', 0, 1);
+  const e = turns(w, 2);
+  assert.equal(of(e, 'explode').length, 7);
+  assert.equal(of(e, 'chainEnd').length, 1);
+  assert.equal(of(e, 'chainEnd')[0].count, 7);
+  assert.equal(w.liveChains.size, 0);
+});
+
+test('bombs due on the same turn join one chain if they can reach each other', () => {
+  const w = new World(['G........', '.........']);
+  w.throws = 2; w.ammo.gob = 2;
+  toss(w, 'gob', 4, 0); settle(w); toss(w, 'gob', 5, 0);
+  const e = turns(w, 2);
+  assert.equal(of(e, 'chainEnd').length, 1);
+  assert.equal(of(e, 'chainEnd')[0].count, 2);
+});
+
+test('your own blast flings you up to two tiles, once per chain', () => {
+  const w = new World(['..G.....', '........']);
+  w.goblin.face = [-1, 0];
+  toss(w, 'gob', 2, 0);
+  const e = turns(w, 2);
+  assert.equal(of(e, 'fling').length, 1);
+  assert.equal(w.goblin.x, 4);
+  const v = new World(['KGT']);
+  toss(v, 'gob', 1, 0);
+  assert.equal(of(turns(v, 2), 'fling').length, 1);
+  assert.equal(v.goblin.x, 1);
+});
+
+test('things grow back, but never on top of the goblin', () => {
+  const w = new World(['Gd..']);
+  toss(w, 'rocket', 3, 0); w.drain();
+  turn(w, [1, 0]); turns(w, 6);
+  assert.equal(w.targets.length, 0);
+  turn(w, [1, 0]);
+  assert.equal(w.targets.length, 1);
+});
+
+test('each explosive comes back after its own number of turns', () => {
+  for (const mode of ['practice', 'survival']) {
+    for (const [id, every] of [['gob', 2], ['cross', 3], ['barrel', 2], ['firework', 5]]) {
+      const w = new World(['G.........', ...Array(11).fill('..........')], { mode });
+      hush(w);
+      w.unlocked = [...THROWABLE]; w.ammo[id] = 1;
+      const threw = [];
+      for (let i = 0; i < 10; i++) { threw.push(toss(w, id, 5, 5)); w.bombs = w.bombs.filter((b) => b.state === 'flying'); settle(w); w.bombs = []; turn(w); }
+      assert.deepEqual(threw, threw.map((_, i) => i % every === 0), `${id} in ${mode}`);
+      assert.ok(w.ammo[id] <= 1);
+    }
+  }
+});
+
+test('kegs come back somewhere new', () => {
+  const { random } = randomizer(3);
+  const w = new World(['G.........', '..........', '.......K..', '..........'], { random });
+  const spots = new Set();
+  for (let i = 0; i < 5; i++) {
+    const k = w.bombs.find((b) => b.type === 'keg');
+    spots.add(`${k.x},${k.y}`);
+    w.detonate(k); settle(w);
+    turns(w, 6);
+    w.goblin.x = w.goblin.fromX = 0;
+    assert.equal(w.bombs.filter((b) => b.type === 'keg').length, 1);
+  }
+  assert.ok(spots.size >= 3, [...spots].join(' '));
+});
+
+test('two thousand turns of random mayhem never break the rules', () => {
+  const w = new World(MEADOW);
+  const { pick } = randomizer(7);
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], null];
+  let score = 0; let best = 0;
+  for (let i = 0; i < 2000; i++) {
+    if (pick(3)) toss(w, THROWABLE[pick(6)], pick(12), pick(12));
+    for (const e of turn(w, dirs[pick(5)])) if (e.type === 'chainEnd') { score += e.total; best = Math.max(best, e.count); }
+    const g = w.goblin;
+    assert.ok(w.inBounds(g.x, g.y) && !w.obstacleAt(g.x, g.y) && !w.targetAt(g.x, g.y));
+    assert.equal(w.liveChains.size, 0);
+  }
+  assert.equal(w.score, score);
+  assert.ok(best >= 5, `best chain ${best}`);
+});

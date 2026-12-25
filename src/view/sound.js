@@ -1,0 +1,252 @@
+// Explosions, enemies and the shop use recordings from Kingdom Marches; the
+// rest is made from oscillators and noise. Replace audio/music/music.mp3 to change the music.
+import musicUrl from '../../audio/music/music.mp3?url';
+
+// Recordings, grouped by the start of the file name: big_1 and big_2 are "big".
+const FILES = {
+  ...import.meta.glob('../assets/booms/*.mp3', { query: '?url', import: 'default', eager: true }),
+  ...import.meta.glob('../assets/sfx/*.mp3', { query: '?url', import: 'default', eager: true }),
+};
+const CLIPS = {};
+for (const [path, url] of Object.entries(FILES)) (CLIPS[path.match(/([a-z]+)_\d+\.mp3$/)[1]] ||= []).push(url);
+const MAX_BOOMS = 10;                  // recordings ringing at once; older ones fade out
+
+const MUSIC_LEVEL = 0.3;
+const SCALE = [0, 2, 4, 7, 9];         // a pentatonic scale: chains always sound in tune
+const note = (step) => 220 * 2 ** ((SCALE[step % 5] + 12 * Math.floor(step / 5)) / 12);
+
+export class Sound {
+  constructor() { this.ctx = null; this.muted = false; this.recentBooms = []; this.clips = {}; this.ringing = []; }
+
+  // Browsers only allow sound after a click or key press.
+  start() {
+    if (this.ctx) { this.ctx.resume(); return; }
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const c = this.ctx = new Ctx();
+    this.master = c.createGain();
+    this.master.gain.value = this.muted ? 0 : 0.75;
+    const limit = c.createDynamicsCompressor();
+    Object.assign(limit.threshold, { value: -16 });
+    limit.ratio.value = 9;
+    limit.attack.value = 0.002;
+    limit.release.value = 0.16;
+    this.master.connect(limit).connect(c.destination);
+
+    this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+    const n = this.noise.getChannelData(0);
+    for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
+
+    // A short outdoor echo for the booms.
+    const tail = c.createBuffer(2, c.sampleRate * 1.3, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = tail.getChannelData(ch);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3.5;
+    }
+    this.echo = c.createConvolver();
+    this.echo.buffer = tail;
+    const wet = c.createGain();
+    wet.gain.value = 0.3;
+    this.echo.connect(wet).connect(this.master);
+
+    // Music has its own path, so booms don't squash it, and dips under them.
+    this.music = c.createGain();
+    this.music.gain.value = this.muted ? 0 : MUSIC_LEVEL;
+    this.dip = c.createGain();
+    this.music.connect(this.dip).connect(c.destination);
+    this.playMusic();
+    this.loadBooms();
+
+    // Fuse fizz runs all the time and is faded up while something is lit.
+    this.fizz = c.createGain();
+    this.fizz.gain.value = 0;
+    const src = c.createBufferSource();
+    src.buffer = this.noise;
+    src.loop = true;
+    const band = c.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 6200;
+    band.Q.value = 0.8;
+    src.connect(band).connect(this.fizz).connect(this.master);
+    src.start();
+  }
+
+  // The game carries on happily if the track is missing.
+  async playMusic() {
+    try {
+      const reply = await fetch(musicUrl);
+      const buffer = await this.ctx.decodeAudioData(await reply.arrayBuffer());
+      const src = this.ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      src.connect(this.music);
+      src.start();
+      this.track = src;
+    } catch (error) { console.warn('No music:', error.message); }
+  }
+
+  loadBooms() {
+    for (const [kind, urls] of Object.entries(CLIPS)) {
+      this.clips[kind] = [];
+      for (const url of urls) {
+        fetch(url).then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b)).then((buffer) => {
+          // Skip the silence at the front, and level the clips to one loudness.
+          const d = buffer.getChannelData(0);
+          let start = 0;
+          while (start < d.length && Math.abs(d[start]) < 0.04) start++;
+          const n = Math.min(d.length - start, buffer.sampleRate * 0.5);
+          let sum = 0;
+          for (let i = start; i < start + n; i++) sum += d[i] ** 2;
+          this.clips[kind].push({ buffer, start: start / buffer.sampleRate, level: 0.3 / Math.max(0.05, Math.sqrt(sum / n)) });
+        }).catch((error) => console.warn('No boom:', error.message));
+      }
+    }
+  }
+
+  // Plays a recording; false if none has loaded, so the caller can fall back.
+  // length: seconds before it fades out.
+  clip(kind, gain, rate = 1, length = 0) {
+    if (!this.ctx) return true;
+    const list = this.clips[kind];
+    if (!list?.length) return false;
+    const c = this.ctx;
+    const now = c.currentTime;
+    const { buffer, start, level } = list[Math.floor(Math.random() * list.length)];
+    const src = c.createBufferSource();
+    src.buffer = buffer;
+    src.playbackRate.value = rate * (0.94 + Math.random() * 0.12);
+    const g = c.createGain();
+    g.gain.value = gain * level;
+    src.connect(g).connect(this.master);
+    src.start(now, start);
+    const voice = { src, g };
+    if (length) { g.gain.setTargetAtTime(0, now + length, 0.12); src.stop(now + length + 0.7); }
+    this.ringing.push(voice);
+    src.onended = () => { this.ringing = this.ringing.filter((v) => v !== voice); };
+    if (this.ringing.length > MAX_BOOMS) {
+      const old = this.ringing.shift();
+      old.g.gain.setTargetAtTime(0, now, 0.06);
+      old.src.stop(now + 0.4);
+    }
+    return true;
+  }
+
+  setMuted(m) {
+    this.muted = m;
+    if (!this.ctx) return;
+    this.master.gain.setTargetAtTime(m ? 0 : 0.75, this.ctx.currentTime, 0.02);
+    this.music.gain.setTargetAtTime(m ? 0 : MUSIC_LEVEL, this.ctx.currentTime, 0.02);
+  }
+
+  env(gain, attack, length, at, echo) {
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.linearRampToValueAtTime(gain, at + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + attack + length);
+    g.connect(this.master);
+    if (echo) g.connect(this.echo);
+    return g;
+  }
+
+  tone(type, f0, f1, gain, length, { delay = 0, attack = 0.004, echo = false } = {}) {
+    if (!this.ctx) return;
+    const at = this.ctx.currentTime + delay;
+    const o = this.ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, at);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), at + length);
+    o.connect(this.env(gain, attack, length, at, echo));
+    o.start(at);
+    o.stop(at + attack + length + 0.05);
+  }
+
+  hiss(filter, f0, f1, gain, length, { delay = 0, attack = 0.002, q = 0.7, echo = false } = {}) {
+    if (!this.ctx) return;
+    const at = this.ctx.currentTime + delay;
+    const s = this.ctx.createBufferSource();
+    s.buffer = this.noise;
+    const f = this.ctx.createBiquadFilter();
+    f.type = filter;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(f0, at);
+    f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), at + length);
+    s.connect(f).connect(this.env(gain, attack, length, at, echo));
+    s.start(at, Math.random());
+    s.stop(at + attack + length + 0.05);
+  }
+
+  // tiles: how many the blast covers. Bigger blasts are louder and deeper.
+  boom(type, count, tiles) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.recentBooms = this.recentBooms.filter((t) => now - t < 0.25);
+    const crowd = 1 / (1 + this.recentBooms.length * 0.35);    // many at once: each a little softer
+    this.recentBooms.push(now);
+    this.dip.gain.cancelScheduledValues(now);
+    this.dip.gain.setTargetAtTime(0.45, now, 0.02);
+    this.dip.gain.setTargetAtTime(1, now + 0.25, 0.35);
+    const size = Math.min(1, tiles / 25);
+    const big = (0.7 + size * 0.65) * crowd;
+    const step = Math.min(count - 1, 19);
+    const heavy = type === 'barrel' || type === 'keg';
+    this.tone('sine', 170 + step * 4, 34, 0.8 * big, 0.35 + size * 0.4);          // thump you feel
+    if (!this.clip(type === 'fire' ? 'fireball' : heavy ? 'big' : 'small', 1.1 * big, 1.15 - size * 0.35)) {
+      this.hiss('highpass', 1800, 900, 0.5 * big, 0.06);
+      this.hiss('lowpass', 2600, 90, 0.95 * big, 0.65, { echo: true });
+    }
+    // The note that climbs as the chain grows.
+    this.tone('triangle', note(step), note(step) * 0.995, 0.26 + step * 0.008, 0.42, { echo: true });
+    this.tone('square', note(step) * 2, note(step) * 2, 0.045, 0.16);
+    if (type === 'rocket') this.tone('sawtooth', 380, 1900, 0.16, 0.2);
+    if (type === 'firework') for (let i = 0; i < 9; i++) this.hiss('highpass', 5200, 2600, 0.22, 0.05, { delay: 0.12 + Math.random() * 0.7, echo: true });
+    if (type === 'cross') this.hiss('bandpass', 5200, 1500, 0.35, 0.28, { q: 3 });
+  }
+
+  hop() { this.tone('sine', 250 + Math.random() * 40, 460, 0.12, 0.08); }
+  thud() { this.tone('sine', 150, 60, 0.3, 0.1); this.hiss('lowpass', 900, 200, 0.12, 0.06); }
+  bump() { this.tone('square', 120, 70, 0.09, 0.09); }
+  toss() { this.hiss('bandpass', 700, 2200, 0.22, 0.17, { attack: 0.05, q: 2 }); }
+  select() { this.tone('triangle', 620, 760, 0.12, 0.05); }
+  nope() { this.tone('square', 170, 130, 0.08, 0.12); }
+  crack() { this.hiss('bandpass', 1600, 700, 0.3, 0.1, { q: 3 }); }
+  smash() { for (let i = 0; i < 4; i++) this.hiss('bandpass', 900 + Math.random() * 1500, 400, 0.24, 0.07, { delay: i * 0.035, q: 5 }); }
+  down() { this.tone('sine', 520, 1250, 0.14, 0.32, { delay: 0.03 }); this.hiss('highpass', 3000, 1200, 0.1, 0.18); }
+  fling() {
+    this.tone('sine', 420, 1500, 0.24, 0.28);
+    this.tone('sine', 1500, 300, 0.22, 0.32, { delay: 0.28 });
+    this.tone('sawtooth', 560, 260, 0.08, 0.22, { delay: 0.02 });
+  }
+  musket() { if (this.clip('musket', 0.6)) return; this.hiss('highpass', 2500, 700, 0.5, 0.09, { echo: true }); this.tone('square', 210, 50, 0.22, 0.12); this.hiss('lowpass', 1500, 200, 0.4, 0.25, { echo: true }); }
+  cock() { this.hiss('bandpass', 2600, 2600, 0.25, 0.03, { q: 6 }); this.hiss('bandpass', 1700, 1700, 0.25, 0.04, { delay: 0.11, q: 6 }); }
+  neigh() { if (this.clip('horse', 0.4, 1, 1.3)) return; for (let i = 0; i < 7; i++) this.tone('sawtooth', 900 - i * 55 + (i % 2) * 160, 760 - i * 60, 0.06, 0.07, { delay: i * 0.055 }); }
+  gallop() { this.tone('sine', 130, 55, 0.26, 0.07); this.hiss('lowpass', 700, 200, 0.12, 0.05); }
+  crash() { if (this.clip('clash', 0.45)) return; for (let i = 0; i < 5; i++) this.tone('square', 500 + Math.random() * 1400, 300, 0.06, 0.18, { delay: i * 0.03, echo: true }); this.hiss('lowpass', 1200, 150, 0.5, 0.2); }
+  cast() { if (this.clip('cast', 0.3, 1, 1.4)) return; for (let i = 0; i < 6; i++) this.tone('sine', 380 * 1.19 ** i, 400 * 1.19 ** i, 0.07, 0.3, { delay: i * 0.09, echo: true }); }
+  fireball() { if (this.ctx && this.clip('fireball', 0.9, 1)) return; this.hiss('lowpass', 1800, 110, 0.7, 0.5, { echo: true }); this.tone('sawtooth', 300, 45, 0.2, 0.4); }
+  blink() { if (this.clip('teleport', 0.4)) return; this.tone('sine', 1300, 300, 0.13, 0.18); this.tone('sine', 300, 1300, 0.13, 0.18, { delay: 0.18 }); }
+  coins() { [0, 0.07, 0.14].forEach((d, i) => this.tone('square', 1320 * 1.26 ** i, 1320 * 1.26 ** i, 0.05, 0.13, { delay: d })); }
+  hurt() { if (this.clip('goblin', 0.5, 1.1)) return; this.tone('sawtooth', 340, 110, 0.22, 0.25); }
+  horn() { this.tone('sawtooth', 220, 220, 0.1, 0.25, { attack: 0.03, echo: true }); this.tone('sawtooth', 330, 330, 0.12, 0.6, { delay: 0.27, attack: 0.03, echo: true }); }
+  kaput() { this.clip('kaput', 0.6, 1.05); [392, 370, 349, 262].forEach((f, i) => this.tone('sawtooth', f, i === 3 ? f * 0.7 : f, 0.12, i === 3 ? 0.9 : 0.24, { delay: 0.5 + i * 0.27, attack: 0.02, echo: true })); }
+  clink() { [1900, 2500].forEach((f, i) => this.tone('sine', f, f * 0.98, 0.1, 0.3, { delay: i * 0.05 })); }
+  gulp() { for (let i = 0; i < 3; i++) this.tone('sine', 170 + i * 25, 420 + i * 40, 0.3, 0.1, { delay: i * 0.14 }); this.tone('triangle', 660, 990, 0.12, 0.3, { delay: 0.45 }); }
+  hiccup() { this.tone('sine', 330, 880, 0.22, 0.07); this.tone('square', 700, 260, 0.05, 0.06, { delay: 0.07 }); }
+  party() { this.clip('party', 0.3, 1, 2.6); [0, 2, 4, 5, 7].forEach((s, i) => this.tone('sawtooth', note(s + 5), note(s + 5), 0.09, i === 4 ? 0.8 : 0.16, { delay: 0.5 + i * 0.11, attack: 0.01, echo: true })); }
+  victory() { [[262, 0], [330, 0.14], [392, 0.28], [523, 0.42]].forEach(([f, d]) => this.tone('sawtooth', f, f, 0.12, d > 0.4 ? 0.8 : 0.14, { delay: d, attack: 0.01, echo: true })); }
+  buy() { if (this.clip('buy', 0.35, 1, 1)) return; this.tone('square', 990, 990, 0.06, 0.07); this.tone('square', 1320, 1320, 0.06, 0.25, { delay: 0.08 }); }
+  crackle() { this.clip('bonfire', 0.4, 1, 1.4); }
+  shop() { this.clip('chest', 0.4); }
+  foeDown(type) { if (!this.clip(type, 0.4)) this.down(); }
+  regrow() { this.tone('sine', 330, 640, 0.05, 0.12); }
+
+  // A coin-like run up the scale; longer chains get more notes.
+  payout(count) {
+    const n = Math.min(3 + count, 14);
+    for (let i = 0; i < n; i++) {
+      this.tone('triangle', note(i + 3) * 2, note(i + 3) * 2, 0.13, 0.2, { delay: i * 0.05, echo: true });
+    }
+    if (count >= 5) [0, 2, 4].forEach((s) => this.tone('sawtooth', note(s + 5), note(s + 5), 0.07, 0.8, { delay: n * 0.05, attack: 0.02, echo: true }));
+  }
+
+  setFizz(lit) { if (this.ctx) this.fizz.gain.setTargetAtTime(Math.min(0.09, lit * 0.035), this.ctx.currentTime, 0.04); }
+}
