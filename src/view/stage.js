@@ -1,9 +1,16 @@
-// The scene, the light, the meadow and the camera.
+// The scene, the light, the field and its surroundings, and the camera.
 import * as THREE from 'three';
-import { makeBush, makeObstacle, makePost, makeRock } from './models.js';
+import { makeBanner } from './banners.js';
+import { groundTexture, LOOKS } from './ground.js';
+import {
+  makeBush, makeGrave, makeLowTower, makeObstacle, makeParapet, makePost, makeRailing, makeRock,
+  makeSnowBush, makeSnowRock, makeTower, makeWindow, obstacleModels,
+} from './models.js';
 
 export const YAW = THREE.MathUtils.degToRad(35);
 export const PITCH = THREE.MathUtils.degToRad(40);
+const TURN = THREE.MathUtils.degToRad(3.5);      // how far the pointer turns the view
+const UP = new THREE.Vector3(0, 1, 0);
 
 
 export function random(seed) {
@@ -11,53 +18,7 @@ export function random(seed) {
   return () => { s = (s * 48271) % 2147483647; return s / 2147483647; };
 }
 
-// The Kingdom Marches plains: flat olive green, pale tile edges, a few small
-// dark tufts and cream petals.
-function paintGrass(w, h, rnd, grid) {
-  const px = 96;
-  const c = document.createElement('canvas');
-  c.width = w * px;
-  c.height = h * px;
-  const g = c.getContext('2d');
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const X = x * px;
-      const Y = y * px;
-      const v = rnd() * 5 - 2.5 + (grid && (x + y) % 2 ? -5 : 0);
-      g.fillStyle = `rgb(${112 + v} ${163 + v} ${72 + v * 0.6})`;
-      g.fillRect(X, Y, px, px);
-      for (let i = 0; i < 7; i++) {            // soft brush mottling
-        g.fillStyle = rnd() > 0.5 ? 'rgba(132,176,84,.16)' : 'rgba(82,132,56,.14)';
-        g.beginPath();
-        g.ellipse(X + 18 + rnd() * 60, Y + 14 + rnd() * 68, 7 + rnd() * 11, 3 + rnd() * 6, rnd() * 3, 0, 7);
-        g.fill();
-      }
-      if (grid) {
-        g.strokeStyle = 'rgba(160,190,118,.55)';
-        g.lineWidth = 2;
-        g.strokeRect(X + 1, Y + 1, px - 2, px - 2);
-      }
-      const n = rnd() < 0.7 ? 1 + Math.floor(rnd() * 2) : 0;
-      for (let i = 0; i < n; i++) {
-        const bx = X + 18 + rnd() * 56;
-        const by = Y + 24 + rnd() * 56;
-        g.fillStyle = rnd() > 0.45 ? '#456632' : '#5b8840';
-        for (const [dx, h] of [[-7, 6], [-3, 11], [1, 13], [5, 9]]) {
-          g.beginPath(); g.moveTo(bx + dx, by); g.lineTo(bx + dx * 1.5 + 1, by - h); g.lineTo(bx + dx + 5, by); g.fill();
-        }
-      }
-      if (rnd() < 0.22) {
-        g.fillStyle = '#e2d5ab';
-        for (let i = 0; i < 3; i++) g.fillRect(X + 14 + rnd() * 66, Y + 14 + rnd() * 66, 4, 4);
-      }
-    }
-  }
-  const map = new THREE.CanvasTexture(c);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 8;
-  return map;
-}
-
+const DROP = 11;                       // from the castle's walls to the ground
 const MAX_SHAKE = 1.5;
 
 export class Stage {
@@ -66,7 +27,7 @@ export class Stage {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x5b8a3c);
+    this.scene.background = new THREE.Color();
     this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
     this.focus = new THREE.Vector3();
     this.zoom = 1;
@@ -77,7 +38,8 @@ export class Stage {
       Math.sin(YAW) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(YAW) * Math.cos(PITCH),
     );
 
-    this.scene.add(new THREE.HemisphereLight(0xfff4e0, 0x8a8fb0, 1.75));
+    this.air = new THREE.HemisphereLight();
+    this.scene.add(this.air);
     const sun = new THREE.DirectionalLight(0xffedcf, 2.1);
     sun.position.set(-9, 16, 7);
     sun.castShadow = true;
@@ -88,14 +50,7 @@ export class Stage {
     this.scene.add(sun, sun.target);
     this.sun = sun;
 
-    const beyond = paintGrass(12, 12, random(23), false);
-    beyond.wrapS = beyond.wrapT = THREE.RepeatWrapping;
-    beyond.repeat.set(7, 7);
-    const outer = new THREE.Mesh(new THREE.PlaneGeometry(84, 84), new THREE.MeshLambertMaterial({ map: beyond, color: 0xd2d8c4 }));
-    outer.rotation.x = -Math.PI / 2;
-    outer.position.y = -0.03;
-    outer.receiveShadow = true;
-    this.scene.add(outer);
+    this.beyond = {};        // the ground outside, painted once for each terrain
     this.seed = 11;
     this.build(world);
     this.resize();
@@ -104,15 +59,13 @@ export class Stage {
 
   // Lays out the ground, fence and scenery for a field of any size.
   build(world) {
+    this.terrain = world.terrain;
+    this.look = LOOKS[world.terrain];
     if (this.field) {
       this.scene.remove(this.field);
-      this.ground.geometry.dispose();
-      this.ground.material.map.dispose();
-      this.ground.material.dispose();
-      this.tufts.geometry.dispose();
-      this.tufts.material.dispose();
-      this.tufts.dispose();
+      for (const o of this.own) o.dispose();
     }
+    this.own = [];           // things to throw away with this field
     // One offset serves both axes, so a field that isn't square sits off centre.
     this.half = (world.w - 1) / 2;
     this.mid = (world.h - world.w) / 2;
@@ -123,6 +76,13 @@ export class Stage {
     };
     this.sun.position.set(-9, 16, 7 + this.mid);
     this.sun.target.position.set(0, 0, this.mid);
+    const [sun, bright] = this.look.sun;
+    this.sun.color.set(sun);
+    this.sun.intensity = bright;
+    this.air.color.set(this.look.air[0]);
+    this.air.groundColor.set(this.look.air[1]);
+    this.air.intensity = this.look.air[2];
+    this.scene.background.set(this.look.sky);
     this.field = new THREE.Group();
     this.scene.add(this.field);
     this.buildGround(world, random(this.seed += 7));
@@ -135,18 +95,19 @@ export class Stage {
   buildGround(world, rnd) {
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(world.w, world.h),
-      new THREE.MeshLambertMaterial({ map: paintGrass(world.w, world.h, rnd, true) }),
+      new THREE.MeshLambertMaterial({ map: groundTexture(this.look, world.w, world.h, rnd, true) }),
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.z = this.mid;
-    this.ground = ground;
     ground.receiveShadow = true;
     this.field.add(ground);
+    this.own.push(ground.geometry, ground.material, ground.material.map);
+    this.buildBeyond(world, rnd);
 
     // Grass and flowers that blasts blow away and that slowly grow back.
     const blade = new THREE.ConeGeometry(0.035, 0.24, 4);
     blade.translate(0, 0.12, 0);
-    const count = Math.round(world.w * world.h * 0.55) * 3;
+    const count = Math.round(world.w * world.h * this.look.tufts) * 3;
     this.tufts = new THREE.InstancedMesh(blade, new THREE.MeshLambertMaterial(), count);
     this.tufts.receiveShadow = true;
     this.tuftData = [];
@@ -154,21 +115,77 @@ export class Stage {
     for (let i = 0; i < count; i += 3) {
       const x = rnd() * world.w - 0.5;
       const z = rnd() * world.h - 0.5;
-      const flower = rnd() < 0.24;
+      const flower = this.terrain === 'meadow' && rnd() < 0.24;
+      const wet = world.river.has(`${Math.round(x)},${Math.round(z)}`);
       for (let j = 0; j < 3 && i + j < count; j++) {
         this.tuftData.push({
           x: x + (rnd() - 0.5) * 0.16, z: z + (rnd() - 0.5) * 0.16, tilt: (rnd() - 0.5) * 0.8,
-          size: 0.7 + rnd() * 0.7, grow: 1, shown: -1,
+          size: wet ? 0 : 0.7 + rnd() * 0.7, grow: 1, shown: -1,
         });
         if (flower && j === 0) color.set([0xe8dfc0, 0xd9a441, 0xb88a9a, 0x9c94b8][Math.floor(rnd() * 4)]);
-        else color.setHSL(0.25 + rnd() * 0.05, 0.36, 0.27 + rnd() * 0.12);
+        else color.setHSL(this.look.blade[0] + rnd() * 0.05, this.look.blade[1], this.look.blade[2] + rnd() * 0.12);
         this.tufts.setColorAt(i + j, color);
       }
     }
     this.tufts.frustumCulled = false;
     this.field.add(this.tufts);
+    this.own.push(blade, this.tufts.material, this.tufts);
     this.tuftObj = new THREE.Object3D();
     this.updateTufts(0);
+  }
+
+  // Everything past the edge: more of the same, or for a castle the sheer walls
+  // and the country far below.
+  buildBeyond(world, rnd) {
+    const castle = this.terrain === 'castle';
+    const map = this.beyond[this.terrain] ||= groundTexture(castle ? LOOKS.meadow : this.look, 12, 12, random(23), false);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(7, 7);
+    const outer = new THREE.Mesh(new THREE.PlaneGeometry(84, 84), new THREE.MeshLambertMaterial({ map, color: this.look.outer }));
+    outer.rotation.x = -Math.PI / 2;
+    outer.position.set(0, castle ? -DROP : -0.03, this.mid);
+    outer.receiveShadow = !castle;
+    this.field.add(outer);
+    this.own.push(outer.geometry, outer.material);
+    if (!castle) return;
+    const wide = world.w + 0.9;
+    const deep = world.h + 0.9;
+    const face = (tiles) => {
+      const t = groundTexture(this.look, 6, 6, rnd, false);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(tiles / 6, DROP / 6);
+      const m = new THREE.MeshLambertMaterial({ map: t, color: 0xc4c0d6 });
+      this.own.push(t, m);
+      return m;
+    };
+    const side = face(deep);
+    const front = face(wide);
+    const top = new THREE.MeshLambertMaterial({ color: 0x8b86a0 });
+    const block = new THREE.Mesh(new THREE.BoxGeometry(wide, DROP, deep), [side, side, top, top, front, front]);
+    block.position.set(0, -DROP / 2 - 0.02, this.mid);
+    block.receiveShadow = true;
+    this.field.add(block);
+    this.own.push(top, block.geometry);
+    this.dressWall(wide, rnd, (x, y) => [x, y, this.mid + deep / 2], 0);
+    this.dressWall(deep, rnd, (z, y) => [wide / 2, y, this.mid - z], Math.PI / 2);
+  }
+
+  // Now and then a window or a banner, on the two walls that can be seen.
+  dressWall(length, rnd, at, turn) {
+    const bays = Math.floor((length - 1.4) / 1.9);
+    const cloth = Math.floor(rnd() * 3);
+    let since = Math.floor(rnd() * 2);
+    for (let i = 0; i < bays; i++) {
+      const along = (i - (bays - 1) / 2) * 1.9;
+      const hang = (thing, y) => {
+        thing.position.set(...at(along, y));
+        thing.rotation.y = turn;
+        this.field.add(thing);
+      };
+      if (++since >= 3) { since = 0; hang(makeBanner(cloth + (i % 2)), -1.1); continue; }
+      if (rnd() < 0.6) hang(makeWindow(rnd() < 0.55), -2.1 - Math.floor(rnd() * 2) * 1.8);
+      if (rnd() < 0.35) hang(makeWindow(rnd() < 0.3), -6.2);
+    }
   }
 
   mow(tx, ty) {
@@ -194,33 +211,74 @@ export class Stage {
   }
 
   buildSurroundings(world, rnd) {
-    const ex = world.w / 2 + 0.12;
-    const ez = world.h / 2 + 0.12;
-    const post = (x, z, turned) => {
-      const p = makePost();
+    const castle = this.terrain === 'castle';
+    const ex = this.ex = world.w / 2 + (castle ? 0.2 : 0.12);
+    const ez = this.ez = world.h / 2 + (castle ? 0.2 : 0.12);
+    const put = (make, x, z, turned) => {
+      const p = make();
       p.position.set(x, 0, this.mid + z);
       if (turned) p.rotation.y = Math.PI / 2;
       this.field.add(p);
+      return p;
     };
-    for (let i = 0; i < world.w; i++) for (const z of [-ez, ez]) post(i - world.w / 2, z);
-    for (let i = 0; i < world.h; i++) for (const x of [-ex, ex]) post(x, i + 1 - world.h / 2, true);
-    const spots = [];
-    for (let tries = 0; tries < 900 && spots.length < 130; tries++) {
+    this.spots = [];
+    // Where the river leaves the field nothing else may stand.
+    this.streams = [...world.river.values()].flatMap(({ x, y }) => {
+      const [X, Z] = [this.x(x), this.x(y) - this.mid];
+      return [...(y === 0 ? [[X, -1, 0]] : []), ...(y === world.h - 1 ? [[X, 1, 0]] : []), ...(x === 0 ? [[-1, Z, 1]] : []), ...(x === world.w - 1 ? [[1, Z, 1]] : [])];
+    });
+    if (castle) {
+      for (let i = 0; i < world.w; i++) for (const z of [-ez, ez]) put(makeParapet, i + 0.5 - world.w / 2, z);
+      for (let i = 0; i < world.h; i++) for (const x of [-ex, ex]) put(makeParapet, x, i + 0.5 - world.h / 2, true);
+      for (const x of [-1, 1]) for (const z of [-1, 1]) put(x > 0 && z > 0 ? makeLowTower : makeTower, x * (ex + 0.3), z * (ez + 0.3));
+      // Treetops a long way down.
+      for (let i = 0; i < 150; i++) {
+        const m = makeObstacle.tree[Math.floor(rnd() * 3)]();
+        m.position.set((rnd() - 0.5) * 60, -DROP, this.mid + (rnd() - 0.5) * 60);
+        m.scale.setScalar(0.42 + rnd() * 0.25);
+        this.field.add(m);
+      }
+      return;
+    }
+    const fence = this.terrain === 'graveyard' ? makeRailing : makePost;
+    for (let i = 0; i < world.w; i++) for (const z of [-ez, ez]) put(fence, i - world.w / 2, z);
+    for (let i = 0; i < world.h; i++) for (const x of [-ex, ex]) put(fence, x, i + 1 - world.h / 2, true);
+    const trees = obstacleModels('tree', this.terrain);
+    const [low, rock] = { winter: [makeSnowBush, makeSnowRock], graveyard: [null, makeRock] }[this.terrain] || [makeBush, makeRock];
+    const shrub = () => (low || makeGrave[Math.floor(rnd() * 3)])();
+    for (let tries = 0; tries < 900 && this.spots.length < 115; tries++) {
       const x = (rnd() - 0.5) * 34;
       const z = (rnd() - 0.5) * 34;
-      if ((Math.abs(x) < ex + 0.9 && Math.abs(z) < ez + 0.9) || spots.some((s) => Math.hypot(s[0] - x, s[1] - z) < 1.25)) continue;
-      spots.push([x, z]);
+      if (!this.isClear(x, this.mid + z, 1.25)) continue;
+      this.spots.push([x, z]);
       // Only low things in front, so nothing hides the play area.
       const front = x > ex - 0.5 || z > ez - 0.5;
       const pick = rnd();
-      const make = front ? (pick < 0.65 ? makeBush : makeRock)
-        : pick < 0.72 ? makeObstacle.tree[Math.floor(rnd() * 3)] : pick < 0.88 ? makeBush : makeRock;
-      const m = make();
+      const m = front ? (pick < 0.65 ? shrub() : rock())
+        : pick < 0.72 ? trees[Math.floor(rnd() * trees.length)]() : pick < 0.88 ? shrub() : rock();
       m.position.set(x, -0.03, this.mid + z);
-      m.rotation.y = rnd() * 6;
+      m.rotation.y = this.terrain === 'graveyard' ? YAW + rnd() * 0.8 - 0.4 : rnd() * 6;
       m.scale.setScalar(front ? 0.9 + rnd() * 0.5 : 1.1 + rnd() * 0.7);
       this.field.add(m);
     }
+  }
+
+  // Is there open ground here (a world position), outside the arena?
+  isClear(x, z, room) {
+    z -= this.mid;
+    if (Math.abs(x) < this.ex + 0.9 && Math.abs(z) < this.ez + 0.9) return false;
+    if (this.streams.some(([a, b, flat]) => (flat ? Math.abs(z - b) < 1.1 && x * a > 0 : Math.abs(x - a) < 1.1 && z * b > 0))) return false;
+    return !this.spots.some((s) => Math.hypot(s[0] - x, s[1] - z) < room);
+  }
+
+  // Somewhere open that the player can see, or null.
+  clearing(room) {
+    for (let i = 0; i < 80; i++) {
+      const x = (Math.random() - 0.5) * (this.ex * 2 + 9);
+      const z = this.mid + (Math.random() - 0.5) * (this.ez * 2 + 7);
+      if (this.isClear(x, z, room)) return [x, z];
+    }
+    return null;
   }
 
   resize() {
@@ -249,6 +307,8 @@ export class Stage {
     const k = snap ? 1 : 1 - Math.exp(-dt * 4);
     this.focus.x += (wantX - this.focus.x) * k;
     this.focus.z += (wantZ - this.focus.z) * k;
+    // A slight turn to the side the pointer is on; none with gentle shake.
+    this.turn = (this.turn || 0) + ((this.calm ? 0 : lx * TURN) - (this.turn || 0)) * k;
     const wantZoom = 1 + Math.min(0.28, Math.max(0, chain - 3) * 0.035);
     this.zoom += (wantZoom - this.zoom) * (1 - Math.exp(-dt * (wantZoom > this.zoom ? 5 : 1.6)));
 
@@ -260,7 +320,7 @@ export class Stage {
     const c = this.camera;
     const h = Math.max(this.fit.tall * 1.36, this.fit.wide / this.aspect) * this.zoom;
     Object.assign(c, { top: h, bottom: -h, left: -h * this.aspect, right: h * this.aspect });
-    c.position.copy(this.focus).addScaledVector(this.back, 45);
+    c.position.copy(this.back).applyAxisAngle(UP, this.turn).multiplyScalar(45).add(this.focus);
     c.lookAt(this.focus);
     c.translateX(sx);
     c.translateY(sy - h * 0.12);   // keep the field clear of the hotbar

@@ -3,30 +3,50 @@ import * as THREE from 'three';
 import { World } from './sim/world.js';
 import { makeField } from './data/fields.js';
 import { MEADOW } from './data/meadow.js';
-import { DRINKS, EXPLOSIVES, SPREAD_DELAY } from './data/tuning.js';
+import { DRINKS, EXPLOSIVES, FALL_TIME, SPREAD_DELAY, TRAPS } from './data/tuning.js';
 import { Stage } from './view/stage.js';
 import { Effects } from './view/fx.js';
 import { Actors } from './view/actors.js';
 import { AimView } from './view/aim.js';
 import { GoblinView } from './view/goblin.js';
-import { EnemyViews } from './view/foes.js';
+import { EnemyViews, SKINS } from './view/foes.js';
+import { RiverView } from './view/river.js';
+import { Weather } from './view/weather.js';
+import { Wildlife } from './view/wildlife.js';
+import { TrowView } from './view/trow.js';
+import { windBlows } from './view/banners.js';
+import { LOOKS } from './view/ground.js';
 import { Hud } from './view/hud.js';
 import { Sound } from './view/sound.js';
 import { makeDrink, makeExplosive, modelIcons } from './view/models.js';
 
 const $ = (s) => document.querySelector(s);
 const loader = new THREE.ImageLoader();
-const [image, knight, dwarf, wizard] = await Promise.all(
-  ['goblin', 'knight', 'dwarf', 'wizard'].map((n) => loader.loadAsync(`${import.meta.env.BASE_URL}art/${n}.png`)),
-);
+const art = Object.fromEntries(await Promise.all(
+  ['goblin', 'trow', 'trap_fire', 'trap_frost', 'deer', 'stag', 'rabbit', ...SKINS]
+    .map(async (n) => [n, await loader.loadAsync(`${import.meta.env.BASE_URL}art/${n}.png`)]),
+));
 
 let world = new World(MEADOW);
 const stage = new Stage($('#game'), world);
 const fx = new Effects(stage);
-const actors = new Actors(stage, fx);
+const actors = new Actors(stage, fx, { fire: art.trap_fire, ice: art.trap_frost });
 const aim = new AimView(stage);
-const goblin = new GoblinView(stage, image);
-const foes = new EnemyViews(stage, fx, { knight, dwarf, wizard });
+const goblin = new GoblinView(stage, art.goblin);
+const foes = new EnemyViews(stage, fx, Object.fromEntries(SKINS.map((n) => [n, art[n]])));
+const river = new RiverView(stage);
+const weather = new Weather(stage);
+const wildlife = new Wildlife(stage, { deer: art.deer, stag: art.stag, rabbit: art.rabbit });
+const trow = new TrowView(stage, fx, art.trow);
+// Everything that depends on the field, rebuilt for each one.
+function dress() {
+  stage.build(world);
+  river.build(world);
+  weather.set(world.terrain);
+  wildlife.build(world);
+  aim.setPen(LOOKS[world.terrain].pen);
+}
+dress();
 const sound = new Sound();
 const { keg, ...sold } = makeExplosive;
 const drinkMakers = Object.fromEntries(Object.entries(makeDrink).map(([id, make]) => [`drink-${id}`, make]));
@@ -106,8 +126,10 @@ $('#reset').addEventListener('click', (e) => {
   if (playing) begin(world.mode);
 });
 function begin(mode) {
-  world = new World(mode === 'practice' ? MEADOW : makeField, { mode });
-  stage.build(world);
+  const wanted = $('[name=terrain]:checked').value || null;      // null: a new one each round
+  world = new World(mode === 'practice' ? MEADOW : (random, last) => makeField(random, last, wanted), { mode });
+  dress();
+  sound.setSong('field');
   actors.clear();
   foes.clear();
   goblin.sootT = 9;
@@ -137,6 +159,7 @@ $('#goods').addEventListener('click', (e) => {
 $('#next').addEventListener('click', () => {
   $('#shop').hidden = true;
   document.activeElement?.blur();
+  sound.setSong('field');
   world.nextRound();
 });
 $('#stay').addEventListener('click', (e) => { e.target.blur(); world.stay(); });
@@ -169,6 +192,7 @@ const react = {
     const z = stage.x(bomb.y);
     fx[def.dazzle ? 'firework' : 'explosion']({ tiles, tint: def.tint, x, z, reach: def.shape === 'line' ? 1 : world.reachOf(bomb.type), count });
     sound.boom(bomb.type, count, tiles.length);
+    wildlife.spook(x, z, tiles.length);
     stage.shake(0.3 + tiles.length * 0.024 + def.power * 0.04 + Math.min(0.3, count * 0.02));
     if (sinceFreeze > 0.3) { freeze = 0.04; sinceFreeze = 0; }
     hud.link(count, chain.pot, def.tint);
@@ -213,24 +237,27 @@ const react = {
   },
   round({ round }) {
     fx.cleanGround();
-    if (round > 1) stage.build(world);
+    if (round > 1) dress();
     if (round > 1 || world.mode === 'survival') { hud.announce(`Round ${round}`); sound.horn(); }
   },
   wave({ wave, of }) { hud.announce(`Wave ${wave} of ${of}`); sound.horn(); },
   roundWon({ round }) { hud.announce(`Round ${round} won!`); sound.victory(); },
   retreat({ enemy }) { if (enemy.state !== 'arrive') fx.poof(stage.x(enemy.x), stage.x(enemy.y), 0xd8d0e8); },
-  shop() { hud.openShop(world); sound.shop(); },
+  shop() { hud.openShop(world); sound.shop(); sound.setSong('shop'); },
   bottle() { sound.clink(); },
-  drink({ bottle, party }) {
+  drink({ bottle, lost, party }) {
     const { name, tint } = DRINKS[bottle.type];
     sound.gulp();
     hud.floater(name, goblin.pos.x, 1.3, goblin.pos.z, tint, 1);
     fx.poof(goblin.pos.x, goblin.pos.z, tint, 5);
+    if (lost) wait(0.5, () => hud.floater(`${DRINKS[lost].name} wears off`, goblin.pos.x, 1.7, goblin.pos.z, 0xb9b3c4, 0.7));
+    if (bottle.type === 'trow') wait(0.6, () => sound.fiddle());
     if (party) { hud.announce('Beverage Goblin!'); sound.party(); }
   },
+  woreOff({ drink }) { hud.floater(`${DRINKS[drink].name} wears off`, goblin.pos.x, 1.7, goblin.pos.z, 0xb9b3c4, 0.7); },
   heal({ amount }) { hud.floater(`+${amount} heart${amount > 1 ? 's' : ''}`, goblin.pos.x, 1.8, goblin.pos.z, 0xe58a9a, 0.9); },
   arrived({ enemy }) { fx.poof(stage.x(enemy.x), stage.x(enemy.y), 0xffffff, 6); sound.thud(); },
-  windup({ enemy }) { ({ knight: () => sound.neigh(), dwarf: () => sound.cock(), wizard: () => sound.cast() })[enemy.type](); },
+  windup({ enemy }) { ({ knight: () => sound.neigh(), dwarf: () => sound.cock(), wizard: () => sound.cast(), archer: () => sound.draw(), longbow: () => sound.draw() })[enemy.type]?.(); },
   gallop({ enemy }) { sound.gallop(); fx.dust(stage.x(enemy.fromX), stage.x(enemy.fromY), 5); },
   crash({ x, y }) {
     sound.crash();
@@ -250,6 +277,7 @@ const react = {
     });
     sound.fireball();
     stage.shake(0.5);
+    wildlife.spook(stage.x(x), stage.x(y), tiles.length);
   },
   blink({ enemy, from }) {
     fx.poof(stage.x(from.x), stage.x(from.y), 0x2fe08a);
@@ -262,7 +290,7 @@ const react = {
   enemyDown({ enemy, x, y, from }) {
     foes.launch(enemy, from);
     fx.shatter(stage.x(x), stage.x(y), [0xffd23e, 0xffe98a, 0xb9c4dc], 14, 0);
-    sound.foeDown(enemy.type);
+    if (world.terrain === 'graveyard') sound.rattle(); else sound.foeDown(enemy.type);
   },
   coins({ coin, amount }) {
     sound.coins();
@@ -273,6 +301,27 @@ const react = {
     if (count >= 6) slow = 0.55;
     wait(0.3, () => { hud.pay(count, pot, total); if (total && count > 1) sound.payout(count); });
   },
+  loose({ enemy, tiles }) {
+    sound.bow(tiles.length);
+    for (const t of tiles) fx.loose(stage.x(enemy.x), stage.x(enemy.y), stage.x(t.x), stage.x(t.y), FALL_TIME);
+  },
+  arrows({ tiles }) { sound.arrows(); for (const t of tiles) fx.dust(stage.x(t.x), stage.x(t.y), 4, stage.look.dirt[1]); },
+  trapThrown() { sound.trap(); },
+  trapSprung({ trap }) {
+    const [x, z] = [stage.x(trap.x), stage.x(trap.y)];
+    sound.snap(trap.type);
+    hud.floater(TRAPS[trap.type].name, x, 1.7, z, 0xffb45e, 1);
+    if (trap.type === 'ice') fx.splash(x, z, true); else fx.shatter(x, z, trap.type === 'snare' ? [0xc9a45e, 0xa9844a] : [0x7d818f, 0xd4d7e0], 9, 0);
+  },
+  trapBroken({ trap }) { sound.crack(); fx.shatter(stage.x(trap.x), stage.x(trap.y), [0x7d818f, 0xd4d7e0, 0x9c4a34], 8, 0); },
+  stuck() { sound.nope(); hud.floater('Snared!', goblin.pos.x, 1.3, goblin.pos.z, 0xffb45e, 0.9); },
+  bridgeShaken({ x, y }) { river.shake(x, y); sound.creak(); fx.shatter(stage.x(x), stage.x(y), [0x9a7046, 0x6e4f33], 4, 0); },
+  bridgeBroken({ x, y }) { sound.smash(); sound.splash(); fx.shatter(stage.x(x), stage.x(y), [0x9a7046, 0x87603b, 0x6e4f33], 20, 0); fx.splash(stage.x(x), stage.x(y), false, 8); },
+  bridgeBuilt({ x, y }) { sound.regrow(); fx.dust(stage.x(x), stage.x(y), 6, 0x9a7046); },
+  iceBroken({ x, y }) { sound.ice(); fx.splash(stage.x(x), stage.x(y), true, 9); },
+  splash({ x, y }) { sound.splash(); fx.splash(stage.x(x), stage.x(y), false, 18); hud.floater('Splash!', stage.x(x), 1.4, stage.x(y), 0xa9d8ee, 1); },
+  drown({ enemy, x, y }) { foes.sink(enemy); sound.splash(); fx.splash(stage.x(x), stage.x(y), false, 20); hud.floater('Glug!', stage.x(x), 1.4, stage.x(y), 0xa9d8ee, 1.1); },
+  fetched() { trow.grab(); },
   regrow({ x, y }) { sound.regrow(); fx.dust(stage.x(x), stage.x(y), 4); },
 };
 
@@ -304,6 +353,11 @@ function step(real) {
   }
   actors.sync(world, dt, time);
   foes.sync(world, dt, time);
+  trow.sync(world, dt, time);
+  river.sync(world, dt, time);
+  weather.update(dt, time);
+  windBlows(time);
+  wildlife.update(dt, time);
   aim.update(world, cursor, time);
   fx.update(dt);
   stage.updateTufts(dt);
@@ -323,5 +377,5 @@ stage.renderer.setAnimationLoop((now) => {
 });
 
 if (import.meta.env.DEV) {
-  window.gob = { get world() { return world; }, step, stage, fx, sound, begin, stop: () => stage.renderer.setAnimationLoop(null) };
+  window.gob = { get world() { return world; }, step, stage, fx, sound, foes, wildlife, dress, begin, stop: () => stage.renderer.setAnimationLoop(null) };
 }

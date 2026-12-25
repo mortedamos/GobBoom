@@ -40,6 +40,8 @@ export class AimView {
     this.tmp = new THREE.Color();
   }
 
+  setPen(color) { this.steps.material.color.set(color); this.dots.material.color.set(color); }
+
   put(mesh, i, x, y, height, color, size = 1) {
     this.o.position.set(this.stage.x(x), height, this.stage.x(y));
     this.o.scale.setScalar(size);

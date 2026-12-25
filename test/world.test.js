@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
 import { MEADOW } from '../src/data/meadow.js';
-import { THROWABLE, THROW_RANGE } from '../src/data/tuning.js';
+import { BRIDGE_REBUILD, ICE_TURNS, TERRAINS, THROWABLE, THROW_RANGE } from '../src/data/tuning.js';
 import { hush, of, randomizer, settle, turn, turns } from './play.js';
 
 const toss = (w, type, x, y) => w.throwNow(type, x, y);
@@ -16,18 +16,25 @@ test('the meadow is 12 by 12 and has one goblin', () => {
 
 test('fields come in many shapes, about as big as 12 by 12, with every tile reachable', () => {
   const { random } = randomizer(11);
+  const seenTerrain = new Set(); let rivers = 0;
   const shapes = new Set();
   let last = null; let kegs = 0;
   for (let i = 0; i < 400; i++) {
-    const f = makeField(random, last);
+    const field = makeField(random, last); const f = field.rows;
     const [w, h] = [f[0].length, f.length];
     assert.ok(f.every((row) => row.length === w));
     assert.ok(w >= 9 && w <= 15 && h >= 9 && h <= 15 && w * h >= 120 && w * h <= 156, `${w}x${h}`);
-    if (last) assert.ok(w !== last[0].length || h !== last.length, 'same shape twice running');
+    seenTerrain.add(field.terrain);
+    if (f.join('').includes('~')) {
+      rivers++;
+      assert.notEqual(field.terrain, 'castle');
+      assert.equal(f.join('').split('=').length, 3);
+    }
+    if (last) assert.ok(w !== last.rows[0].length || h !== last.rows.length, 'same shape twice running');
     const text = f.join('');
     assert.equal(text.split('G').length, 2);
     kegs += text.split('K').length - 1;
-    const world = new World(f);
+    const world = new World(field);
     const { x, y } = world.goblin;
     const seen = new Set([`${x},${y}`]);
     const edge = [[x, y]];
@@ -38,11 +45,13 @@ test('fields come in many shapes, about as big as 12 by 12, with every tile reac
         if (!seen.has(k) && world.canEnter(a + dx, b + dy)) { seen.add(k); edge.push([a + dx, b + dy]); }
       }
     }
-    assert.equal(seen.size, text.replace(/[^.G]/g, '').length);
+    assert.equal(seen.size, text.replace(field.terrain === 'winter' ? /[^.G=~]/g : /[^.G=]/g, '').length);
     shapes.add(`${w}x${h}`);
-    last = f;
+    last = field;
   }
   assert.ok(shapes.size > 10);
+  assert.equal(seenTerrain.size, 4);
+  assert.ok(rivers > 80 && rivers < 190, `${rivers} rivers`);
   assert.ok(kegs / 400 >= 5, `${kegs / 400} kegs a field`);
 });
 
@@ -127,7 +136,7 @@ test('strong blasts pass through what they break; weak ones crack it and stop', 
   assert.equal(of(e, 'obstacleCracked').length, 1);
   assert.equal(of(e, 'targetDown').length, 0);
   assert.equal(v.obstacleAt(1, 0).toughness, 1);
-  turns(v, 3); toss(v, 'rocket', 5, 0);
+  turns(v, 4); toss(v, 'rocket', 5, 0);
   assert.equal(of(v.drain(), 'targetDown').length, 1);
 });
 
@@ -163,7 +172,7 @@ test('chained blasts are spaced out, not simultaneous', () => {
   const w = new World(['GKKKK..']);
   toss(w, 'gob', 0, 0); turn(w); w.stay();
   let t = 0; const at = [];
-  while (t < 3) { w.update(1 / 240); t += 1 / 240; for (const x of w.drain()) if (x.type === 'explode') at.push(t); }
+  while (t < 6) { w.update(1 / 240); t += 1 / 240; for (const x of w.drain()) if (x.type === 'explode') at.push(t); }
   assert.equal(at.length, 5);
   for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] > 0.1);
 });
@@ -172,9 +181,9 @@ test('explosives caught by the same blast still go off one after another', () =>
   const w = new World(['.KKK.....', '.KKK.....', 'G........']);
   toss(w, 'gob', 0, 1); turn(w); w.stay();
   let t = 0; const at = [];
-  while (t < 4) { w.update(1 / 240); t += 1 / 240; for (const x of w.drain()) if (x.type === 'explode') at.push(t); }
+  while (t < 6) { w.update(1 / 240); t += 1 / 240; for (const x of w.drain()) if (x.type === 'explode') at.push(t); }
   assert.equal(at.length, 7);
-  for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] > 0.08, at.join(' '));
+  for (let i = 1; i < at.length; i++) assert.ok(at[i] - at[i - 1] > 0.19, at.join(' '));
 });
 
 test('an explosive hit twice counts once, and separate chains stay separate', () => {
@@ -220,7 +229,7 @@ test('things grow back, but never on top of the goblin', () => {
 
 test('each explosive comes back after its own number of turns', () => {
   for (const mode of ['practice', 'survival']) {
-    for (const [id, every] of [['gob', 2], ['cross', 3], ['barrel', 2], ['firework', 5]]) {
+    for (const [id, every] of [['gob', 2], ['cross', 4], ['barrel', 3], ['firework', 6]]) {
       const w = new World(['G.........', ...Array(11).fill('..........')], { mode });
       hush(w);
       w.unlocked = [...THROWABLE]; w.ammo[id] = 1;
@@ -261,4 +270,54 @@ test('two thousand turns of random mayhem never break the rules', () => {
   }
   assert.equal(w.score, score);
   assert.ok(best >= 5, `best chain ${best}`);
+});
+
+// ---- rivers and ice ----
+const riverRun = ['...~......', 'G..=......', '...~......', '...~......'];
+
+test('nobody walks on water or lands bombs in it, but bridges are fine', () => {
+  const w = new World(riverRun);
+  assert.ok(!w.canEnter(3, 0) && w.canEnter(3, 1));
+  assert.ok(!w.canLand('gob', 3, 0) && w.canLand('gob', 3, 1));
+  turn(w, [1, 0]); turn(w, [1, 0]); turn(w, [1, 0]); turn(w, [1, 0]);
+  assert.equal(w.goblin.x, 4);
+  turn(w, [0, -1]); turn(w, [-1, 0]);
+  assert.deepEqual([w.goblin.x, w.goblin.y], [4, 0]);
+});
+
+test('only a massive chain breaks a bridge, and it is mended later', () => {
+  const w = new World(riverRun);
+  w.detonate({ id: 0, type: 'barrel', x: 4, y: 1, chain: null });
+  assert.ok(w.canEnter(3, 1));                       // one barrel is not enough
+  for (const [x, y] of [[4, 0], [4, 1], [4, 2]]) w.place('bomb', 'barrel', x, y);
+  w.detonate(w.bombAt(4, 0));
+  const e = settle(w);
+  assert.equal(of(e, 'bridgeBroken').length, 1);
+  assert.ok(!w.canEnter(3, 1));
+  assert.equal(of(turns(w, BRIDGE_REBUILD), 'bridgeBuilt').length, 1);
+  assert.ok(w.canEnter(3, 1));
+});
+
+test('ice holds until a blast, then freezes over again', () => {
+  const w = new World({ terrain: 'winter', rows: riverRun });
+  assert.ok(w.canEnter(3, 0));
+  w.detonate({ id: 0, type: 'gob', x: 4, y: 0, chain: null });
+  assert.ok(!w.canEnter(3, 0) && w.canEnter(3, 2));
+  settle(w);
+  turns(w, ICE_TURNS - 1);
+  assert.ok(!w.canEnter(3, 0));
+  turn(w);
+  assert.ok(w.canEnter(3, 0));
+});
+
+test('a goblin on breaking ice scrambles out onto dry land', () => {
+  const w = new World({ terrain: 'winter', rows: ['..~....', '..~....', 'G.~....'] });
+  Object.assign(w.goblin, { x: 2, y: 1, fromX: 2, fromY: 1 });
+  w.detonate({ id: 0, type: 'gob', x: 2, y: 1, chain: null });
+  settle(w);
+  assert.ok(!w.wet(w.goblin.x, w.goblin.y));
+});
+
+test('a chosen terrain is used every time', () => {
+  for (const t of TERRAINS) for (let i = 0; i < 10; i++) assert.equal(makeField(Math.random, null, t).terrain, t);
 });

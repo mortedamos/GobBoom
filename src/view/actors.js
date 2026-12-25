@@ -1,9 +1,9 @@
 // Keeps one model on screen for every obstacle, dummy and explosive.
 import * as THREE from 'three';
 import { CHAIN_DELAY, EXPLOSIVES, FLIGHT_TIME } from '../data/tuning.js';
-import { makeCoins, makeDrink, makeExplosive, makeObstacle, makeTarget } from './models.js';
+import { makeCoins, makeDrink, makeExplosive, makeTarget, makeTrap, obstacleModels } from './models.js';
 import { flashMat, toonMat } from './toon.js';
-import { YAW } from './stage.js';
+import { PITCH, YAW } from './stage.js';
 
 const backOut = (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 
@@ -31,7 +31,24 @@ function numeral(n) {
 }
 
 export class Actors {
-  constructor(stage, fx) {
+  // pictures: the fire and ice traps.
+  constructor(stage, fx, pictures) {
+    this.trapArt = { ...makeTrap };
+    const size = 0.95;
+    const flat = new THREE.PlaneGeometry(size, size / Math.cos(PITCH)).translate(0, size * 0.42, 0);
+    for (const [type, image] of Object.entries(pictures)) {
+      const map = new THREE.CanvasTexture(image);
+      map.colorSpace = THREE.SRGBColorSpace;
+      const mat = new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.3 });
+      this.trapArt[type] = () => {
+        const root = new THREE.Group();
+        const m = new THREE.Mesh(flat, mat);
+        m.rotation.y = YAW;
+        m.renderOrder = 2;
+        root.add(m);
+        return root;
+      };
+    }
     this.stage = stage;
     this.fx = fx;
     this.views = new Map();
@@ -53,10 +70,11 @@ export class Actors {
       seen.add(o.id);
       let v = this.views.get(o.id);
       if (!v) {
-        const kinds = makeObstacle[o.type];
+        const kinds = obstacleModels(o.type, world.terrain);
         v = this.add(o.id, kinds[o.id % kinds.length], 'obstacle');
         v.root.position.set(X(o.x), 0, X(o.y));
         if (o.type === 'tree') v.root.rotation.y = o.id * 1.7;
+        else if (o.type === 'crate' && world.terrain === 'graveyard') v.root.rotation.y = YAW;
       }
       this.pose(v, dt);
     }
@@ -92,7 +110,14 @@ export class Actors {
       v.root.visible = b.left > 3 || Math.sin(time * 22) > -0.2;
       this.fx.glint(v.root.position.x, v.root.position.z, dt);
     }
-    for (const f of world.fires) this.fx.flame(X(f.x), X(f.y), dt);
+    this.fx.burning(world.fires, dt);
+    for (const t of world.traps) {
+      seen.add(t.id);
+      const v = this.views.get(t.id) || this.add(t.id, this.trapArt[t.type], 'trap');
+      this.pose(v, dt);
+      const k = Math.min(1, v.age / 0.45);          // tossed into place
+      v.root.position.set(X(t.fromX + (t.x - t.fromX) * k), Math.sin(k * Math.PI) * 1.4, X(t.fromY + (t.y - t.fromY) * k));
+    }
     for (const b of world.bombs) {
       seen.add(b.id);
       const v = this.views.get(b.id) || this.add(b.id, makeExplosive[b.type], 'bomb');

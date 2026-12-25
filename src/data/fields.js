@@ -1,4 +1,7 @@
-// Draws a new battlefield each round. Same letters as meadow.js.
+// Draws a new battlefield each round, as { terrain, rows }. Same letters as
+// meadow.js, plus ~ for river and = for a bridge over it.
+import { RIVER_CHANCE, TERRAINS } from './tuning.js';
+
 // About 12 by 12 tiles of ground, but anything from square to long and narrow.
 const AREA = [128, 150];
 const SIDE = [9, 15];
@@ -6,7 +9,16 @@ const SIDE = [9, 15];
 const WALLS = [['WWW', 'W..'], ['WWW'], ['WWWW'], ['WWW', 'W.W'], ['WW', 'W.', 'WK'], ['W..', '.W.', '..W']];
 const CRATES = [['.C.', 'CKC', '.C.'], ['CC', 'CK'], ['CC'], ['CKC']];
 const KEGS = [['K.K'], ['K..', '..K'], ['K.', '.K'], ['KK'], ['K'], ['K.K', '...', '.K.']];
+const GRAVES = [['C.C', '...', 'C.C'], ['C.C.C'], ['C.C', '...', 'C.K'], ['C.W', '...', 'C.C']];      // crates, drawn as headstones here
 const TREES = [['T'], ['T'], ['T.', '.T'], ['TT']];
+
+// How many of each to put down.
+const PLENTY = {
+  meadow: [[WALLS, 2], [CRATES, 2], [KEGS, 4], [TREES, 4]],
+  winter: [[WALLS, 2], [CRATES, 2], [KEGS, 4], [TREES, 4]],
+  graveyard: [[GRAVES, 4], [WALLS, 1], [KEGS, 4], [TREES, 3]],
+  castle: [[WALLS, 6], [CRATES, 3], [KEGS, 4]],
+};
 
 const turned = (s) => [...s[0]].map((_, x) => s.map((row) => row[x]).reverse().join(''));
 
@@ -15,14 +27,14 @@ function size(random, last) {
     const w = SIDE[0] + Math.floor(random() * (SIDE[1] - SIDE[0] + 1));
     const area = AREA[0] + random() * (AREA[1] - AREA[0]);
     const h = Math.min(SIDE[1], Math.max(SIDE[0], Math.round(area / w)));
-    if (!last || w !== last[0].length || h !== last.length) return [w, h];
+    if (!last || w !== last.rows[0].length || h !== last.rows.length) return [w, h];
   }
 }
 
 // Can every open tile be walked to from every other?
 function connected(field) {
   const open = [];
-  field.forEach((row, y) => row.forEach((c, x) => { if (c === '.' || c === 'G') open.push(`${x},${y}`); }));
+  field.forEach((row, y) => row.forEach((c, x) => { if (c === '.' || c === 'G' || c === '=') open.push(`${x},${y}`); }));
   const left = new Set(open);
   const edge = [open[0]];
   left.delete(open[0]);
@@ -33,14 +45,46 @@ function connected(field) {
   return !left.size;
 }
 
+// A winding river from one side to the other, one tile wide, with two bridges.
+// It is drawn running down the field, then turned on its side half the time.
+function river(field, random) {
+  const across = random() < 0.5;
+  const w = across ? field.length : field[0].length;
+  const h = across ? field[0].length : field.length;
+  const gx = Math.floor(w / 2);
+  const ok = (x) => x >= 2 && x <= w - 3 && Math.abs(x - gx) >= 2;
+  const starts = Array.from({ length: w }, (_, x) => x).filter(ok);
+  let x = starts[Math.floor(random() * starts.length)];
+  const cells = [];
+  const straight = [];
+  for (let y = 0; y < h; y++) {
+    cells.push([x, y]);
+    const to = x + (random() < 0.5 ? 1 : -1);
+    if (y > 0 && y < h - 1 && random() < 0.35 && ok(to)) cells.push([x = to, y]);
+    else if (y > 0 && y < h - 1) straight.push([x, y]);
+  }
+  const far = straight.filter(([, y]) => y >= h / 2 + 1);
+  const near = straight.filter(([, y]) => y <= h / 2 - 1);
+  if (!far.length || !near.length) return false;
+  const put = ([cx, cy], c) => { if (across) field[cx][cy] = c; else field[cy][cx] = c; };
+  for (const c of cells) put(c, '~');
+  for (const side of [near, far]) put(side[Math.floor(random() * side.length)], '=');
+  return true;
+}
+
 // last: the previous field, so two rounds running never have the same shape.
-export function makeField(random = Math.random, last = null) {
+// wanted: the terrain to use, or nothing for a random one.
+export function makeField(random = Math.random, last = null, wanted = null) {
   const [w, h] = size(random, last);
   const pick = (list) => list[Math.floor(random() * list.length)];
   const field = Array.from({ length: h }, () => Array(w).fill('.'));
   const gx = Math.floor(w / 2);
   const gy = Math.floor(h / 2);
   field[gy][gx] = 'G';
+
+  const terrain = wanted || pick(TERRAINS);
+  if (terrain !== 'castle' && random() < RIVER_CHANCE) while (!river(field, random));
+  const byBridge = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => field[y + dy]?.[x + dx] === '=');
 
   const stamp = (shapes) => {
     for (let tries = 0; tries < 40; tries++) {
@@ -51,12 +95,12 @@ export function makeField(random = Math.random, last = null) {
       const cells = [];
       s.forEach((row, y) => [...row].forEach((c, x) => { if (c !== '.') cells.push([x0 + x, y0 + y, c]); }));
       // Leave the goblin elbow room, and don't run into other things.
-      if (cells.some(([x, y]) => field[y][x] !== '.' || Math.max(Math.abs(x - gx), Math.abs(y - gy)) < 2)) continue;
+      if (cells.some(([x, y]) => field[y][x] !== '.' || Math.max(Math.abs(x - gx), Math.abs(y - gy)) < 2 || byBridge(x, y))) continue;
       for (const [x, y, c] of cells) field[y][x] = c;
       if (connected(field)) return;
       for (const [x, y] of cells) field[y][x] = '.';
     }
   };
-  for (const [shapes, n] of [[WALLS, 2], [CRATES, 2], [KEGS, 4], [TREES, 4]]) for (let i = 0; i < n; i++) stamp(shapes);
-  return field.map((row) => row.join(''));
+  for (const [shapes, n] of PLENTY[terrain]) for (let i = 0; i < n; i++) stamp(shapes);
+  return { terrain, rows: field.map((row) => row.join('')) };
 }

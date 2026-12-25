@@ -1,4 +1,4 @@
-import { DRINK_ROUNDS, DRINKS, EXPLOSIVES, HEARTS, PARTY, THROWABLE } from '../data/tuning.js';
+import { DRINK_TURNS, DRINKS, EXPLOSIVES, HEARTS, MAX_DRINKS, PARTY, THROWABLE } from '../data/tuning.js';
 
 const $ = (sel) => document.querySelector(sel);
 const PRAISE = [[25, 'GOBLIN APOCALYPSE!'], [18, 'UTTER MAYHEM!'], [12, 'KA-KA-KABOOM!'], [8, 'CATASTROPHIC!'], [5, 'GOB-SPLOSION!'], [3, 'Nice boom!']];
@@ -74,7 +74,9 @@ export class Hud {
     // What the player can do now.
     const armed = world.unlocked.some((id) => world.ammo[id] > 0);
     const step = world.moves > 1 ? `move up to ${world.moves} tiles` : 'move';
-    const prompt = !world.myTurn ? '' : world.throws && !armed ? `Nothing ready to throw: ${step}, or stay put`
+    const { held, chilled } = world.goblin;
+    const prompt = !world.myTurn ? '' : held ? `Snared! ${world.throws ? 'Throw if you like, then stay' : 'Stay'} put this turn`
+      : chilled ? `Frozen hands! No throwing: ${step}, or stay put` : world.throws && !armed ? `Nothing ready to throw: ${step}, or stay put`
       : world.throws > 1 ? `Throw up to ${world.throws} bombs, then ${step}`
         : world.throws ? `Throw a bomb if you like, then ${step}` : `Now ${step}, or stay put`;
     if (prompt !== this.prompt) {
@@ -147,8 +149,8 @@ export class Hud {
 
   drinkList(drinks) {
     const list = Object.entries(drinks).map(([id, left]) => {
-      const rounds = Math.min(left, DRINK_ROUNDS);
-      return `<li><img alt="" src="${this.icons[`drink-${id}`]}"><div><strong>${DRINKS[id].name}</strong><small>${DRINKS[id].blurb} \u00b7 ${rounds} round${rounds > 1 ? 's' : ''}</small></div></li>`;
+      const turns = Math.min(left, DRINK_TURNS);
+      return `<li><span class="wait" style="transform:scaleY(${turns / DRINK_TURNS})"></span><img alt="" src="${this.icons[`drink-${id}`]}"><div><strong>${DRINKS[id].name}</strong><small>${DRINKS[id].blurb} \u00b7 ${turns} turn${turns > 1 ? 's' : ''}</small></div></li>`;
     }).join('');
     const party = Object.keys(drinks).length >= PARTY ? '<li class="party"><div><strong>Beverage Goblin!</strong><small>Chains +2 a link, an extra throw a turn</small></div></li>' : '';
     return party + list;
@@ -171,17 +173,17 @@ export class Hud {
 
   updateShop(world) {
     $('#purse').textContent = num(world.gold);
+    const active = Object.keys(world.drinks);
+    const pushedOut = active.length >= MAX_DRINKS ? DRINKS[active[0]].name : null;
     for (const b of document.querySelectorAll('[data-buy]')) {
       const { kind, id, price, sold } = world.offers.find((o) => o.id === b.dataset.buy);
       b.disabled = sold || world.gold < price;
       b.classList.toggle('sold', sold);
       b.querySelector('.own').textContent = sold ? 'Yours!' : kind === 'drink'
-        ? `Lasts ${DRINK_ROUNDS} rounds` : `Unlocks for round ${world.round + 1}`;
+        ? (pushedOut && !world.drinking(id) ? `Replaces ${pushedOut}` : `Lasts ${DRINK_TURNS} turns`) : `Unlocks for round ${world.round + 1}`;
     }
-    // Drinks lose a round as the next one starts, so show what will be left.
-    const next = Object.fromEntries(Object.entries(world.drinks).filter(([, n]) => n > 1).map(([id, n]) => [id, n - 1]));
-    $('#bar').innerHTML = this.drinkList(next);
-    $('#bar').hidden = !Object.keys(next).length;
+    $('#bar').innerHTML = this.drinkList(world.drinks);
+    $('#bar').hidden = !active.length;
   }
 
   // ---- high scores: the best five for each mode ----

@@ -108,6 +108,168 @@ const dummy = (extra) => model([
   ...extra,
 ]);
 const eyes = [-0.08, 0.08].map((x) => part(ball(0.045, 1), 0x1a1418, { p: [x, 1.07, 0.2] }));
+// ---- other terrains ----
+const SNOWY = 0xf2f6fb;
+const snowTree = (a, b) => model([
+  part(tube(0.08, 0.13, 0.45, 8), 0x5f4238, { p: [0, 0.22, 0] }),
+  part(ball(0.34, 2), a, { p: [-0.22, 0.66, 0.1], s: [1, 0.9, 1] }),
+  part(ball(0.34, 2), a, { p: [0.24, 0.68, 0.06], s: [1, 0.9, 1] }),
+  part(ball(0.3, 2), b, { p: [0.03, 0.76, 0.22], s: [1, 0.9, 1] }),
+  part(ball(0.3, 2), SNOWY, { p: [-0.18, 0.88, 0.08], s: [1, 0.55, 1] }),
+  part(ball(0.3, 2), SNOWY, { p: [0.22, 0.89, 0.02], s: [1, 0.55, 1] }),
+  part(ball(0.36, 2), SNOWY, { p: [0, 1.08, 0], s: [1, 0.8, 1] }),
+]);
+const snowPine = model([
+  part(tube(0.1, 0.14, 0.35, 8), 0x5a3d30, { p: [0, 0.17, 0] }),
+  part(cone(0.52, 0.7), 0x2f5a4a, { p: [0, 0.62, 0] }),
+  part(cone(0.38, 0.46), SNOWY, { p: [0, 0.8, 0] }),
+  part(cone(0.42, 0.56), 0x386a55, { p: [0, 1.08, 0], r: [0, 0.4, 0] }),
+  part(cone(0.3, 0.36), SNOWY, { p: [0, 1.24, 0] }),
+  part(cone(0.24, 0.46), SNOWY, { p: [0, 1.5, 0] }),
+]);
+const limb = (x, y, z, tilt, len, turn = 0) => part(tube(0.025, 0.055, len, 6), 0x4b4148, { p: [x, y, z], r: [turn, 0, tilt] });
+const deadTree = (s) => model([
+  part(tube(0.07, 0.15, 0.9, 8), 0x4b4148, { p: [0, 0.45, 0], r: [0, 0, 0.06 * s] }),
+  limb(0.2 * s, 0.95, 0, -0.8 * s, 0.55), limb(-0.2 * s, 0.82, 0.04, 0.95 * s, 0.5), limb(0, 1.12, 0, 0.15 * s, 0.6),
+  limb(0.38 * s, 1.22, 0, -0.1 * s, 0.32), limb(-0.4 * s, 1.03, 0.04, 0.2 * s, 0.32), limb(0.03, 0.95, 0.2, 0, 0.45, 0.9),
+]);
+const slab = 0x9a9cab;
+const graves = [
+  model([                                                   // rounded headstone
+    part(box(0.7, 0.12, 0.42), 0x757684, { p: [0, 0.06, 0] }),
+    part(box(0.52, 0.5, 0.16), slab, { p: [0, 0.36, 0] }),
+    part(new THREE.CylinderGeometry(0.26, 0.26, 0.16, 16), slab, { p: [0, 0.61, 0], r: FLAT }),
+    part(box(0.28, 0.05, 0.03), 0x5d5e6c, { p: [0, 0.56, 0.09] }),
+    part(box(0.2, 0.05, 0.03), 0x5d5e6c, { p: [0, 0.44, 0.09] }),
+    part(ball(0.1, 1), 0x5f7a45, { p: [-0.24, 0.14, 0.14] }),
+  ]),
+  model([                                                   // stone cross
+    part(box(0.56, 0.16, 0.44), 0x757684, { p: [0, 0.08, 0] }),
+    part(box(0.17, 0.82, 0.15), slab, { p: [0, 0.54, 0] }),
+    part(box(0.56, 0.17, 0.15), slab, { p: [0, 0.66, 0] }),
+  ]),
+  model([                                                   // leaning slab
+    part(box(0.66, 0.1, 0.4), 0x757684, { p: [0, 0.05, 0] }),
+    part(box(0.5, 0.66, 0.14), 0x8b8d9c, { p: [0.03, 0.4, 0], r: [-0.1, 0, -0.16] }),
+    part(box(0.24, 0.05, 0.03), 0x5d5e6c, { p: [0.05, 0.5, 0.075], r: [-0.1, 0, -0.16] }),
+  ]),
+];
+const WEAR = {
+  winter: { tree: [snowTree(0x3b6a52, 0x4b7d60), snowPine, snowPine] },
+  graveyard: { tree: [deadTree(1), deadTree(-1)], crate: graves },
+};
+// The models for an obstacle in this terrain.
+export const obstacleModels = (type, terrain) => WEAR[terrain]?.[type] || makeObstacle[type];
+export const makeGrave = graves;
+
+export const makeSnowBush = model([
+  part(ball(0.34, 1), 0x4d7360, { p: [0, 0.2, 0], s: [1, 0.8, 1] }),
+  part(ball(0.3, 1), SNOWY, { p: [0, 0.34, 0], s: [1.05, 0.6, 1.05] }),
+  part(ball(0.22, 1), SNOWY, { p: [0.28, 0.2, 0.1] }),
+]);
+export const makeSnowRock = model([
+  part(new THREE.DodecahedronGeometry(0.34), 0x8a94a6, { p: [0, 0.18, 0], s: [1.1, 0.8, 1] }),
+  part(ball(0.27, 1), SNOWY, { p: [0, 0.36, 0], s: [1.15, 0.45, 1.05] }),
+]);
+export const makeRailing = model([                          // iron graveyard fence
+  part(box(0.1, 0.72, 0.1), 0x34333f, { p: [0, 0.36, 0] }),
+  part(cone(0.09, 0.16, 4), 0x34333f, { p: [0, 0.8, 0] }),
+  part(box(1, 0.05, 0.05), 0x4a4957, { p: [0.5, 0.5, 0] }),
+  part(box(1, 0.05, 0.05), 0x4a4957, { p: [0.5, 0.16, 0] }),
+  ...[0.25, 0.5, 0.75].map((x) => part(box(0.04, 0.58, 0.04), 0x4a4957, { p: [x, 0.32, 0] })),
+], 0.02);
+export const makeParapet = model([
+  part(box(1, 0.36, 0.3), STONE[0], { p: [0, 0.16, 0] }),
+  part(box(0.54, 0.34, 0.3), STONE[2], { p: [0, 0.48, 0] }),
+], 0.025);
+const tower = (tall) => model([
+  part(box(1, tall, 1), STONE[1], { p: [0, tall / 2 - 0.02, 0] }),
+  part(box(1.14, 0.14, 1.14), STONE[3], { p: [0, tall, 0] }),
+  ...[-0.42, 0.42].flatMap((x) => [-0.42, 0.42].map((z) => part(box(0.3, 0.26, 0.3), STONE[2], { p: [x, tall + 0.18, z] }))),
+]);
+export const makeTower = tower(1.25);
+export const makeLowTower = tower(0.42);
+
+// For the castle's outer walls, facing +z.
+const glow = new THREE.MeshBasicMaterial({ color: 0xf2bb58 });
+const frame = model([
+  part(box(0.66, 0.92, 0.1), STONE[0], { p: [0, 0, 0.02] }),
+  part(new THREE.CylinderGeometry(0.33, 0.33, 0.1, 18), STONE[0], { p: [0, 0.46, 0.02], r: FLAT }),
+  part(box(0.84, 0.13, 0.24), STONE[2], { p: [0, -0.5, 0.08] }),
+], 0.025);
+export function makeWindow(lit) {
+  const root = frame();
+  const shape = new THREE.Shape();
+  shape.moveTo(-0.2, -0.4); shape.lineTo(0.2, -0.4); shape.lineTo(0.2, 0.42); shape.absarc(0, 0.42, 0.2, 0, Math.PI);
+  makeWindow.pane ||= new THREE.ShapeGeometry(shape);
+  makeWindow.dark ||= new THREE.MeshBasicMaterial({ color: 0x25202f });
+  makeWindow.lead ||= [new THREE.BoxGeometry(0.035, 1.02, 0.02), new THREE.BoxGeometry(0.42, 0.035, 0.02)];
+  const pane = new THREE.Mesh(makeWindow.pane, lit ? glow : makeWindow.dark);
+  pane.position.z = 0.08;
+  root.add(pane);
+  makeWindow.lead.forEach((g, i) => {
+    const bar = new THREE.Mesh(g, makeWindow.dark);
+    bar.position.set(0, i ? 0.08 : 0.1, 0.09);
+    root.add(bar);
+  });
+  return root;
+}
+export const makeBannerPole = model([
+  part(tube(0.04, 0.04, 1.24, 8), 0x6e4f33, { p: [0, 0, 0.22], r: [0, 0, Math.PI / 2] }),
+  part(ball(0.07, 1), 0xd9b04c, { p: [-0.63, 0, 0.22] }), part(ball(0.07, 1), 0xd9b04c, { p: [0.63, 0, 0.22] }),
+  part(box(0.06, 0.06, 0.26), 0x5b5e6b, { p: [-0.4, 0, 0.1] }), part(box(0.06, 0.06, 0.26), 0x5b5e6b, { p: [0.4, 0, 0.1] }),
+], 0.02);
+
+export const makeBridge = model([                           // crosses along x
+  ...[-0.42, -0.21, 0, 0.21, 0.42].map((x, i) => part(box(0.19, 0.06, 0.84), i % 2 ? 0x9a7046 : 0x87603b, { p: [x, 0.05, 0] })),
+  ...[-0.42, 0.42].flatMap((z) => [
+    part(box(1.1, 0.07, 0.07), 0x6e4f33, { p: [0, 0.3, z] }),
+    ...[-0.46, 0.46].map((x) => part(box(0.1, 0.4, 0.1), 0x5d432c, { p: [x, 0.2, z] })),
+  ]),
+], 0.022);
+
+// Traps without a Kingdom Marches picture.
+const teeth = (up) => Array.from({ length: 8 }, (_, i) => {
+  const a = (i / 8) * Math.PI * 2;
+  return part(cone(0.05, 0.17, 5), 0xd4d7e0, { p: [Math.cos(a) * 0.27, up, Math.sin(a) * 0.27] });
+});
+export const makeTrap = {
+  jaws: model([
+    part(ring(0.28, 0.045), 0x7d818f, { p: [0, 0.06, 0], r: FLAT }), ...teeth(0.16),
+    part(tube(0.12, 0.12, 0.05, 10), 0x9c4a34, { p: [0, 0.05, 0] }),
+    part(box(0.14, 0.06, 0.8), 0x5b5e6b, { p: [0, 0.03, 0] }),
+  ], 0.025),
+  snare: model([
+    part(ring(0.28, 0.05), 0xc9a45e, { p: [0, 0.06, 0], r: FLAT }),
+    part(ring(0.17, 0.035), 0xa9844a, { p: [0.03, 0.09, 0.02], r: FLAT }),
+    part(tube(0.03, 0.03, 0.46, 6), 0xc9a45e, { p: [0.36, 0.08, 0.1], r: [0, 0.3, 1.45] }),
+    part(ball(0.08, 1), 0x7fa04a, { p: [-0.26, 0.1, 0.1] }), part(ball(0.07, 1), 0x7fa04a, { p: [0.14, 0.1, -0.24] }),
+  ], 0.025),
+};
+
+const birds = {};
+export function makeBird(color) {
+  birds[color] ||= model([
+    part(ball(0.1, 1), color, { p: [0, 0.12, 0], s: [0.85, 0.85, 1.35] }),
+    part(ball(0.065, 1), color, { p: [0, 0.2, 0.12] }),
+    part(cone(0.025, 0.08, 5), 0xe0a030, { p: [0, 0.2, 0.2], r: [Math.PI / 2, 0, 0] }),
+    part(box(0.08, 0.02, 0.14), color, { p: [0, 0.13, -0.18] }),
+  ], 0.018);
+  const root = birds[color]();
+  const wing = new THREE.PlaneGeometry(0.24, 0.13).rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide });
+  root.userData.wings = [1, -1].map((side) => {
+    const hinge = new THREE.Group();
+    hinge.position.set(side * 0.05, 0.16, 0);
+    const m = new THREE.Mesh(wing, mat);
+    m.position.x = side * 0.12;
+    hinge.add(m);
+    root.add(hinge);
+    return hinge;
+  });
+  return root;
+}
+
 export const makeTarget = {
   straw: dummy([
     ...eyes,
@@ -135,6 +297,13 @@ export const makeCoins = model([
 
 // Drinks, told apart by shape as well as colour.
 export const makeDrink = {
+  trow: model([                                             // stubby jug with a coin on it
+    part(ball(0.24), 0x6a4a5c, { p: [0, 0.25, 0], s: [1, 1.02, 1] }),
+    part(tube(0.1, 0.13, 0.16, 10), 0x8a6478, { p: [0, 0.52, 0] }),
+    part(tube(0.12, 0.12, 0.06, 10), 0x5b7a3c, { p: [0, 0.62, 0] }),
+    part(ring(0.1, 0.03), 0x8a6478, { p: [0.24, 0.38, 0] }),
+    part(tube(0.12, 0.12, 0.05, 14), 0xe8c050, { p: [-0.02, 0.28, 0.23], r: FLAT }),
+  ]),
   gold: model([                                             // tall bottle
     part(tube(0.17, 0.19, 0.42, 12), 0xe0a92e, { p: [0, 0.23, 0] }),
     part(tube(0.07, 0.15, 0.14, 12), 0xf0cd6a, { p: [0, 0.5, 0] }),

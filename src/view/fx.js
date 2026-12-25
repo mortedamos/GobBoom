@@ -1,7 +1,8 @@
-// Fireballs, smoke, shock rings, debris, sparks and scorch marks.
+// Fireballs, shock rings, debris, sparks and scorch marks.
 // Everything is pooled and drawn in a handful of calls, however long the chain.
 import * as THREE from 'three';
 import { SPREAD_DELAY } from '../data/tuning.js';
+import { Vapour } from './vapour.js';
 import { INK, plainToonMat } from './toon.js';
 
 const PUFFS = 1100;
@@ -33,13 +34,10 @@ const puffFragment = /* glsl */`
   void main() {
     float light = dot(vN, normalize(vec3(-0.35, 0.85, 0.4))) * 0.5 + 0.5;
     float heat = 1.0 - vAge + (light - 0.5) * 0.42;
-    vec3 smoke = mix(vec3(0.055, 0.045, 0.05), vec3(0.22, 0.19, 0.18), step(0.55, light));
-    vec3 c = smoke;
-    if (heat > 0.36) c = vTint * 0.42;
+    vec3 c = vTint * 0.42;
     if (heat > 0.47) c = vTint;
     if (heat > 0.66) c = min(vTint + vec3(0.34, 0.26, 0.10), 1.0);
     if (heat > 0.86) c = vec3(1.0, 0.97, 0.78);
-    if (vAge > 1.0) c = vTint * (light > 0.55 ? 1.0 : 0.78);   // plain smoke, never hot
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }`;
@@ -69,16 +67,18 @@ function scorchTexture() {
   c.width = c.height = 128;
   const g = c.getContext('2d');
   g.translate(64, 64);
-  for (const [r, a] of [[60, 0.3], [46, 0.45], [28, 0.5]]) {
-    g.fillStyle = `rgba(48,30,34,${a})`;
+  for (const [r, a] of [[62, 0.28], [50, 0.4], [34, 0.5]]) {
+    g.fillStyle = `rgba(34,22,24,${a})`;
     g.beginPath();
-    for (let i = 0; i < 22; i++) {
-      const q = r * (0.8 + 0.2 * Math.sin(i * 2.4 + r));
-      g.lineTo(Math.cos((i / 22) * 6.283) * q, Math.sin((i / 22) * 6.283) * q);
+    for (let i = 0; i < 40; i++) {
+      const q = r * (0.82 + 0.1 * Math.sin(i * 2.4 + r) + 0.08 * Math.sin(i * 5.1 + r * 2));
+      g.lineTo(Math.cos((i / 40) * 6.283) * q, Math.sin((i / 40) * 6.283) * q);
     }
     g.fill();
   }
-  return new THREE.CanvasTexture(c);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return map;
 }
 
 export class Effects {
@@ -88,7 +88,10 @@ export class Effects {
     this.color = new THREE.Color();
     this.obj = new THREE.Object3D();
 
-    // Fireballs and smoke
+    this.vapour = new Vapour(stage.scene);
+    this.arrows = [];
+
+    // Fireballs
     const base = new THREE.IcosahedronGeometry(1, 3);
     const geo = new THREE.InstancedBufferGeometry();
     geo.index = base.index;
@@ -169,20 +172,25 @@ export class Effects {
   }
 
   // ---- spawning ----
-  puff(x, y, z, vx, vy, vz, size, life, tint, delay = 0, cool = false) {
+  puff(x, y, z, vx, vy, vz, size, life, tint, delay = 0) {
     if (this.puffs.length >= PUFFS) this.puffs.shift();
-    this.puffs.push({ x, y, z, vx, vy, vz, size, life, tint: new THREE.Color(tint), t: -delay, seed: R(), cool });
+    this.puffs.push({ x, y, z, vx, vy, vz, size, life, tint: new THREE.Color(tint), t: -delay, seed: R() });
   }
 
-  smoke(x, z, size = 0.15) {
-    this.puff(x + R() * 0.6 - 0.3, 0.1, z + R() * 0.6 - 0.3, R() * 0.3, 0.9 + R() * 0.7, R() * 0.3, size * (0.6 + R() * 0.8), 1.5 + R(), R() > 0.5 ? 0x8a8790 : 0x6c6973, 0, true);
+  smoke(x, z, size = 0.3) {
+    this.vapour.add(x + R() * 0.6 - 0.3, 0.2, z + R() * 0.6 - 0.3, size * (0.8 + R() * 0.6), 2 + R() * 1.2, {
+      rise: 0.55 + R() * 0.35, strength: 0.55, tint: R() > 0.5 ? 0x7b7680 : 0x5e5963,
+    });
   }
 
-  // One burning tile.
-  flame(x, z, dt) {
-    if (R() < dt * 11) this.puff(x + R() * 0.7 - 0.35, 0.12, z + R() * 0.7 - 0.35, 0, 1.1 + R(), 0, 0.13 + R() * 0.13, 0.45 + R() * 0.3, 0xf0641c);
-    if (R() < dt * 3) this.bit(this.sparks, x, 0.4, z, 0.5, 3, 0.06, 0.6, 0xffc24a);
-    if (R() < dt * 1.2) this.smoke(x, z);
+  // Every burning tile, each frame.
+  burning(fires, dt) {
+    this.vapour.burn(fires.map((f) => ({ key: `${f.x},${f.y}`, x: this.stage.x(f.x), z: this.stage.x(f.y) })));
+    for (const f of fires) {
+      const [x, z] = [this.stage.x(f.x), this.stage.x(f.y)];
+      if (R() < dt * 3) this.bit(this.sparks, x + R() * 0.5 - 0.25, 0.5, z, 0.5, 3.4, 0.045, 0.7, 0xffb038);
+      if (R() < dt * 1.6) this.vapour.add(x, 0.9, z, 0.3 + R() * 0.12, 1.9, { rise: 0.9, strength: 0.5, tint: 0x4d474e });
+    }
   }
 
   // Bursts of coloured stars, and nothing burnt.
@@ -254,7 +262,7 @@ export class Effects {
   explosion({ tiles, tint, x, z, reach, count }) {
     const hot = Math.min(1.35, 1 + count * 0.03);     // later links burn bigger
     const area = tiles.length;
-    const per = area > 18 ? 3 : area > 12 ? 4 : area > 8 ? 5 : 6;
+    const per = area > 18 ? 3 : area > 8 ? 4 : 5;
     for (const t of tiles) {
       const px = this.stage.x(t.x);
       const pz = this.stage.x(t.y);
@@ -265,13 +273,18 @@ export class Effects {
       for (let i = 0; i < per; i++) {
         const a = (i / per) * 6.283 + R();
         const s = i === 0 ? 0 : 0.7 + R() * 0.9;
-        this.puff(
-          px + Math.cos(a) * 0.16, 0.3 + R() * 0.25, pz + Math.sin(a) * 0.16,
-          Math.cos(a) * s, 1.1 + R() * 2.3, Math.sin(a) * s,
-          (i === 0 ? 0.62 : 0.3 + R() * 0.24) * near * hot, 0.5 + R() * 0.45, tint, wait,
+        this.vapour.add(
+          px + Math.cos(a) * 0.16, 0.35 + R() * 0.25, pz + Math.sin(a) * 0.16,
+          (i === 0 ? 0.74 : 0.42 + R() * 0.26) * near * hot, 0.6 + R() * 0.45,
+          { delay: wait, rise: 1.4 + R() * 2.4, drift: 0.1, vx: Math.cos(a) * s, vz: Math.sin(a) * s, strength: 1, tint, hot: 1 },
         );
       }
-      for (let i = 0; i < 3; i++) this.bit(this.debris, px, 0.15, pz, 3.2, 7, 0.13, 0.8, R() > 0.5 ? 0x6b4a35 : 0x5b8840, wait);
+      if (area < 12 || R() < 0.55) {
+        this.vapour.add(px, 0.55, pz, (0.55 + R() * 0.25) * near * hot, 1.5 + R() * 0.8, {
+          delay: wait + 0.16 + R() * 0.12, rise: 1.1 + R() * 0.6, drift: 0.7, strength: 0.85, tint: R() > 0.4 ? 0x5a525a : 0x7d747b,
+        });
+      }
+      for (let i = 0; i < 3; i++) this.bit(this.debris, px, 0.15, pz, 3.2, 7, 0.13, 0.8, this.stage.look.dirt[R() > 0.5 ? 0 : 1], wait);
       for (let i = 0; i < 4; i++) this.bit(this.sparks, px, 0.4, pz, 6, 7, 0.12, 0.5, R() > 0.5 ? 0xfff2a0 : tint, wait);
       this.mark(px, pz, t.dist === 0 ? 1.35 : 1.1);
       this.stage.mow(t.x, t.y);
@@ -291,7 +304,7 @@ export class Effects {
     r.m.scale.set(Math.max(0.1, Math.hypot(x2 - x1, z2 - z1)), 1, 1);
     r.m.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
     this.flash(x1, 0.8, z1, 1.6);
-    for (let i = 0; i < 4; i++) this.puff(x1, 0.8, z1, R() - 0.5, 0.6 + R(), R() - 0.5, 0.17, 0.6, 0xd8d0e8);
+    for (let i = 0; i < 4; i++) this.vapour.add(x1 + R() * 0.2 - 0.1, 0.8, z1, 0.2 + R() * 0.1, 0.9, { rise: 0.5, drift: 0.8, tint: 0xc9c4d4 });
     for (let i = 0; i < 6; i++) this.bit(this.sparks, x2, 0.7, z2, 3, 4, 0.1, 0.3, 0xfff2a0);
   }
 
@@ -302,6 +315,38 @@ export class Effects {
       this.puff(x, 0.5, z, Math.cos(a) * 1.8, 0.8 + R(), Math.sin(a) * 1.8, 0.27, 0.5, tint);
     }
     for (let i = 0; i < 8; i++) this.bit(this.sparks, x, 0.6, z, 2.5, 5, 0.11, 0.6, tint);
+  }
+
+  // Arrows sail over in an arc and stand in the ground a while.
+  loose(x, z, tx, tz, time) {
+    if (!this.arrowParts) {
+      this.arrowParts = [
+        [new THREE.BoxGeometry(0.7, 0.045, 0.045), 0x8a6238, 0], [new THREE.ConeGeometry(0.06, 0.16, 4).rotateZ(-Math.PI / 2), 0xd4d7e0, 0.4], [new THREE.BoxGeometry(0.16, 0.13, 0.03), 0xe8e2d0, -0.3],
+      ].map(([g, color, at]) => [g.translate(at, 0, 0), new THREE.MeshBasicMaterial({ color })]);
+    }
+    const root = new THREE.Group();
+    for (const [g, m] of this.arrowParts) root.add(new THREE.Mesh(g, m));
+    root.rotation.order = 'YZX';
+    root.rotation.y = -Math.atan2(tz - z, tx - x);
+    this.stage.scene.add(root);
+    this.arrows.push({ root, x, z, tx, tz, time, t: 0 });
+  }
+
+  updateArrows(dt) {
+    this.arrows = this.arrows.filter((a) => {
+      a.t += dt;
+      if (a.t > a.time + 1.6) { this.stage.scene.remove(a.root); return false; }
+      const k = Math.min(1, a.t / a.time);
+      a.root.position.set(a.x + (a.tx - a.x) * k, 0.9 * (1 - k) + 0.24 * k + Math.sin(k * Math.PI) * 2.2, a.z + (a.tz - a.z) * k);
+      a.root.rotation.z = 0.75 - k * 1.95;
+      return true;
+    });
+  }
+
+  // Water, or chips of ice.
+  splash(x, z, ice, n = 14) {
+    for (let i = 0; i < n; i++) this.bit(ice ? this.debris : this.sparks, x + R() * 0.6 - 0.3, 0.1, z + R() * 0.6 - 0.3, 1.8, 6, 0.13, 0.7, i % 3 ? 0xa9d8ee : 0xffffff);
+    this.ring(x, z, 0.9, 0xd8f2ff, 0.6);
   }
 
   shatter(x, z, colors, n, delay) {
@@ -315,6 +360,8 @@ export class Effects {
   // ---- every frame ----
   update(dt) {
     this.updatePuffs(dt);
+    this.vapour.update(dt);
+    this.updateArrows(dt);
     this.updateBits(this.debris, dt, true);
     this.updateBits(this.sparks, dt, false);
     for (const r of this.rings) {
@@ -368,7 +415,7 @@ export class Effects {
       const grow = 1 - (1 - Math.min(1, k / 0.22)) ** 3;
       const fade = k > 0.6 ? 1 - ((k - 0.6) / 0.4) ** 2 : 1;
       this.place.setXYZW(n, p.x, p.y, p.z, p.size * grow * fade);
-      this.info.setXY(n, p.cool ? 1.5 : k, p.seed);
+      this.info.setXY(n, k * 0.62, p.seed);
       this.tint.setXYZ(n, p.tint.r, p.tint.g, p.tint.b);
       n++;
       return true;

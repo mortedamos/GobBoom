@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
-import { DRINKS, DRINK_DROUGHT, DRINK_ROUNDS, HEARTS, PRICES, SURVIVAL, THROWABLE } from '../src/data/tuning.js';
+import { DRINKS, DRINK_DROUGHT, DRINK_TURNS, HEARTS, MEAD_EVERY, PRICES, SURVIVAL, THROWABLE } from '../src/data/tuning.js';
 import { hush, of, randomizer, settle, turn, turns } from './play.js';
 
 const quiet = (map = ['G.........', '..........', '..........'], mode = 'clear') => {
@@ -53,7 +53,7 @@ test('gold and drinks left on the ground are swept up before the shop', () => {
   assert.equal(w.phase, 'shop');
   assert.equal(w.gold, 10 + w.quickBonus);
   w.nextRound();
-  assert.equal(w.drinks.boom, DRINK_ROUNDS);     // every round still to come
+  assert.equal(w.drinks.boom, DRINK_TURNS);     // every round still to come
 });
 
 test('the last chain is paid before the shop opens, and nothing hurts by then', () => {
@@ -95,7 +95,7 @@ test('a bought explosive is unlocked for one round', () => {
   assert.equal(w.gold, 5);
   w.nextRound(); hush(w);
   assert.deepEqual(w.unlocked, ['gob', 'rocket']);
-  assert.equal(w.drinks.boom, DRINK_ROUNDS);
+  assert.equal(w.drinks.boom, DRINK_TURNS);
   w.select('barrel');
   assert.notEqual(w.selected, 'barrel');
   w.endRound(); settle(w); w.nextRound();
@@ -111,16 +111,48 @@ test('the shop stops the controls', () => {
   assert.equal(w.goblin.x, 0);
 });
 
-test('drinks last four rounds, and another of the same starts again', () => {
+test('drinks count down in turns, not between rounds, and a refill starts again', () => {
   const w = quiet();
   give(w, 'gold');
-  const next = () => { w.endRound(); settle(w); w.nextRound(); hush(w); };
-  next(); next(); next();
-  assert.equal(w.drinks.gold, 1);
+  turns(w, 5);
+  assert.equal(w.drinks.gold, DRINK_TURNS - 5);
+  w.endRound(); settle(w); w.nextRound(); hush(w);
+  assert.equal(w.drinks.gold, DRINK_TURNS - 5);
   give(w, 'gold');
-  assert.equal(w.drinks.gold, DRINK_ROUNDS);
-  for (let i = 0; i < DRINK_ROUNDS; i++) next();
+  assert.equal(w.drinks.gold, DRINK_TURNS);
+  const e = turns(w, DRINK_TURNS - 1);
+  assert.ok(w.drinking('gold') && !of(e, 'woreOff').length);
+  assert.equal(of(turn(w), 'woreOff').length, 1);
   assert.equal(w.drinking('gold'), false);
+});
+
+test('a drink picked up on the move gets its full length', () => {
+  const w = quiet();
+  w.bottles.push({ id: 91, type: 'boom', x: 1, y: 0, left: 9 });
+  turn(w, [1, 0]);
+  assert.equal(w.drinks.boom, DRINK_TURNS);
+});
+
+test('extra throws go when the punch wears off', () => {
+  const w = quiet();
+  give(w, 'punch');
+  w.drinks.punch = 1;
+  turn(w);
+  assert.deepEqual([w.throws, w.ammo.gob], [1, 1]);
+});
+
+test('three drinks at most: another pushes out the oldest', () => {
+  const w = quiet();
+  give(w, 'punch', 'gold', 'boom');
+  assert.equal(w.throws, 3);                       // punch, and Beverage Goblin
+  give(w, 'stout');
+  assert.deepEqual(Object.keys(w.drinks), ['gold', 'boom', 'stout']);
+  assert.equal(w.throws, 2);
+  assert.ok(w.ammo.gob <= 2);
+  give(w, 'gold');                                 // a refill makes it the newest
+  give(w, 'mead');
+  assert.deepEqual(Object.keys(w.drinks), ['stout', 'gold', 'mead']);
+  assert.ok(w.party);
 });
 
 test('cider gives a second move and punch a second throw, from the turn they are drunk', () => {
@@ -163,7 +195,9 @@ test('each drink does its job', () => {
   w.hearts = 2;
   give(w, 'mead');
   assert.equal(w.hearts, 4);
-  w.endRound(); settle(w); w.nextRound();
+  turns(w, MEAD_EVERY - 1);
+  assert.equal(w.hearts, 4);
+  turn(w);
   assert.equal(w.hearts, 5);
 });
 
@@ -186,7 +220,7 @@ test('three drinks make a Beverage Goblin: +2 a link and two throws a turn', () 
 
 test('a drink always turns up after a long dry spell, and it is one you lack', () => {
   const w = quiet();
-  give(w, 'gold', 'boom', 'stout', 'cider', 'punch');
+  for (const id of Object.keys(DRINKS)) if (id !== 'mead') w.drinks[id] = 2;
   for (let i = 0; i < DRINK_DROUGHT; i++) w.maybeDropDrink(5, 1);
   assert.equal(w.bottles.length, 0);
   w.maybeDropDrink(5, 1);
@@ -211,4 +245,28 @@ test('both modes hold together over many random rounds', () => {
     assert.ok(drinks > 0 && bought > 0);
     console.log(`${mode}: ${w.turn} turns, ${drinks} drinks, ${earned} gold, ${bought} purchases in 7 rounds`);
   }
+});
+
+test('a treasure trow fetches gold within three tiles, round walls but not over water', () => {
+  const lay = (rows, coins) => {
+    const w = hush(new World(rows, { mode: 'clear' }));
+    w.coins = coins.map(([x, y], i) => ({ id: 900 + i, x, y, amount: 10, left: 15, ready: true }));
+    return w;
+  };
+  const w = lay(['G..W....', '........'], [[3, 1], [4, 0], [2, 1]]);
+  const before = w.gold;
+  settle(w); for (let i = 0; i < 300; i++) w.update(1 / 60);
+  assert.equal(w.gold, before);                    // nobody to fetch it yet
+  give(w, 'trow');
+  for (let i = 0; i < 300; i++) w.update(1 / 60);
+  assert.equal(w.gold, before + 20);
+  assert.deepEqual(w.coins.map((c) => c.x), [4]);  // too far away
+  assert.ok(w.myTurn);                             // and it never holds up a turn
+  delete w.drinks.trow;
+  w.update(1 / 60);
+  assert.equal(w.trow, null);
+  const v = lay(['G.~.', '..~.'], [[3, 0]]);
+  give(v, 'trow');
+  for (let i = 0; i < 300; i++) v.update(1 / 60);
+  assert.equal(v.coins.length, 1);
 });

@@ -3,9 +3,9 @@
 export const STEP_TIME = 0.26;       // one hop
 export const BUMP_TIME = 0.2;
 export const FLIGHT_TIME = 0.32;     // how long a thrown explosive is in the air
-export const CHAIN_DELAY = 0.24;     // pause before a blast sets off the next explosive
+export const CHAIN_DELAY = 0.42;     // pause before a blast sets off the next explosive
 // Blasts in a chain go off one at a time, this far apart; long chains speed up.
-export const chainGap = (link) => Math.max(0.09, 0.2 - link * 0.007);
+export const chainGap = (link) => Math.max(0.2, 0.4 - link * 0.01);
 export const SPREAD_DELAY = 0.025;   // extra pause per tile of distance
 export const FLING_TIME = 0.6;
 export const FALL_TIME = 0.4;        // a wizard's fireball dropping
@@ -29,27 +29,27 @@ export const EXPLOSIVES = {
   },
   cross: {
     name: 'Cross Cracker', shape: 'cross', reach: 4, power: 1,
-    fuse: 2, recharge: 3, tint: 0x3a9fd6,
+    fuse: 2, recharge: 4, tint: 0x3a9fd6,
     blurb: 'Long cross · 2 turns',
   },
   rocket: {
     name: 'Skewer Rocket', shape: 'line', reach: 6, power: 2,
-    fuse: 0, recharge: 3, tint: 0xd8406e,
+    fuse: 0, recharge: 4, tint: 0xd8406e,
     blurb: 'Straight line · instant',
   },
   barrel: {
     name: 'Big Barrel', shape: 'area', reach: 1, power: 3, solid: true,
-    fuse: null, recharge: 2, tint: 0x9d55d6,
+    fuse: null, recharge: 3, tint: 0x9d55d6,
     blurb: '3×3 · needs a spark',
   },
   fire: {
     name: 'Firepot', shape: 'area', reach: 1, power: 1, burns: 3,
-    fuse: 1, recharge: 4, tint: 0xe8401c,
+    fuse: 1, recharge: 5, tint: 0xe8401c,
     blurb: '3×3 · burns 3 turns',
   },
   firework: {
     name: 'Firework', shape: 'area', reach: 2, power: 0, dazzle: 4,
-    fuse: 1, recharge: 5, tint: 0x35c4b5,
+    fuse: 1, recharge: 6, tint: 0x35c4b5,
     blurb: '5×5 · stuns enemies',
   },
   // Already on the map; never thrown.
@@ -67,6 +67,13 @@ export const OBSTACLES = {
   wall: { toughness: 3, points: 20, regrow: 15 },
 };
 
+// ---- terrain ----
+export const TERRAINS = ['meadow', 'castle', 'winter', 'graveyard'];     // one at random each round
+export const RIVER_CHANCE = 0.5;     // never in a castle
+export const BRIDGE_TOUGHNESS = 8;   // blast power one chain must land on it: three barrels, say
+export const BRIDGE_REBUILD = 14;    // turns
+export const ICE_TURNS = 4;          // turns a hole in the ice stays open
+
 export const TARGETS = {
   straw: { health: 1, points: 100, regrow: 3 },
   helmet: { health: 2, points: 150, regrow: 4 },
@@ -80,7 +87,7 @@ export const FIGHT_SLOWDOWN = 2.5;   // things grow back this much slower than i
 export const FIRST_ROUND = ['barrel'];
 export const PRICES = {
   cross: 20, rocket: 25, barrel: 20, fire: 25, firework: 20,
-  gold: 40, boom: 50, stout: 40, mead: 35, cider: 45, punch: 45,
+  gold: 40, boom: 50, stout: 40, mead: 35, cider: 45, punch: 45, trow: 35,
 };
 export const SHOP_SLOTS = { explosives: 3, drinks: 2 };
 
@@ -96,7 +103,9 @@ export const QUICK = { perEnemy: 6, base: 4, gold: 2, most: 30 };   // turns all
 export const ROUND_END = 2.2;        // seconds to enjoy the last boom before the shop
 
 // ---- drinks ----
-export const DRINK_ROUNDS = 4;
+export const DRINK_TURNS = 30;
+export const MEAD_EVERY = 10;        // turns between Hearty Mead's hearts
+export const MAX_DRINKS = 3;         // at once; another pushes out the oldest
 export const DRINK_CHANCE = 1 / 7;
 export const DRINK_DROUGHT = 6;      // after this many dry enemies the next one always drops
 export const PARTY = 3;              // drinks at once for Beverage Goblin
@@ -104,16 +113,36 @@ export const DRINKS = {
   gold: { name: 'Liquid Gold', blurb: 'Double gold', tint: 0xe0a92e },
   boom: { name: 'Big Boom Brew', blurb: 'Blasts reach 1 tile further', tint: 0xd8452e },
   stout: { name: 'Fireproof Stout', blurb: 'Your own blasts can\u2019t hurt you', tint: 0xa98ad6 },
-  mead: { name: 'Hearty Mead', blurb: '2 hearts now, 1 each round', tint: 0xe58a9a },
+  mead: { name: 'Hearty Mead', blurb: `2 hearts now, 1 every ${MEAD_EVERY} turns`, tint: 0xe58a9a },
   cider: { name: 'Quickstep Cider', blurb: 'Move twice a turn', tint: 0x8fbf4a },
   punch: { name: 'Two-Fisted Punch', blurb: 'Throw twice a turn', tint: 0xd35fa8 },
+  trow: { name: 'Trow Tonic', blurb: 'A trow fetches gold in 3 tiles', tint: 0x9a86c8 },
 };
+export const TROW_REACH = 3;         // tiles from the goblin
+export const TROW_SPEED = 7;         // tiles a second
 // windup: turns of warning before the attack lands. rest: turns until it acts again.
 export const ENEMIES = {
   knight: { health: 2, points: 100, gold: 10, windup: 1, cost: 2, range: 9 },
   dwarf: { health: 2, points: 120, gold: 12, windup: 2, rest: 2, cost: 1, range: 9 },
   wizard: { health: 1, points: 150, gold: 15, windup: 2, rest: 2, cost: 1 },
+  archer: { health: 1, points: 110, gold: 11, windup: 1, rest: 2, cost: 1, range: 5, arrows: 1 },
+  longbow: { health: 2, points: 170, gold: 17, windup: 1, rest: 2, cost: 1, range: 6, arrows: 3 },
+  trouble: { health: 1, points: 130, gold: 13, rest: 3, range: 5 },
 };
+// How common each enemy is, and the first round it turns up in.
+export const MIX = {
+  dwarf: { weight: 24, from: 1 }, knight: { weight: 24, from: 1 }, archer: { weight: 18, from: 1 },
+  wizard: { weight: 17, from: 2 }, trouble: { weight: 14, from: 2 }, longbow: { weight: 14, from: 4 },
+};
+// Troublemakers' traps. Each costs a heart, and some do more.
+export const TRAPS = {
+  jaws: { name: 'Snap!' },
+  fire: { name: 'Fire trap!', burns: 3 },
+  ice: { name: 'Frozen hands!', chills: true },       // no throwing next turn
+  snare: { name: 'Snared!', holds: true },            // no moving next turn
+};
+export const MAX_TRAPS = 7;
+export const TRAP_POINTS = 20;
 export const STAGGER = 2;            // turns lost by an enemy that survives a blast
 export const CRASH = 3;              // turns lost by a knight that hits something solid
 export const ARRIVE = 1;             // turns of warning before an enemy appears
@@ -122,9 +151,9 @@ export const COIN_TURNS = 15;
 // Hand-made opening waves; later ones are drawn at random.
 export const waveSize = (round) => Math.min(11, 2 + round);
 export const WAVES = [
-  ['dwarf', 'dwarf'],
+  ['dwarf', 'archer'],
   ['knight', 'knight'],
-  ['wizard', 'dwarf', 'knight'],
-  ['knight', 'knight', 'dwarf', 'dwarf'],
-  ['wizard', 'wizard', 'knight', 'dwarf'],
+  ['wizard', 'archer', 'knight'],
+  ['trouble', 'knight', 'dwarf', 'archer'],
+  ['wizard', 'trouble', 'knight', 'dwarf'],
 ];

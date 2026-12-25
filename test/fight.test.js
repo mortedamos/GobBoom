@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
-import { COIN_TURNS, HEARTS, THROWABLE } from '../src/data/tuning.js';
+import { COIN_TURNS, HEARTS, MAX_TRAPS, MIX, THROWABLE } from '../src/data/tuning.js';
 import { hush, of, randomizer, settle, turn, turns } from './play.js';
 
 // A fight with no waves, and enemies placed by hand, ready to act.
@@ -161,6 +161,94 @@ test('an enemy walks at most one tile a turn', () => {
   }
 });
 
+test('an archer marks one tile and hits it next turn, over walls and all', () => {
+  const map = ['G.W......', '.........'];
+  const [w] = fight(map, ['archer', 5, 0]);
+  turn(w);
+  assert.deepEqual(w.foes.threats()[0].tiles, [{ x: 0, y: 0 }]);
+  assert.equal(of(turn(w), 'arrows').length, 1);
+  assert.equal(w.hearts, HEARTS - 1);
+  const [v] = fight(map, ['archer', 5, 0]);
+  turn(v); turn(v, [1, 0]);
+  assert.equal(v.hearts, HEARTS);
+});
+
+test('a longbow marks three tiles but always leaves a way out', () => {
+  for (const map of [['.........', '.G.......', '.........'], ['G........', '.........'], ['GW.......', '.........']]) {
+    const [w] = fight(map, ['longbow', 6, 1]);
+    turn(w);
+    const { tiles } = w.foes.threats()[0];
+    assert.ok(tiles.length <= 3);
+    const g = w.goblin;
+    const way = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => w.canEnter(g.x + dx, g.y + dy)
+      && !tiles.some((t) => t.x === g.x + dx && t.y === g.y + dy));
+    assert.ok(way);
+    turn(w, way);
+    assert.equal(w.hearts, HEARTS);
+  }
+});
+
+test('a troublemaker lays traps near the goblin, never the last way out', () => {
+  const { random } = randomizer(21);
+  const [w] = fight(['G.........', '..........', '..........'], ['trouble', 5, 1]);
+  w.random = random;
+  const e = turns(w, 40);
+  assert.ok(of(e, 'trapThrown').length > 2);
+  assert.ok(w.traps.length <= MAX_TRAPS);
+  assert.ok(!w.trapAt(1, 0) || !w.trapAt(0, 1));
+  assert.equal(w.hearts, HEARTS);                  // they wait until stepped on
+});
+
+test('each kind of trap costs a heart and does its own mischief', () => {
+  const step = (type) => {
+    const [w] = fight(['G.....', '......']);
+    w.traps.push({ id: 99, type, x: 1, y: 0 });
+    const e = turn(w, [1, 0]);
+    assert.equal(of(e, 'trapSprung').length, 1);
+    assert.equal(w.hearts, HEARTS - 1, type);
+    assert.equal(w.traps.length, 0);
+    assert.equal(w.goblin.x, 1);
+    return w;
+  };
+  step('jaws');
+  assert.equal(step('fire').fires.length, 1);
+  const cold = step('ice');
+  assert.equal(cold.throwNow('gob', 4, 0), false);
+  turn(cold, [1, 0]);
+  assert.equal(cold.goblin.x, 2);
+  assert.ok(cold.throwNow('gob', 4, 0));
+  const held = step('snare');
+  held.press([1, 0]); const e = settle(held);
+  assert.equal(of(e, 'stuck').length, 1);
+  assert.equal(held.goblin.x, 1);
+  turn(held); turn(held, [1, 0]);
+  assert.equal(held.goblin.x, 2);
+});
+
+test('blasts clear traps', () => {
+  const [w] = fight(['G.....', '......']);
+  w.traps.push({ id: 99, type: 'jaws', x: 4, y: 0 });
+  boom(w, 'gob', 4, 1);
+  assert.equal(w.traps.length, 0);
+});
+
+test('enemies on breaking ice are gone for good, and still pay', () => {
+  const [w] = fight({ terrain: 'winter', rows: ['G...~...', '....~...', '....~...'] }, ['knight', 4, 1]);
+  boom(w, 'gob', 4, 2);
+  const e = settle(w);
+  assert.equal(of(e, 'drown').length, 1);
+  assert.equal(w.score, 100);
+  assert.ok(w.coins.length === 1 && !w.wet(w.coins[0].x, w.coins[0].y));
+});
+
+test('a knight stops at the water, and dwarves shoot across it', () => {
+  const rows = ['G..~....', '...~....'];
+  const [w] = fight(rows, ['knight', 6, 0]);
+  assert.equal(of(turns(w, 4), 'charge').length, 0);
+  const [v] = fight(rows, ['dwarf', 6, 0]);
+  assert.equal(of(turns(v, 3), 'shot').length, 1);
+});
+
 test('coins wait for the chain to end, grow with it, and fade away', () => {
   const [w] = fight(['G....K.K..', '..........'], ['wizard', 6, 1]);
   boom(w, 'gob', 5, 1);
@@ -224,20 +312,22 @@ test('three thousand turns of random fighting never break the rules', () => {
   for (let i = 0; i < 3000; i++) {
     if (w?.phase === 'shop') { w.buy(types[pick(6)]); w.nextRound(); }
     if (!w || w.over) { w = new World(makeField, { mode: 'clear', random }); runs++; }
+    if (runs % 2) w.hearts = HEARTS;              // some runs go deep, some end
     const f = w.foes.list[pick(w.foes.list.length)];
     if (pick(4)) w.throwNow(types[pick(6)], f ? f.x : pick(15), f ? f.y : pick(15));
     for (const e of turn(w, dirs[pick(5)])) if (e.type === 'enemyDown') downs[e.enemy.type] = (downs[e.enemy.type] || 0) + 1;
     top = Math.max(top, w.foes.wave);
     const spots = new Set();
     for (const e of w.foes.list) {
-      assert.ok(w.inBounds(e.x, e.y) && !w.obstacleAt(e.x, e.y), `${e.type} inside something`);
+      assert.ok(w.inBounds(e.x, e.y) && !w.obstacleAt(e.x, e.y) && !w.wet(e.x, e.y), `${e.type} inside something`);
       assert.ok(!spots.has(`${e.x},${e.y}`), 'two enemies on one tile');
       spots.add(`${e.x},${e.y}`);
     }
     const g = w.goblin;
-    assert.ok(w.inBounds(g.x, g.y) && !w.obstacleAt(g.x, g.y));
+    assert.ok(w.inBounds(g.x, g.y) && !w.obstacleAt(g.x, g.y) && !w.wet(g.x, g.y));
+    assert.ok(Object.keys(w.drinks).length <= 3 && w.traps.length <= MAX_TRAPS);
     assert.ok(w.hearts >= 0);
   }
-  assert.ok(downs.knight && downs.dwarf && downs.wizard, JSON.stringify(downs));
+  assert.ok(Object.keys(MIX).every((type) => downs[type]), JSON.stringify(downs));
   console.log(`runs ${runs}, top wave ${top}, downs ${JSON.stringify(downs)}`);
 });
