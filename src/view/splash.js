@@ -21,15 +21,18 @@ const GAP = 170;                       // and from one bang to the next
 const BANGS = [{ at: 1, down: 0.55, size: 2 }, { at: 3, down: -0.5, size: 1 }, { at: 5, down: 0.6, size: 2 }, { at: 7, down: -0.1, size: 2 }];
 // How each letter of the name ends up: degrees of turn, then right and down in ems.
 const LOOSE = [[-15, -0.05, 0.05], [14, 0, -0.08], [-12, -0.02, 0.07], [11, 0.01, -0.05], [-19, 0, 0.08], [17, 0, -0.08], [15, 0.01, 0.01], [20, 0.02, -0.05]];
-// One of them, a different one each time, is left hanging by a top corner. It slips, swings,
-// settles, slips further, hauls itself back up and starts again: seconds, degrees past where
-// it came to rest, and how far it has dropped in ems.
-const TEETER = [[0, 0, 0], [0.3, 5, 0], [0.5, 40, 0.03], [0.82, 16, 0.02], [1.12, 34, 0.03], [1.42, 21, 0.03], [1.7, 29, 0.03], [2, 25, 0.03],
-  [2.15, 52, 0.08], [2.5, 22, 0.06], [2.85, 45, 0.08], [3.2, 29, 0.07], [3.55, 39, 0.08], [3.9, 34, 0.07],
-  [4.3, 17, 0.03], [4.45, 22, 0.04], [4.9, 0, 0]];
-const FALLS = 0.5;                     // how often it loses its grip instead
-const SNAP = 10;                       // and at which of those moments
-const FALL = 850;                      // milliseconds to drop out of sight
+// One of them, a different one each time, is left hanging by a top corner. The bang throws it
+// up, and from there it swings like a pendulum, less and less: only ever the one push.
+const SWING = {
+  up: 0.18, high: 0.19,                // seconds and ems that the bang throws it
+  hang: 30,                            // degrees past its crooked pose, where it would come to rest
+  every: 1, slow: 0.42, least: 5,      // seconds to a swing, how fast they die down, and to how many degrees
+  slip: 0.07,                          // ems it slides down on its corner
+};
+const FALLS = 0.5;                     // how often it loses its grip
+const SNAP = SWING.up + 3.25;          // and when, in seconds: on the way through, so that it just swings on out
+const FALL = 0.85;                     // seconds to drop out of sight
+const SHOWN = 12;                      // more than long enough for the menu to come
 const ART = `${import.meta.env.BASE_URL}art/`;
 const between = ([a, b]) => a + Math.random() * (b - a);
 const oneOf = (list, not) => { const rest = list.filter((x) => x !== not); return rest[Math.floor(Math.random() * rest.length)]; };
@@ -43,7 +46,7 @@ const pose = (i, much = 1, up = 0) => {
 export class Splash {
   // onLight: start the sound; resolves once it can be heard. onLeave: bring on the menu.
   // onBang(x, y, size, n): the nth explosion, behind that spot on the page.
-  // onSlip(gone): the loose letter lost some of its grip, or all of it.
+  // onSlip(gone): the loose letter lost most of its grip, or all of it.
   constructor({ onLight, onLeave, onBang, onSlip }) {
     this.root = document.querySelector('#splash');
     this.box = this.root.querySelector('.peek');
@@ -102,37 +105,48 @@ export class Splash {
       this.onBang(box.left + box.width / 2, box.top + box.height * (0.5 + down), size, n + 1);
       // The letters on either side of the bang jump, and come down crooked.
       for (const i of [near - 1, near]) {
+        if (i === this.loose) { this.swing(letters[i]); continue; }
         const frames = [{ transform: 'none' }, { ...pose(i, 1.9, 0.19), offset: 0.24 }, { ...pose(i, 0.3, -0.02), offset: 0.52 }, { ...pose(i, 1.3), offset: 0.74 }, pose(i)];
         for (const b of letters[i]) b.animate(frames, { duration: 760, easing: 'ease-out', fill: 'forwards' });
       }
       await pause(GAP);
     }
-    setTimeout(() => this.open && this.teeter(letters[this.loose]), 760 - GAP);
     await pause(ADMIRE);
     this.leave();
   }
 
-  teeter(pair) {
+  // Degrees of turn and ems of drop for the loose letter, this many seconds after its bang.
+  hanging(t) {
+    const turn = Math.abs(LOOSE[this.loose][0]);
+    const top = turn * 0.2;
+    if (t < SWING.up) { const k = 1 - (1 - t / SWING.up) ** 2; return [top * k, -SWING.high * k]; }
+    const s = t - SWING.up;
+    const rest = turn + SWING.hang;
+    const wide = SWING.least + (rest - top - SWING.least) * Math.exp(-SWING.slow * s);
+    return [rest - wide * Math.cos(s * 2 * Math.PI / SWING.every), Math.min(0, SWING.high * ((s / 0.2) ** 2 - 1)) + SWING.slip * (1 - Math.exp(-2 * s))];
+  }
+
+  swing(pair) {
     const [turn, x, y] = LOOSE[this.loose];
-    const way = Math.sign(turn);
-    const steps = this.falls ? TEETER.slice(0, SNAP + 1) : TEETER;
-    const long = steps.at(-1)[0];
-    const put = (more, drop) => ({ transform: `translate(${x}em, ${y + drop}em) rotate(${turn + way * more}deg)` });
+    const far = innerHeight * 1.3 / parseFloat(getComputedStyle(pair[0]).fontSize);
+    const long = this.falls ? SNAP + FALL : SHOWN;
+    const [last, low] = this.hanging(SNAP);
+    const speed = (last - this.hanging(SNAP - 0.01)[0]) / 0.01;
+    const frames = [];
+    for (let n = 0, all = Math.ceil(long * 40); n <= all; n++) {
+      const t = long * n / all;
+      const gone = this.falls ? Math.max(0, t - SNAP) : 0;
+      // Once loose it keeps the turn it had, and drops faster and faster.
+      const [now, drop] = gone ? [last + speed * gone, low + far * (gone / FALL) ** 2] : this.hanging(t);
+      const k = Math.min(1, t / SWING.up);
+      frames.push({ transform: `translate(${x * k}em, ${y * k + drop}em) rotate(${Math.sign(turn) * now}deg)` });
+    }
     // In front of its neighbours, outline and all, now that it swings across them.
     pair[0].parentNode.parentNode.style.zIndex = 1;
     pair.forEach((b, i) => Object.assign(b.style, { position: 'relative', zIndex: i + 1 }));
-    const frames = steps.map(([t, more, drop]) => ({ offset: t / long, easing: 'ease-in-out', ...put(more, drop) }));
-    const swings = pair.map((b) => b.animate(frames, { duration: long * 1000, iterations: this.falls ? 1 : Infinity, fill: 'forwards' }));
-    for (const t of [0.35, 2]) setTimeout(() => this.open && this.onSlip(false), t * 1000);
-    if (!this.falls) return;
-    swings[0].finished.then(() => {
-      if (!this.open) return;
-      const [, more, drop] = steps.at(-1);
-      const far = innerHeight * 1.3 / parseFloat(getComputedStyle(pair[0]).fontSize);
-      // Steadily faster, as falling things are.
-      for (const b of pair) b.animate([put(more, drop), put(more + 150, drop + far)], { duration: FALL, easing: 'cubic-bezier(.33, 0, .67, .33)', fill: 'forwards' });
-      this.onSlip(true);
-    }, () => {});
+    for (const b of pair) b.animate(frames, { duration: long * 1000, fill: 'forwards' });
+    setTimeout(() => this.open && this.onSlip(false), 450);
+    if (this.falls) setTimeout(() => this.open && this.onSlip(true), SNAP * 1000);
   }
 
   wait(range) { this.timer = setTimeout(() => this.peek(), between(range) * 1000); }
