@@ -100,6 +100,7 @@ new Credits(() => sound.select());
 const splash = new Splash({
   onLight: () => { sound.start(); return sound.ready(); },
   onLeave: () => { sound.start(); $('#start').hidden = false; },
+  onSlip: (gone) => { if (gone) sound.tumble(); else sound.creak(); },
   onBang: (px, py, size, n) => {
     const spot = stage.pick((px / window.innerWidth) * 2 - 1, 1 - (py / window.innerHeight) * 2);
     const inside = (v, most) => Math.max(0, Math.min(most - 1, v));

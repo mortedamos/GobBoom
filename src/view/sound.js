@@ -385,6 +385,7 @@ export class Sound {
   punch() { this.clip('punch', 0.75); this.tone('sine', 140, 34, 0.7, 0.35); }
   splash() { this.hiss('lowpass', 2400, 350, 0.5, 0.45, { attack: 0.02 }); this.hiss('bandpass', 900, 2600, 0.2, 0.35, { delay: 0.12, q: 2 }); for (let i = 0; i < 4; i++) this.tone('sine', 300 + i * 70, 620 + i * 90, 0.08, 0.09, { delay: 0.2 + i * 0.09 }); }
   creak() { this.tone('sawtooth', 130, 90, 0.12, 0.3); this.hiss('bandpass', 700, 450, 0.25, 0.25, { q: 6 }); }
+  tumble() { this.tone('sine', 1250, 170, 0.12, 0.8, { attack: 0.03 }); this.tone('sine', 110, 40, 0.45, 0.22, { delay: 0.85 }); this.hiss('lowpass', 900, 160, 0.3, 0.2, { delay: 0.85 }); }
   rattle() { for (let i = 0; i < 7; i++) this.tone('triangle', 700 + Math.random() * 700, 480, 0.13, 0.05, { delay: i * 0.05 + Math.random() * 0.02, echo: true }); }
   fiddle() { [0, 2, 4, 5].forEach((s, i) => this.tone('sawtooth', note(s + 5), note(s + 5), 0.05, 0.12, { delay: i * 0.1, attack: 0.02 })); }
   regrow() { this.tone('sine', 330, 640, 0.05, 0.12); }
