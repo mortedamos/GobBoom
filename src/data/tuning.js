@@ -106,13 +106,14 @@ export const ICE_TURNS = 4;          // turns a hole in the ice stays open
 // ---- puzzles ----
 export const PUZZLE = {
   // Which bombs a puzzle can use, from which puzzle on.
-  kinds: [{ id: 'gob', from: 1 }, { id: 'cross', from: 2 }, { id: 'rocket', from: 3 }, { id: 'barrel', from: 4 }, { id: 'fire', from: 6 }],
-  kegs: 5,                                                       // powder kegs lying about, from this one on
-  bombs: (level) => Math.min(8, 2 + Math.floor(level / 2)),
+  kinds: [{ id: 'gob', from: 1 }, { id: 'cross', from: 3 }, { id: 'rocket', from: 5 }, { id: 'barrel', from: 7 }, { id: 'fire', from: 11 }],
+  kegs: 9,                                                       // powder kegs lying about, from this one on
+  bombs: (level) => Math.min(8, 2 + Math.floor((level + 1) / 4)),
+  grow: (level) => Math.min(3, Math.floor((level + 1) / 6)),      // how much bigger the field gets
   // Bombs beyond what the answer needs: most generous while the kinds are new.
-  spare: (level) => (level < 4 ? 3 : level < 9 ? 4 : 3),
-  drop: (level) => (level < 9 ? 0.25 : 0.15),                    // chance that an obstacle hides another one
-  drops: (level) => (level < 9 ? 4 : 3),                         // and the most in one puzzle
+  spare: (level) => (level < 7 ? 3 : level < 17 ? 4 : 3),
+  drop: (level) => (level < 17 ? 0.25 : 0.15),                   // chance that an obstacle hides another one
+  drops: (level) => (level < 17 ? 4 : 3),                         // and the most in one puzzle
   scenery: 3,                                                    // puzzles before the terrain changes
 };
 

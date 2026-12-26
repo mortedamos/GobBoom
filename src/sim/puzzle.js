@@ -198,7 +198,7 @@ export function makePuzzle(random = Math.random, level = 1, last = null, wanted 
   for (let tries = 0; ; tries++) {
     const count = Math.max(2, PUZZLE.bombs(level) - Math.floor(tries / 80));
     const side = (terrain === 'ship' && through) || (random() < 0.5 ? 'left' : 'right');
-    const grow = Math.min(3, Math.floor(level / 3));
+    const grow = PUZZLE.grow(level);
     let [w, h] = [0, 0];
     if (terrain === 'ship') { [w, h] = pick(HULLS); if (side === 'right') [w, h] = [h, w]; }
     else do { [w, h] = [0, 0].map(() => 8 + grow + Math.floor(random() * 3) - (grow > 1 ? 1 : 0)); } while (last && last.rows[0].length === w && last.rows.length === h);
@@ -212,7 +212,7 @@ export function makePuzzle(random = Math.random, level = 1, last = null, wanted 
     // The newest kind is always in it, then a mixture; barrels need something to light them.
     const kinds = [known.find((k) => k.from === level)?.id || pick(known).id];
     while (kinds.length < count) kinds.push(pick(known).id);
-    if (level > 1 && new Set(kinds).size < 2) continue;
+    if (known.length > 1 && new Set(kinds).size < 2) continue;
     const roots = kinds.filter((k) => k !== 'barrel');
     const barrels = kinds.length - roots.length;
     if (!roots.length || barrels > roots.length + 1) continue;

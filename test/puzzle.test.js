@@ -35,14 +35,14 @@ test('every puzzle can be solved with the bombs it comes with, with a few to spa
   let slowest = 0;
   let hidden = 0;
   for (let i = 0; i < 160; i++) {
-    const level = 1 + (i % 20);
+    const level = 1 + (i % 24);
     const t0 = performance.now();
     const p = makePuzzle(random, level, last, null, i % 3 ? 'right' : null);
     slowest = Math.max(slowest, performance.now() - t0);
     last = p;
     seen.add(p.terrain);
     Object.keys(p.supply).forEach((id) => { used.add(id); assert.ok(level >= PUZZLE.kinds.find((k) => k.id === id).from); });
-    if (level > 1) assert.ok(Object.keys(p.supply).length > 1, 'only one kind of bomb');
+    if (level >= PUZZLE.kinds[1].from) assert.ok(Object.keys(p.supply).length > 1, 'only one kind of bomb');
     const fresh = PUZZLE.kinds.find((k) => k.from === level);
     if (fresh) assert.ok(p.supply[fresh.id], `puzzle ${level} should bring in ${fresh.id}`);
     const w = new World(p, { mode: 'puzzle' });
