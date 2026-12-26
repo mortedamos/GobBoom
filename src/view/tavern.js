@@ -151,13 +151,15 @@ const lantern = model([
 // Runs of wall along x from a to b.
 const PLASTER = 0xdcc79f;
 const TALL = 2.7;
+const SHY = 0.04;            // how far fillings stop short of the end of a wall, or they flicker through the post there
 const beam = (a, b, y, h, d, color) => part(box(b - a, h, d), color, { p: [(a + b) / 2, y, 0] });
 function tallWall(length, door) {
   const [a, b] = [-length / 2, length / 2];
   const runs = door === null ? [[a, b]] : [[a, door - 0.78], [door + 0.78, b]];
   const parts = [beam(a, b, TALL, 0.2, 0.3, DARK)];
   for (const [from, to] of runs) {
-    parts.push(beam(from, to, 0.42, 0.84, 0.16, OAK[2]), beam(from, to, 0.88, 0.1, 0.24, DARK), beam(from, to, 1.75, 1.7, 0.1, PLASTER), beam(from, to, 0.06, 0.14, 0.22, DARK));
+    const [l, r] = [from + SHY, to - SHY];
+    parts.push(beam(l, r, 0.42, 0.84, 0.16, OAK[2]), beam(from, to, 0.88, 0.1, 0.24, DARK), beam(l, r, 1.75, 1.7, 0.1, PLASTER), beam(l, r, 0.06, 0.14, 0.2, DARK));
     const n = Math.max(1, Math.round((to - from) / 2.2));
     for (let i = 0; i <= n; i++) parts.push(part(box(0.18, TALL, 0.22), DARK, { p: [from + 0.09 + (to - from - 0.18) * (i / n), TALL / 2, 0] }));
     for (let x = from + 0.45; x < to - 0.3; x += 0.36) parts.push(...fine([part(box(0.02, 0.62, 0.02), DARK, { p: [x, 0.47, 0.085] })]));
@@ -168,7 +170,7 @@ function tallWall(length, door) {
 function lowWall(length, door) {
   const [a, b] = [-length / 2, length / 2];
   const runs = door === null ? [[a, b]] : [[a, door - 0.82], [door + 0.82, b]];
-  return model(runs.flatMap(([from, to]) => [beam(from, to, 0.17, 0.36, 0.18, OAK[2]), beam(from, to, 0.38, 0.09, 0.28, DARK)]), 0.024);
+  return model(runs.flatMap(([from, to]) => [beam(from + SHY, to - SHY, 0.17, 0.36, 0.18, OAK[2]), beam(from, to, 0.38, 0.09, 0.28, DARK)]), 0.024);
 }
 
 // The room next door, at the end of a passage running out along z from a doorway
