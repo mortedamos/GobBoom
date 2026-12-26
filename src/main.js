@@ -74,6 +74,7 @@ function dress() {
 }
 dress();
 const sound = new Sound();
+sound.warm();
 const { keg, ...sold } = makeExplosive;
 const drinkMakers = Object.fromEntries(Object.entries(makeDrink).map(([id, make]) => [`drink-${id}`, make]));
 const hud = new Hud(stage, modelIcons({ ...sold, ...drinkMakers, coins: makeCoins }), (id) => choose(id));
@@ -82,22 +83,28 @@ const picker = new Picker(hud, (mode) => begin(mode), () => sound.select());
 
 new Credits(() => sound.select());
 // The title's own explosions, kept to the field so that nothing scorches thin air.
-const splash = new Splash(() => { sound.start(); $('#start').hidden = false; }, (px, py, size) => {
-  const spot = stage.pick((px / window.innerWidth) * 2 - 1, 1 - (py / window.innerHeight) * 2);
-  const inside = (v, most) => Math.max(0, Math.min(most - 1, v));
-  const x = inside(spot.x, world.w);
-  const y = inside(spot.y, world.h);
-  const tiles = [];
-  for (let j = -size; j <= size; j++) {
-    for (let i = -size; i <= size; i++) {
-      const dist = Math.abs(i) + Math.abs(j);
-      if (dist <= size && world.inBounds(x + i, y + j)) tiles.push({ x: x + i, y: y + j, dist });
+const splash = new Splash({
+  onLight: () => { sound.start(); return sound.ready(); },
+  onLeave: () => { sound.start(); $('#start').hidden = false; },
+  onBang: (px, py, size, n) => {
+    const spot = stage.pick((px / window.innerWidth) * 2 - 1, 1 - (py / window.innerHeight) * 2);
+    const inside = (v, most) => Math.max(0, Math.min(most - 1, v));
+    const x = inside(spot.x, world.w);
+    const y = inside(spot.y, world.h);
+    const tiles = [];
+    for (let j = -size; j <= size; j++) {
+      for (let i = -size; i <= size; i++) {
+        const dist = Math.abs(i) + Math.abs(j);
+        if (dist <= size && world.inBounds(x + i, y + j)) tiles.push({ x: x + i, y: y + j, dist });
+      }
     }
-  }
-  fx.explosion({ tiles, tint: pick([0xffa63d, 0xff7a1e, 0xffd23e]), x: stage.x(x), z: stage.x(y), reach: size, count: 5 });
-  fx.flash(stage.x(x), 0.9, stage.x(y), 3 + size);
-  stage.shake(0.2 + size * 0.12);
-  wildlife.spook(stage.x(x), stage.x(y), 9);
+    fx.explosion({ tiles, tint: pick([0xffa63d, 0xff7a1e, 0xffd23e]), x: stage.x(x), z: stage.x(y), reach: size, count: 5 });
+    fx.flash(stage.x(x), 0.9, stage.x(y), 3 + size);
+    sound.boom('barrel', n, tiles.length);
+    haptics.blast(tiles.length, 3, n);
+    stage.shake(0.2 + size * 0.12);
+    wildlife.spook(stage.x(x), stage.x(y), 9);
+  },
 });
 
 let playing = false;

@@ -11,8 +11,10 @@ const CORNERS = [
   { x: 0, y: 1, lean: 34 }, { x: 1, y: 1, lean: -34 },
   { x: 0, y: 0, lean: 142 }, { x: 1, y: 0, lean: -142 },     // hanging by the toes
 ];
-// Once the title has landed, explosions go off behind it and knock its letters loose.
-const HUSH = 380;                      // milliseconds between the landing and the first bang
+// The first click or key starts the music, since browsers allow no sound before one. A moment
+// later explosions go off behind the title and knock its letters loose, and then comes the menu.
+const HUSH = 1600;                     // milliseconds of music before the first bang
+const ADMIRE = 1500;                   // and from the last one to the menu
 const GAP = 170;                       // and from one bang to the next
 // Which letter each bang goes off behind, how far below its middle (of the letter's
 // height), and the size of it in tiles.
@@ -24,24 +26,39 @@ const between = ([a, b]) => a + Math.random() * (b - a);
 const oneOf = (list, not) => { const rest = list.filter((x) => x !== not); return rest[Math.floor(Math.random() * rest.length)]; };
 const at = (shown, more = '') => ({ transform: `translateY(${-shown * 100}%) ${more}` });
 
+const pose = (i, much = 1, up = 0) => {
+  const [turn, x, y] = LOOSE[i];
+  return { transform: `translate(${x * much}em, ${y * much - up}em) rotate(${turn * much}deg)` };
+};
+
 export class Splash {
-  // onLeave: bring on the menu. onBang(x, y, size): an explosion behind that spot on the page.
-  constructor(onLeave, onBang) {
+  // onLight: start the sound; resolves once it can be heard. onLeave: bring on the menu.
+  // onBang(x, y, size, n): the nth explosion, behind that spot on the page.
+  constructor({ onLight, onLeave, onBang }) {
     this.root = document.querySelector('#splash');
     this.box = this.root.querySelector('.peek');
     this.calm = matchMedia('(prefers-reduced-motion: reduce)');
-    this.onLeave = onLeave;
-    this.onBang = onBang;
+    Object.assign(this, { onLight, onLeave, onBang });
     this.open = true;
+    this.lit = false;
     this.root.classList.add('ready');
-    this.root.addEventListener('click', () => this.leave());
+    this.root.addEventListener('click', () => this.press());
     window.addEventListener('keydown', (e) => {
       if (!this.open || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(F\d+|Tab|Shift.*|Control.*|Alt.*|Meta.*|CapsLock)$/.test(e.code)) return;
       e.preventDefault();
-      this.leave();
+      this.press();
     });
     this.wait(FIRST);
-    this.knock(this.spell());
+    this.letters = this.spell();
+    if (this.calm.matches) this.letters.forEach((pair, i) => pair.forEach((b) => Object.assign(b.style, pose(i))));
+  }
+
+  // Once to light the fuse. Again, and it's straight to the menu.
+  press() {
+    if (this.lit || this.calm.matches) { this.leave(); return; }
+    this.lit = true;
+    this.root.classList.remove('ready');
+    this.knock(this.letters);
   }
 
   // Splits the name into letters that can move. Each is there twice, all the outlines
@@ -61,18 +78,13 @@ export class Splash {
   }
 
   async knock(letters) {
-    const pose = (i, much = 1, up = 0) => {
-      const [turn, x, y] = LOOSE[i];
-      return { transform: `translate(${x * much}em, ${y * much - up}em) rotate(${turn * much}deg)` };
-    };
-    if (this.calm.matches) { letters.forEach((pair, i) => pair.forEach((b) => Object.assign(b.style, pose(i)))); return; }
     const pause = (ms) => new Promise((done) => setTimeout(done, ms));
-    await Promise.all([...this.root.querySelectorAll('.logo > *')].flatMap((w) => w.getAnimations()).filter((a) => a.animationName === 'slam').map((a) => a.finished.catch(() => {})));       // cut short if the player is already off to the menu
+    await Promise.all([this.onLight(), ...[...this.root.querySelectorAll('.logo > *')].flatMap((w) => w.getAnimations()).filter((a) => a.animationName === 'slam').map((a) => a.finished.catch(() => {}))]);       // cut short if the player is already off to the menu
     await pause(HUSH);
-    for (const { at: near, down, size } of BANGS) {
+    for (const [n, { at: near, down, size }] of BANGS.entries()) {
       if (!this.open) return;
       const box = letters[near][1].getBoundingClientRect();
-      this.onBang(box.left + box.width / 2, box.top + box.height * (0.5 + down), size);
+      this.onBang(box.left + box.width / 2, box.top + box.height * (0.5 + down), size, n + 1);
       // The letters on either side of the bang jump, and come down crooked.
       for (const i of [near - 1, near]) {
         const frames = [{ transform: 'none' }, { ...pose(i, 2.6, 0.17), offset: 0.24 }, { ...pose(i, 0.3, -0.02), offset: 0.52 }, { ...pose(i, 1.35), offset: 0.74 }, pose(i)];
@@ -80,6 +92,8 @@ export class Splash {
       }
       await pause(GAP);
     }
+    await pause(ADMIRE);
+    this.leave();
   }
 
   wait(range) { this.timer = setTimeout(() => this.peek(), between(range) * 1000); }

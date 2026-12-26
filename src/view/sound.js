@@ -24,6 +24,9 @@ const note = (step) => 220 * 2 ** ((SCALE[step % 5] + 12 * Math.floor(step / 5))
 export class Sound {
   constructor() { this.ctx = null; this.muted = false; this.away = false; this.recentBooms = []; this.clips = {}; this.ringing = []; this.pitch = 1; this.song = 'title'; this.songs = {}; }
 
+  // Fetched ahead, so that the first click doesn't wait on the network.
+  warm() { for (const url of [TRACKS.title, ...CLIPS.big]) if (url) fetch(url).then((r) => r.arrayBuffer()).catch(() => {}); }
+
   // Browsers only allow sound after a click or key press.
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
@@ -159,6 +162,13 @@ export class Sound {
     this.solo.src.stop(now + 0.8);
     this.band.gain.cancelScheduledValues(now);
     this.band.gain.setTargetAtTime(1, now, 0.3);
+  }
+
+  // Resolves once the title's tune is playing and the booms are loaded, or after a while anyway.
+  async ready(most = 4000) {
+    const by = performance.now() + most;
+    const set = () => !this.ctx || (this.songs[this.song]?.src && this.clips.big?.length);
+    while (!set() && performance.now() < by) await new Promise((done) => setTimeout(done, 50));
   }
 
   loadBooms() {
