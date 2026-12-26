@@ -403,7 +403,7 @@ body:not(.touch) :is(#pad, #more, .full, .bytouch), body[data-mode=menu] :is(#pa
 /* The title, before the menu. */
 .splash :is(header, #hotbar, #options, #prompt) { display: none !important; }
 #splash { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; overflow: hidden; cursor: pointer; background: radial-gradient(circle, rgb(42 27 46 / .1) 20%, rgb(42 27 46 / .62)); }
-#splash .logo { --big: min(20vw, 44vh); position: relative; display: flex; font-size: var(--big); -webkit-text-stroke-width: .17em; transform: rotate(-4deg); filter: drop-shadow(0 .05em 0 rgb(29 20 34 / .55)); }
+#splash .logo { --big: min(19.4vw, 44vh); position: relative; display: flex; font-size: var(--big); -webkit-text-stroke-width: .17em; transform: rotate(-4deg); filter: drop-shadow(0 .05em 0 rgb(29 20 34 / .55)); }
 #splash .logo > * { animation: slam .5s cubic-bezier(.3, 1.6, .5, 1) backwards, bob 3.4s ease-in-out .5s infinite; }
 #splash .logo i { animation-delay: .28s, 1s; }
 #splash .logo > * { position: relative; } #splash .logo b { display: inline-block; font-weight: 400; }
@@ -420,5 +420,5 @@ body:not(.touch) :is(#pad, #more, .full, .bytouch), body[data-mode=menu] :is(#pa
 .peek img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .peek b { position: absolute; left: 48.7%; top: -.8%; width: 66%; height: 66%; background: 0 0 / 100% 100% no-repeat; transform-origin: 5% 77%; animation: flutter .16s ease-in-out infinite alternate; }
 .peek b + b { --side: -1; }
-@media (orientation: portrait) { #splash .logo { --big: min(33vw, 26vh); flex-direction: column; align-items: center; line-height: .86; } }
+@media (orientation: portrait) { #splash .logo { --big: min(30.5vw, 26vh); flex-direction: column; align-items: center; line-height: .86; } }
 @media (prefers-reduced-motion: reduce) { #splash :is(.logo > *, button span), .peek b { animation: none; } }

@@ -14,13 +14,19 @@ const CORNERS = [
 // The first click or key starts the music, since browsers allow no sound before one. A moment
 // later explosions go off behind the title and knock its letters loose, and then comes the menu.
 const HUSH = 1600;                     // milliseconds of music before the first bang
-const ADMIRE = 1500;                   // and from the last one to the menu
+const ADMIRE = 3600;                   // and from the last one to the menu
 const GAP = 170;                       // and from one bang to the next
 // Which letter each bang goes off behind, how far below its middle (of the letter's
 // height), and the size of it in tiles.
 const BANGS = [{ at: 1, down: 0.55, size: 2 }, { at: 3, down: -0.5, size: 1 }, { at: 5, down: 0.6, size: 2 }, { at: 7, down: -0.1, size: 2 }];
 // How each letter of the name ends up: degrees of turn, then right and down in ems.
-const LOOSE = [[-8, -0.03, 0.03], [9, 0, -0.05], [-6, -0.02, 0.03], [6, 0.01, -0.03], [-11, 0, 0.05], [9, 0, -0.045], [-5, 0, 0.045], [15, 0.05, -0.02]];
+const LOOSE = [[-15, -0.05, 0.05], [14, 0, -0.08], [-12, -0.02, 0.07], [11, 0.01, -0.05], [-19, 0, 0.08], [17, 0, -0.08], [15, 0.01, 0.01], [20, 0.02, -0.05]];
+// The m is left hanging by its top left corner. It slips, swings, hauls itself back up and
+// slips again: seconds, degrees of turn, and how far it has dropped in ems.
+const DANGLER = 6;
+const TEETER = [[0, 15, 0], [0.35, 19, 0], [0.5, 33, 0.05], [0.72, 21, 0.03], [0.94, 29, 0.05], [1.14, 23, 0.04], [1.32, 26, 0.04],
+  [1.75, 24, 0.04], [1.9, 38, 0.09], [2.14, 22, 0.06], [2.38, 34, 0.09], [2.6, 26, 0.07], [2.8, 30, 0.08], [3.3, 28, 0.07],
+  [3.7, 20, 0.03], [3.85, 24, 0.04], [4.3, 13, 0], [4.45, 17, 0.01], [4.6, 15, 0]];
 const ART = `${import.meta.env.BASE_URL}art/`;
 const between = ([a, b]) => a + Math.random() * (b - a);
 const oneOf = (list, not) => { const rest = list.filter((x) => x !== not); return rest[Math.floor(Math.random() * rest.length)]; };
@@ -50,6 +56,7 @@ export class Splash {
     });
     this.wait(FIRST);
     this.letters = this.spell();
+    for (const b of this.letters[DANGLER]) b.style.transformOrigin = '8% 30%';
     if (this.calm.matches) this.letters.forEach((pair, i) => pair.forEach((b) => Object.assign(b.style, pose(i))));
   }
 
@@ -87,13 +94,21 @@ export class Splash {
       this.onBang(box.left + box.width / 2, box.top + box.height * (0.5 + down), size, n + 1);
       // The letters on either side of the bang jump, and come down crooked.
       for (const i of [near - 1, near]) {
-        const frames = [{ transform: 'none' }, { ...pose(i, 2.6, 0.17), offset: 0.24 }, { ...pose(i, 0.3, -0.02), offset: 0.52 }, { ...pose(i, 1.35), offset: 0.74 }, pose(i)];
+        const frames = [{ transform: 'none' }, { ...pose(i, 1.9, 0.19), offset: 0.24 }, { ...pose(i, 0.3, -0.02), offset: 0.52 }, { ...pose(i, 1.3), offset: 0.74 }, pose(i)];
         for (const b of letters[i]) b.animate(frames, { duration: 760, easing: 'ease-out', fill: 'forwards' });
       }
       await pause(GAP);
     }
+    setTimeout(() => this.open && this.teeter(letters[DANGLER]), 760 - GAP);
     await pause(ADMIRE);
     this.leave();
+  }
+
+  teeter(pair) {
+    const [, x, y] = LOOSE[DANGLER];
+    const long = TEETER.at(-1)[0];
+    const frames = TEETER.map(([t, turn, drop]) => ({ offset: t / long, easing: 'ease-in-out', transform: `translate(${x}em, ${y + drop}em) rotate(${turn}deg)` }));
+    for (const b of pair) b.animate(frames, { duration: long * 1000, iterations: Infinity });
   }
 
   wait(range) { this.timer = setTimeout(() => this.peek(), between(range) * 1000); }
