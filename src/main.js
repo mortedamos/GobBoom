@@ -548,8 +548,7 @@ const react = {
       experiment: () => { sound.laugh(); float('For science!', 0xff9a3c); },
       ballad: () => { sound.sparkle(); float('Power ballad!', 0x9fb4ff); heckle(enemy, 'knack', { pressing: true }); },
       guzzle: () => { sound.gulp(); float(DRINKS[drink].name, DRINKS[drink].tint); fx.poof(x, z, DRINKS[drink].tint, 7); heckle(enemy, 'drink', { chance: 0.5 }); },
-      remote: () => { sound.click(); heckle(enemy, 'knack', { chance: 0.5 }); },
-      dud: () => { sound.click(); float('Click. Click?', 0xe8504a); },
+      snare: () => heckle(enemy, 'knack', { chance: 0.4 }),
       shrug: () => { sound.laugh(); foes.wobble(enemy.id); float('Didn\u2019t feel a thing!', 0xff9a3c); heckle(enemy, 'knack', { chance: 0.4 }); },
       miracle: () => { sound.choir(); hud.announce('Divine intervention!'); fx.ring(x, z, 2, 0xffe98a, 0.8); heckle(enemy, 'knack', { pressing: true }); },
     };
@@ -633,7 +632,7 @@ const react = {
     sound.thud();
   },
   windup({ enemy }) { ({ knight: () => sound.hooves(), dwarf: () => sound.cock(), wizard: () => sound.cast(), archer: () => sound.draw(), longbow: () => sound.draw(), ice: () => sound.chill(), flame: () => sound.crackle(), titan: () => sound.creak(),
-    boss: () => ({ broadside: () => sound.fuse(), remote: () => sound.cock(), hex: () => sound.cast(), smite: () => sound.sparkle() })[enemy.plan]?.() })[enemy.type]?.(); },
+    boss: () => ({ broadside: () => sound.fuse(), hex: () => sound.cast(), smite: () => sound.sparkle() })[enemy.plan]?.() })[enemy.type]?.(); },
   stomp({ enemy }) { sound.stomp(); stage.shake(0.14); fx.dust(stage.x(enemy.x), stage.x(enemy.y), 6, stage.look.dirt[1]); },
   punch({ tiles }) {
     sound.punch();
@@ -703,12 +702,14 @@ const react = {
     fx.ring(stage.x(bomb.x), stage.x(bomb.y), world.reachOf(bomb.type) + 1, 0xff9be0, 0.5);
   },
   plunder({ x, y }) { hud.floater('Plunder!', stage.x(x), 1.9, stage.x(y), 0xffd23e, 1.1); say('knack', { chance: 0.35 }); },
+  tracked({ x, y }) { hud.floater('Good hunting!', stage.x(x), 1.9, stage.x(y), 0x8fe08a, 1); say('knack', { chance: 0.35 }); },
   shrug() { hud.floater('Didn\u2019t feel a thing!', goblin.pos.x, 1.4, goblin.pos.z, 0xff9a3c, 0.9); goblin.laugh(); sound.laugh(); say('knack'); },
   ballad() { carried().sing(2.5); sound.sparkle(); hud.floater('Power ballad!', goblin.pos.x, 1.7, goblin.pos.z, 0x9fb4ff, 1.1); say('knack', { pressing: true }); },
-  power({ kind }) {
+  power() {
     goblin.onThrow();
     haptics.buzz(20);
-    if (kind === 'remote') { sound.click(); say('knack'); } else { sound.cast(); carried().surge(2.5); }
+    sound.cast();
+    carried().surge(2.5);
   },
   polymorphed({ enemy }) {
     const [x, z] = [stage.x(enemy.x), stage.x(enemy.y)];
@@ -808,7 +809,7 @@ const dirge = () => { if (world.knack.ballad) sound.ballad(); else sound.kaput()
 const carried = () => mates.list.find((m) => m.goblin === goblin)?.flair || flair;
 // What happens to one goblin, or is done by it. Everything else happens to everyone.
 const PERSONAL = new Set(['hop', 'bump', 'landed', 'throw', 'noThrow', 'fling', 'hurt', 'patter', 'drink', 'woreOff', 'heal', 'unwoolled', 'goblinDazed',
-  'shrug', 'stuck', 'pilfer', 'hex', 'power', 'polymorphed', 'ballad', 'plunder', 'fetched', 'trapSprung', 'chainEnd', 'found', 'downed', 'revived', 'left', 'bought', 'ready', 'late']);
+  'shrug', 'stuck', 'pilfer', 'hex', 'power', 'polymorphed', 'ballad', 'plunder', 'tracked', 'fetched', 'trapSprung', 'chainEnd', 'found', 'downed', 'revived', 'left', 'bought', 'ready', 'late']);
 function happen(e) {
   const mate = world.coop && PERSONAL.has(e.type) && e.seat !== world.local.seat && mates.of(e.seat);
   if (!mate) { react[e.type]?.(e); return; }

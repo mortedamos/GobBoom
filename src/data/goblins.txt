@@ -151,46 +151,51 @@ Talent works:
 
 === pilcrow ===
 
-Name: Mr. Pilcrow
+Name: Ranger Pilcrow
 Short name: Pilcrow
-Title: International goblin of mystery
-Description: Suave, sophisticated, and slightly wrong about nearly everything.
+Title: The grin in the undergrowth
+Description: A hunter from the deep woods. Nobody has seen his face, and nobody who saw his smile stayed to ask.
 
 Talents:
-- Remote: every 5 turns, set off any one of his own bombs at once, even a Big Barrel
-- One more drink in the shop, not quite as described
+- Throws every explosive 1 tile further
+- Enemies beaten by a bomb he nudged are 10% likelier to drop a drink, and drop 10% more gold
 
 Start of a level:
-- Pilcrow. Mister Pilcrow.
-- Shaken. And on fire.
-- I expect you to dine.
-- Licence to spill.
+- Fresh tracks. Lots of feet.
+- The woods are watching. So am I.
+- Hood up. Hunt's on.
+- They're upwind. Poor things.
 
 Big chain:
-- How explosively gauche.
-- He got the point. And the boom.
-- Impeccable thyme-ing.
+- The whole herd!
+- That's a forest fire.
+- One spark. Many trophies.
+- Nature is healing. Loudly.
 
 Hurt:
-- This suit is a rental!
-- Touché. Or is it cliché?
-- I meant to do that.
+- Mind the cloak!
+- So. Prey that bites.
+- I've had worse from badgers.
 
 Won:
-- Keep the change. All eight.
-- Bon appétit, as one says on leaving.
+- Nothing left to track.
+- Quiet woods. My favourite kind.
+- Good hunt. Bad smell.
 
 Kaput:
-- I shall… dry another day…
+- The trail… ends here…
+- Leave me… for the badgers…
 
 Drink:
-- A fine vintage. Tuesday.
-- Notes of oak. And toe.
+- Tastes of moss. Good moss.
+- Beats puddle water.
+- Pass it into the hood.
 
 Talent works:
-- Do pardon the interruption.
-- Pay attention, zero zero.
-- Click. As the French say.
+- Herded. Then hunted.
+- Right where I wanted you.
+- Never saw me smile.
+- A nudge in the wild direction.
 
 
 === plumbbob ===

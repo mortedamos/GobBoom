@@ -1,5 +1,5 @@
-// What each goblin carries about with it. Most is only for show, but the Bishop's halo,
-// Spooncroft's raincloud and Pilcrow's red lights also say what they can do now.
+// What each goblin carries about with it. Most is only for show, but the Bishop's halo
+// and Spooncroft's raincloud also say what they can do now.
 import * as THREE from 'three';
 import { PITCH, YAW } from './stage.js';
 import { smokeBall } from './skull.js';
@@ -9,9 +9,8 @@ const GLITTER = 38;
 const GLITTER_COLORS = [0xff6fc4, 0xffa8dc, 0xb87bff, 0xd9b0ff, 0xffffff, 0xffe066, 0x74e4ff, 0x8df5a5];
 const SURGE = { first: 3, rest: [9, 18], length: [3.5, 6] };     // seconds
 
-const GLINT = [7, 15];                 // seconds between gleams of Pilcrow's teeth
+const GLINT = [7, 15];                 // seconds between glints of Pilcrow's eyes and teeth
 const NOTES = 9;
-const LIGHTS = 12;
 const RIGHT = [Math.cos(YAW), -Math.sin(YAW)];
 const FRONT = [Math.sin(YAW), Math.cos(YAW)];
 // Of the little raincloud: x, y, radius.
@@ -51,15 +50,6 @@ const noteTexture = (pair) => painted(96, (g) => {
   g.lineJoin = 'round';
   g.fillStyle = g.strokeStyle = '#241a30'; g.lineWidth = 11; draw();
   g.fillStyle = g.strokeStyle = '#ffffff'; g.lineWidth = 1; draw();
-});
-const redLight = () => painted(64, (g) => {
-  const f = g.createRadialGradient(32, 32, 2, 32, 32, 31);
-  f.addColorStop(0, 'rgba(255,235,225,1)');
-  f.addColorStop(0.2, 'rgba(255,50,40,1)');
-  f.addColorStop(0.36, 'rgba(255,30,30,0.6)');
-  f.addColorStop(1, 'rgba(255,0,0,0)');
-  g.fillStyle = f;
-  g.fillRect(0, 0, 64, 64);
 });
 
 const auraVertex = /* glsl */`
@@ -128,16 +118,9 @@ export class Flair {
       m.visible = false;
       return { m, t: 9, life: 1 };
     });
-    const red = redLight();
-    this.lights = Array.from({ length: LIGHTS }, () => {
-      const m = new THREE.Mesh(flat, paint({ map: red }));
-      m.renderOrder = 5;
-      m.visible = false;
-      return m;
-    });
     this.gleam = new THREE.Mesh(twinkle(), paint({ depthTest: false, side: THREE.DoubleSide }));
     this.gleam.renderOrder = 6;
-    stage.scene.add(this.cloud, this.gleam, ...this.notes.map((n) => n.m), ...this.lights);
+    stage.scene.add(this.cloud, this.gleam, ...this.notes.map((n) => n.m));
     this.reset(null);
   }
 
@@ -161,7 +144,7 @@ export class Flair {
   // Whoever this was with has gone.
   hide() {
     this.reset(null);
-    for (const o of [this.glitter, this.aura, this.halo, this.cloud, this.gleam, ...this.notes.map((n) => n.m), ...this.lights]) o.visible = false;
+    for (const o of [this.glitter, this.aura, this.halo, this.cloud, this.gleam, ...this.notes.map((n) => n.m)]) o.visible = false;
   }
 
   // Casting a spell always brings it on.
@@ -176,7 +159,6 @@ export class Flair {
     this.bless(dt, here && this.who === 'stabscotch' && world.fight && world.blessed, here, time);
     this.rain(dt, here && world.heartbroken, time);
     this.perform(dt, here, time);
-    this.arm(here && this.who === 'pilcrow' && !world.charging ? world.powerTargets() : [], time);
     this.grin(dt, here && this.who === 'pilcrow');
     const hop = here && world.goblin.mode === 'hop';
     if (hop && !this.hopping && this.who === 'mumbleypeg') this.spill(world.gold);
@@ -255,20 +237,7 @@ export class Flair {
     }
   }
 
-  // A red light on every bomb his remote would set off now.
-  arm(bombs, time) {
-    const on = this.goblin.calm || (time * 1.6) % 1 < 0.55;
-    this.lights.forEach((m, i) => {
-      const b = bombs[i];
-      m.visible = !!b && on;
-      if (!m.visible) return;
-      const tall = b.type === 'barrel' ? 0.42 : 0.28;
-      m.position.set(this.stage.x(b.x) + FRONT[0] * 0.42 - RIGHT[0] * 0.12, tall, this.stage.x(b.y) + FRONT[1] * 0.42 - RIGHT[1] * 0.12);
-      m.quaternion.copy(this.stage.camera.quaternion);
-      m.scale.setScalar(0.34);
-    });
-  }
-
+  // Something catches the light in the dark of his hood: a tooth, or an eye.
   grin(dt, here) {
     this.gleamT += dt;
     if (here && !this.goblin.asleep && (this.nextGleam -= dt) <= 0) { this.nextGleam = between(GLINT); this.gleamT = 0; }

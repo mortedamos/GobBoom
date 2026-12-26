@@ -27,7 +27,7 @@ export const BOSSES = {
   mumbleypeg: { dodge: 0.4, near: 1, far: 2, pace: 2, kit: { rocket: 3, gob: 2 }, trick: { does: 'pilfer', first: 1, every: 2 } },
   stabscotch: { dodge: 0.45, near: 3, far: 5, pace: 3, tough: 0.8, kit: { smite: 3, gob: 2 }, trick: { does: 'communion', first: 5, every: 6 } },
   laurel: { dodge: 0.5, near: 3, far: 5, pace: 2, tough: 0.9, kit: { gob: 3, firework: 1 }, trick: { does: 'flit', first: 1, every: 4 }, smaller: { firework: 1 } },
-  pilcrow: { dodge: 0.6, near: 3, far: 5, pace: 2, kit: { barrel: 3, gob: 1 }, trick: { does: 'remote', first: 2, every: 2 } },
+  pilcrow: { dodge: 0.6, near: 4, far: 6, pace: 2, kit: { gob: 3, barrel: 2, cross: 1 }, trick: { does: 'snare', first: 2, every: 3 } },
   plumbbob: { dodge: 0.15, near: 2, far: 4, pace: 3, tough: 0.6, kit: { fire: 1, gob: 3 }, trick: { does: 'experiment', first: 4, every: 8 } },
   spooncroft: { dodge: 0.4, near: 3, far: 5, pace: 3, kit: { gob: 3, cross: 2 }, trick: { does: 'ballad', first: 5, every: 10 } },
   rahrah: { dodge: 0.65, near: 2, far: 4, pace: 3, tough: 0.9, kit: { gob: 3, cross: 1 }, trick: { does: 'guzzle', first: 1, every: 4 } },
@@ -44,4 +44,5 @@ export const BREW = { most: 4, turns: 12, kinds: ['punch', 'boom', 'mead', 'cide
 export const REACH = 2;                                // tiles her hands stretch
 export const FILCH = (round) => 5 + round * 3;         // gold the Captain takes at a time; it all comes back double
 export const COMMUNIONS = 3;                           // drinks the Bishop has with him
-export const BARRELS = 4;                              // of Pilcrow's, lying about at once
+export const BARRELS = 3;                              // of Pilcrow's, lying about at once
+export const HERDING = 2;                              // how much likelier Pilcrow is to nudge a bomb than throw one clear

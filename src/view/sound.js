@@ -379,7 +379,6 @@ export class Sound {
   sparkle() { for (let i = 0; i < 6; i++) this.tone('sine', 1500 + Math.random() * 1900, 2600, 0.045, 0.18, { delay: 0.05 + i * 0.05, echo: true }); }
   choir() { [0, 4, 7, 12].forEach((s) => this.tone('triangle', 392 * 2 ** (s / 12), 392 * 2 ** (s / 12), 0.09, 1.3, { attack: 0.12, echo: true })); }
   riff() { [0, 3, 7, 10, 12].forEach((s, i) => this.tone('sawtooth', 294 * 2 ** (s / 12), 294 * 2 ** (s / 12), 0.06, i === 4 ? 0.7 : 0.18, { delay: 0.2 + i * 0.11, attack: 0.02, echo: true })); }
-  click() { this.tone('square', 1500, 1500, 0.09, 0.03); this.tone('square', 2100, 2100, 0.09, 0.05, { delay: 0.07 }); }
   poof() { this.hiss('lowpass', 1500, 260, 0.4, 0.4, { attack: 0.02 }); this.tone('sine', 420, 120, 0.12, 0.22); }
   stomp() { this.clip('stomp', 0.4, 1, 0.8); this.tone('sine', 90, 36, 0.4, 0.2); }
   punch() { this.clip('punch', 0.75); this.tone('sine', 140, 34, 0.7, 0.35); }

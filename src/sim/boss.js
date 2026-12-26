@@ -2,7 +2,7 @@
 // do, and like every enemy it shows where it will strike a turn before it does.
 import * as T from '../data/tuning.js';
 import { GOBLINS } from '../data/goblins.js';
-import { BARRELS, BOSS, BOSSES, BOSS_HEALTH, BREW, COMMUNIONS, FILCH, FRENZY, HEX, MIRACLE, REACH, RUSH, SMITE, SHRUG } from '../data/bosses.js';
+import { BARRELS, BOSS, BOSSES, BOSS_HEALTH, BREW, COMMUNIONS, FILCH, FRENZY, HERDING, HEX, MIRACLE, REACH, RUSH, SMITE, SHRUG } from '../data/bosses.js';
 import { dist } from './world.js';
 
 const { EXPLOSIVES } = T;
@@ -125,7 +125,7 @@ export class BossMind {
     const w = this.world;
     const g = w.goblin;
     const def = EXPLOSIVES[type];
-    const R = def.range || T.THROW_RANGE;
+    const R = w.rangeOf(type, GOBLINS[e.who].knack);
     const spots = [];
     for (let y = e.y - R; y <= e.y + R; y++) for (let x = e.x - R; x <= e.x + R; x++) {
       if (dist(x - e.x, y - e.y) > R || w.someoneAt(x, y) || !w.clearThrow(x, y, e)) continue;
@@ -137,7 +137,7 @@ export class BossMind {
       const covers = (i, j) => tiles.some((t) => t.x === i && t.y === j);
       // The Professor doesn't mind being in the middle of it.
       if (covers(e.x, e.y) && (e.who !== 'plumbbob' || def.solid)) continue;
-      const score = (covers(g.x, g.y) ? 4 : 0) + DIRS.filter(([i, j]) => covers(g.x + i, g.y + j)).length + w.random() * 0.9;
+      const score = (covers(g.x, g.y) ? 4 : 0) + DIRS.filter(([i, j]) => covers(g.x + i, g.y + j)).length + w.random() * 0.9 + (push && e.who === 'pilcrow' ? HERDING : 0);
       if (score >= 1) spots.push({ x, y, score, push });
     }
     spots.sort((p, q) => q.score - p.score);
@@ -148,11 +148,11 @@ export class BossMind {
   }
 
   // A bomb worth knocking on: one that ends up nearer the goblin. Never into water or
-  // onto a trap, and never one that is about to be set off by remote.
+  // onto a trap.
   shove(e, type, x, y) {
     const w = this.world;
     const push = w.nudgeOf(type, x, y, e);
-    if (!push || push.sinks || w.trapAt(push.x, push.y) || this.foes.list.some((o) => o.bomb === push.bomb)) return null;
+    if (!push || push.sinks || w.trapAt(push.x, push.y)) return null;
     return this.foes.distance(push.x, push.y) < this.foes.distance(x, y) ? push : null;
   }
 
@@ -244,19 +244,19 @@ export class BossMind {
     return true;
   }
 
-  // Pilcrow presses the button on whichever barrel is nearest your feet.
-  remote(e) {
+  // Pilcrow sets a trap near you, never where it would close your way out.
+  snare(e) {
     const w = this.world;
-    const g = w.goblin;
-    const useful = w.bombs.filter((b) => {
-      if (b.foe !== e || b.type !== 'barrel' || b.state !== 'armed') return false;
-      const tiles = w.blast(b.type, b.x, b.y, null, e);
-      const has = (x, y) => tiles.some((t) => t.x === x && t.y === y);
-      return has(g.x, g.y) && !has(e.x, e.y) && this.foes.escape([{ ...b, fuse: 1 }]);
-    });
-    if (!useful.length) return false;
-    e.bomb = this.pick(useful);
-    return this.windUp(e, 'remote', w.blast(e.bomb.type, e.bomb.x, e.bomb.y, null, e).map(({ x, y }) => ({ x, y })));
+    const spot = w.traps.length < T.MAX_TRAPS && this.foes.trapSpot();
+    if (!spot) return false;
+    const trap = { id: w.nextId++, type: this.pick(['snare', 'jaws']), x: spot[0], y: spot[1], fromX: e.x, fromY: e.y };
+    w.traps.push(trap);
+    if (!this.foes.escape()) { w.traps.pop(); return false; }
+    this.foes.face(e);
+    this.foes.set(e, 'toss');
+    w.emit('trapThrown', { enemy: e, trap });
+    w.emit('bossKnack', { enemy: e, kind: 'snare' });
+    return true;
   }
 
   // Two flasks at once. For science.
@@ -298,16 +298,12 @@ export class BossMind {
   // ---- when the warning is over ----
   attack(e) {
     const w = this.world;
-    const { plan, marks, bomb } = e;
-    e.plan = e.bomb = null;
+    const { plan, marks } = e;
+    e.plan = null;
     e.marks = [];
     this.foes.set(e, 'toss');
     if (plan === 'broadside') w.detonate({ id: w.nextId++, type: 'rocket', x: e.x, y: e.y, dir: e.dir, chain: null, foe: e });
-    else if (plan === 'remote') {
-      const there = w.bombs.includes(bomb) && bomb.state === 'armed';
-      w.emit('bossKnack', { enemy: e, kind: there ? 'remote' : 'dud' });
-      if (there) w.detonate(bomb);
-    } else if (plan === 'smite') {
+    else if (plan === 'smite') {
       w.emit('smite', { enemy: e, tiles: marks });
       w.smack(marks, 1, e, 1);
       w.spark(marks, T.CHAIN_DELAY);

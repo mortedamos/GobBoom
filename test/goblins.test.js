@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { World } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
-import { GOBLINS, MISREAD, PLAYABLE, POWERS } from '../src/data/goblins.js';
+import { GOBLINS, PLAYABLE, POWERS } from '../src/data/goblins.js';
 import { readScript } from '../src/data/script.js';
 import { DRINKS, ENEMIES, GOLD_CHANCE, GOLD_DROUGHT, HEARTS } from '../src/data/tuning.js';
 import { hush, of, randomizer, settle, turn, turns } from './play.js';
@@ -28,7 +28,6 @@ test('goblins.txt reads cleanly and covers every goblin', () => {
   assert.ok(gods.length);
   assert.equal(PLAYABLE.length, 8);
   assert.ok(!PLAYABLE.includes('gobb'));
-  assert.deepEqual(Object.keys(MISREAD), Object.keys(DRINKS));
 });
 
 test('a slip in the text file costs a line, not the game', () => {
@@ -168,25 +167,33 @@ test('a sad song nobody hears, or a fire burning out, does not use up the heartb
   assert.equal(w.heartbroken, true);
 });
 
-test('Pilcrow sets off one of his own bombs, but not a keg on the map', () => {
-  const { w } = fight('pilcrow', ['G........', '.........', '.....K...', '.........', '.........']);
-  assert.equal(w.readyToThrow('power'), false);
-  assert.ok(w.throwNow('barrel', 3, 1));
-  settle(w);
-  assert.equal(w.readyToThrow('power'), true);
-  assert.equal(w.throwNow('power', 6, 4), false);        // nothing there
-  assert.ok(w.throwNow('power', 3, 1));
-  const e = settle(w);
-  assert.deepEqual(of(e, 'explode').map((x) => x.bomb.type), ['barrel']);
-  assert.equal(w.charging, POWERS.remote.every);
-  assert.equal(w.stage, 'plan');                         // and he can still move
-  turns(w, 4);
-  assert.equal(w.charging, 1);
-  turn(w);
-  assert.equal(w.charging, 0);
-  w.openShop();
-  assert.equal(w.offers.length, 6);
-  assert.equal(w.offers.filter((o) => o.misread).length, 1);
+test('Pilcrow throws every explosive 1 tile further', () => {
+  const map = ['G.........', '..........'];
+  const far = (who, type) => Math.max(...fight(who, map).w.landings(type).map((t) => t.x));
+  assert.deepEqual([far('laurel', 'gob'), far('pilcrow', 'gob')], [3, 4]);
+  for (const type of ['cross', 'barrel', 'fire', 'firework', 'rocket']) assert.equal(far('pilcrow', type), far('laurel', type) + 1, type);
+  assert.equal(fight('pilcrow', map).w.power, null);
+});
+
+test('enemies beaten by bombs Pilcrow nudged drop more, and only those', () => {
+  // Every die comes up 0.3: no drink at the usual 25%, but one at 35%.
+  const loot = (who, nudged, kind = 'knight') => {
+    const { w, list: [foe] } = fight(who, OPEN, [[kind, 6, 2]], 0.3);
+    foe.health = 1;
+    w.dry = 0;
+    w.bombs = [{ id: 900, type: 'gob', x: nudged ? 4 : 5, y: 2, state: 'armed', timer: Infinity, fuse: 1, chain: null, own: true, by: w.me }];
+    Object.assign(w.goblin, { x: 2, y: 2, fromX: 2, fromY: 2 });
+    // A barrel's weight does the pushing, and doesn't join in.
+    if (nudged) { assert.ok(w.throwNow('barrel', 4, 2)); settle(w); w.bombs = w.bombs.filter((b) => b.id === 900); }
+    Object.assign(w.goblin, { x: 0, y: 4, fromX: 0, fromY: 4 });
+    const e = turn(w);
+    assert.equal(of(e, 'enemyDown').length, 1);
+    return [of(e, 'bottle').length, w.coins.reduce((n, c) => n + c.amount, 0), of(e, 'tracked').length];
+  };
+  const { gold } = ENEMIES.knight;
+  assert.deepEqual(loot('pilcrow', true), [1, Math.ceil(gold * 1.1), 1]);
+  assert.deepEqual(loot('pilcrow', false), [0, gold, 0]);
+  assert.deepEqual(loot('laurel', true), [0, gold, 0]);
 });
 
 test('a sheep is harmless for four turns, then itself again', () => {

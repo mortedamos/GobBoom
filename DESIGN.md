@@ -175,18 +175,18 @@ After picking Clear 'Em Out or Last Goblin Standing, the player chooses a goblin
 | **Captain Mumbleypeg** | Enemies beaten within 2 tiles of her drop double gold | Enemies drop gold 8 times in 10, not 6 |
 | **Bishop Stabscotch** | Any drink also restores a heart | Once a round, one of his 142 gods saves him from losing his last heart |
 | **Laurel Ipsum** | Her bombs throw glitter 1 tile past the blast. Each enemy it touches has a 25% chance to be dazed for 2 turns, even a Titan | Fireworks daze for 5 turns, not 4 |
-| **Mr. Pilcrow** | Remote: every 5 turns, sets off any one of his own bombs, even a Big Barrel | One more drink in the shop, with a slightly wrong description |
+| **Ranger Pilcrow** | Throws every explosive 1 tile further. His Skewer Rockets fly 1 tile further | Enemies beaten by the blast of a bomb he nudged are 10% likelier to drop a drink (35%, not 25%) and drop 10% more gold, rounded up |
 | **Professor Plumbbob** | His bombs have a 25% chance to leave fire for a turn. Firepots burn for 4 turns, not 3 | 50% chance that his own blasts don't hurt him when they catch him. Everyone else's always do |
 | **Spooncroft** | A chain of 4 or more blasts takes a turn off the wait for all his explosives | After he is hurt, his next chain that scores starts at ×2 |
 | **Rahrah** | 4 drinks at once, not 3 | Drinks last 18 turns, and the chance of one dropping is 35%, not 25% |
 | **Grizzleghast** | Polymorph: every 8 turns, turns an enemy within 4 tiles into a sheep for 4 turns | 1 spell in 8 makes a chicken, which never stands still |
 | **Gobb** | None. Puzzles only | |
 
-- **Buttons:** Polymorph and the Remote sit at the end of the hotbar (F on the keyboard). Using one doesn't use up the turn's throw. Both are ready again in each new area.
+- **Buttons:** Polymorph sits at the end of the hotbar (F on the keyboard). Using it doesn't use up the turn's throw. It is ready again in each new area.
 - **Sheep** wander, can't attack and pay as usual when blown up. The spell ends when its time is up or when the sheep survives a blast. An enemy wizard within 6 tiles of a sheep has a 50% chance on its turn to counterspell instead of attacking. Titans can't be polymorphed.
-- **"His own bombs"** means bombs the goblin threw. Powder kegs on the map get no glitter, fire or remote.
-- **Trimmings,** in `src/view/flair.js` and only for show: Laurel hovers just off the ground with her wings beating, landing on tiptoe for a few seconds now and then, and glitter always twinkles around her and trails behind, Plumbbob's hair smokes (more so after a blast catches him), and Grizzleghast gives off blue arcane power for a few seconds now and then, and whenever he casts Polymorph. Mumbleypeg shakes loose a few coins at every hop, more the richer she is; they can't be picked up. Rahrah jitters and steams from the ears, more with every drink she has going. Now and then Pilcrow's teeth gleam.
-- **Trimmings that tell you something:** the Bishop's crooked halo is there while his gods can still save him this round, and bursts when one does. A raincloud follows Spooncroft while his next chain will start at ×2. A red light blinks on every bomb Pilcrow's Remote could set off now.
+- **"His own bombs"** means bombs the goblin threw. Powder kegs on the map get no glitter or fire.
+- **Trimmings,** in `src/view/flair.js` and only for show: Laurel hovers just off the ground with her wings beating, landing on tiptoe for a few seconds now and then, and glitter always twinkles around her and trails behind, Plumbbob's hair smokes (more so after a blast catches him), and Grizzleghast gives off blue arcane power for a few seconds now and then, and whenever he casts Polymorph. Mumbleypeg shakes loose a few coins at every hop, more the richer she is; they can't be picked up. Rahrah jitters and steams from the ears, more with every drink she has going. Now and then an eye or a tooth glints under Pilcrow's hood.
+- **Trimmings that tell you something:** the Bishop's crooked halo is there while his gods can still save him this round, and bursts when one does. A raincloud follows Spooncroft while his next chain will start at ×2.
 - **Glitter bombs:** Laurel's blasts throw pink, purple and a little rainbow glitter high in the air (`src/view/confetti.js`). It flutters down over the tiles her glitter reaches and lies there for a second or two. Only for show.
 - **Spooncroft's lute solo** (`ballad.mp3`, 8 seconds) plays only when he dies, as a player or as a boss. The level's music drops to about a fifth beneath it, and a new game cuts it off. A power ballad during play has just a sparkle and floating notes.
 - **Defeat:** the skull cloud blows away to show the goblin sitting on the ground in tears, each in its own way, and the same picture is on the Kaput card. Gobb does it when a puzzle is lost, even just by running out of bombs.
@@ -219,7 +219,7 @@ Both modes are a series of rounds with a shop between them. Losing all hearts en
 | Captain Mumbleypeg | Closes in and steals gold from 2 tiles away; beating her returns it double. Fires Skewer Rockets down a line |
 | Bishop Stabscotch | Calls down holy bolts on several tiles at once. Drinks to heal a heart, up to 3 times, and his gods save him once with 2 hearts. His halo shows whether they still will |
 | Laurel Ipsum | Her glitter and Fireworks can cost you your next throw, never twice running. Her Fireworks cover 3×3, not 5×5, and one step always gets you clear. Flits away when you get close |
-| Mr. Pilcrow | Leaves Big Barrels about, then sets them off by remote |
+| Ranger Pilcrow | Keeps his distance and throws further, like you do as him. Sets snares and jaws near you every 3 turns, leaves Big Barrels about, and nudges bombs toward you more than anyone |
 | Professor Plumbbob | Hardly dodges. Shrugs off a third of all blasts and all fire, leaves fires behind, and now and then throws two at once |
 | Spooncroft | Throws two bombs after he is hurt. His ballad has him throw without a pause for 4 turns |
 | Rahrah | Drinks as she fights: two throws, bigger blasts, a heart, or moving as well as throwing. Drops an extra drink |
@@ -259,7 +259,7 @@ Rounds get harder by adding more enemies, new mixes and shorter gaps, not by giv
 | Runeforged Titan | `runeforged_titan.png` | 4 poses: standing, walking, two raised fists |
 | Ice and fire elementals | none | New art made with the Kingdom Marches Gemini pipeline (prompts in `art/prompts/`): standing, striding, gathering power, striking. Live flames, embers, orbiting shards, frost and mist are added in `src/view/auras.js` |
 | Gobb | `goblin_miscreant.png` | 4 poses; the raised-arm one works as a throw |
-| The eight goblins, sheep and chicken | none | New art made with the Kingdom Marches Gemini pipeline. `art/goblin-prompts.mjs` writes the prompts and `art/make-sheet.mjs` turns each picture into a sheet of four poses: standing, throwing, running, cheering. Laurel's wing is a picture of its own (`laurel_wing.png`), so that it can beat. The pictures in tears are `down_*.png` |
+| The eight goblins, sheep and chicken | none | New art made with the Kingdom Marches Gemini pipeline. `art/goblin-prompts.mjs` writes the prompts and `art/make-sheet.mjs` turns each picture into a sheet of four poses: standing, throwing, running, cheering. Laurel's wing is a picture of its own (`laurel_wing.png`), so that it can beat. The pictures in tears are `down_*.png`. Pilcrow the ranger's sheet had its hood darkened by a second prompt (`goblin_pilcrow_shadow.txt`), and `art/ranger-greens.mjs` puts right the greens of both his pictures |
 | Musket dwarf | `musketeer_1.png` | Ready: standing and aiming poses |
 | Knight | `knight_1.png` | Ready: standing poses, on horseback |
 | Wizard | `wizard_1.png`, `animated/wizard.webp` | Full walk, attack, hurt and death animation |

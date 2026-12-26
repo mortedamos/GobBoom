@@ -1,5 +1,5 @@
 import { DRINKS, EXPLOSIVES, HEARTS, PARTY, THROWABLE, VERSUS } from '../data/tuning.js';
-import { MISREAD, POWERS } from '../data/goblins.js';
+import { POWERS } from '../data/goblins.js';
 import { WORDS, nickname } from './words.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -17,7 +17,6 @@ const css = (tint) => `#${tint.toString(16).padStart(6, '0')}`;
 // Drawn here, as there is no model to photograph.
 const POWER_ART = {
   sheep: '<svg viewBox="0 0 48 48"><g stroke="#2a1b2e" stroke-width="2.4" stroke-linejoin="round"><path fill="#4a4252" d="M17 33h4v9h-4zM28 33h4v9h-4z"/><path fill="#fff6df" d="M12 32a7 7 0 0 1-2-13 7 7 0 0 1 10-6 8 8 0 0 1 13 1 7 7 0 0 1 5 11 6 6 0 0 1-6 9 7 7 0 0 1-9 1 7 7 0 0 1-11-3z"/><path fill="#4a4252" d="M34 16c5-2 10 1 10 6 0 4-3 7-6 7s-6-5-4-13z"/></g><circle cx="39.5" cy="21" r="1.7" fill="#fff6df"/></svg>',
-  remote: '<svg viewBox="0 0 48 48"><g stroke="#2a1b2e" stroke-width="2.4" stroke-linejoin="round"><path fill="#cdbfd0" d="M31 14V3h3v11z"/><rect x="12" y="13" width="24" height="31" rx="5" fill="#67536d"/><circle cx="24" cy="25" r="7.5" fill="#e8504a"/><path fill="#ffd23e" d="M17 36h5v4h-5zM26 36h5v4h-5z"/></g><path d="M20.500 22.500a4.500 4.500 0 0 1 4-2" stroke="#ffb3ac" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
 };
 const HURRY = 7;      // seconds left when an idle player is warned
 
@@ -350,10 +349,10 @@ export class Hud {
   openShop(world) {
     $('#shop h2').textContent = `${world.mode === 'rush' ? 'Fight' : 'Round'} ${world.round} ${world.versus ? 'over' : 'won'}`;
     $('#bonus').textContent = world.quickBonus ? `Quick work: +${world.quickBonus} gold` : '';
-    $('#goods').innerHTML = world.offers.map(({ kind, id, price, misread }) => {
+    $('#goods').innerHTML = world.offers.map(({ kind, id, price }) => {
       const drink = kind === 'drink';
       const { name, blurb } = (drink ? DRINKS : EXPLOSIVES)[id];
-      return `<button data-buy="${id}" class="${kind}"><img alt="" src="${this.icons[drink ? `drink-${id}` : id]}"><strong>${name}</strong><small>${misread ? MISREAD[id] : blurb}</small>
+      return `<button data-buy="${id}" class="${kind}"><img alt="" src="${this.icons[drink ? `drink-${id}` : id]}"><strong>${name}</strong><small>${blurb}</small>
         <span class="deal"><i class="coin"></i>${price}</span><span class="own"></span></button>`;
     }).join('');
     $('#goods').classList.toggle('six', world.offers.length > 5);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { makeField, tour } from '../src/data/fields.js';
 import { BOSSES, BOSS_HEALTH, HEX, MIRACLE } from '../src/data/bosses.js';
-import { PLAYABLE } from '../src/data/goblins.js';
+import { GOBLINS, PLAYABLE } from '../src/data/goblins.js';
 import { THROWABLE } from '../src/data/tuning.js';
 import { hush, of, randomizer, settle, turn } from './play.js';
 
@@ -139,13 +139,14 @@ test('her Fireworks are smaller than yours, and one step always gets you clear',
   assert.ok(thrown > 20, `${thrown} thrown`);
 });
 
-test('Mr. Pilcrow warns you before he sets off a barrel', () => {
+test('Pilcrow throws from further off, and his traps never close your way out', () => {
   const { w, e } = face('pilcrow', [8, 6]);
-  Object.assign(w.goblin, { x: 3, y: 3, fromX: 3, fromY: 3 });
-  w.bombs.push({ id: 5, type: 'barrel', x: 4, y: 4, state: 'armed', timer: Infinity, fuse: null, chain: null, foe: e });
-  assert.ok(w.foes.mind.remote(e));
-  assert.equal(w.foes.threats()[0].tiles.length, 9);
-  assert.equal(of(turn(w), 'explode').length, 1);
+  assert.equal(w.rangeOf('gob', GOBLINS[e.who].knack), 4);
+  assert.ok(w.foes.mind.snare(e));
+  const [trap] = w.traps;
+  assert.ok(['snare', 'jaws'].includes(trap.type) && w.foes.distance(trap.x, trap.y) <= 2);
+  for (let i = 0; i < 20; i++) w.foes.mind.snare(e);
+  assert.ok(w.foes.escape());
 });
 
 test('Professor Plumbbob shrugs off a third of what hits him, and all fire', () => {
@@ -182,16 +183,6 @@ test('bosses knock bombs toward you, but always leave you a way out', () => {
     assert.ok(w.foes.escape(), `seed ${s}`);
   }
   assert.ok(nudged > 5, `only ${nudged}`);
-});
-
-test('knocking a barrel Pilcrow is about to set off moves the warning with it', () => {
-  const { w, e } = face('pilcrow', [8, 6]);
-  const barrel = { id: 900, type: 'barrel', x: 2, y: 0, state: 'armed', timer: Infinity, fuse: null, chain: null, foe: e };
-  w.bombs = [barrel];
-  e.bomb = barrel;
-  e.marks = w.blastOf(barrel).map(({ x, y }) => ({ x, y }));
-  w.throwNow('gob', 2, 0);
-  assert.deepEqual([barrel.x, Math.max(...e.marks.map((m) => m.x)), Math.min(...e.marks.map((m) => m.x))], [3, 4, 2]);
 });
 
 test("Rahrah's brew makes only her own blasts bigger", () => {

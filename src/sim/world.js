@@ -527,10 +527,10 @@ export class World {
     };
     const drinks = this.brews;
     const fresh = drinks.filter((id) => !this.drinking(id));
-    const slots = T.SHOP_SLOTS.drinks + (this.knack.extraDrink ? 1 : 0);
+    const slots = T.SHOP_SLOTS.drinks;
     this.offers = [
       ...some(T.THROWABLE.filter((id) => id !== 'gob' && !this.bought.includes(id)), T.SHOP_SLOTS.explosives).map((id) => ({ kind: 'explosive', id })),
-      ...some(fresh.length >= slots ? fresh : drinks, slots).map((id, i) => ({ kind: 'drink', id, misread: i >= T.SHOP_SLOTS.drinks })),
+      ...some(fresh.length >= slots ? fresh : drinks, slots).map((id) => ({ kind: 'drink', id })),
     ].map((o) => ({ ...o, price: T.priceOf(o.id, this.mode, this.round), sold: false }));
   }
 
@@ -562,20 +562,22 @@ export class World {
   }
 
   // Now and then a beaten enemy drops a drink, usually one you aren't on.
-  maybeDropDrink(x, y) {
-    if (this.random() >= this.knack.drinkChance && ++this.dry <= T.DRINK_DROUGHT) return;
+  // extra: added to the chance of it.
+  maybeDropDrink(x, y, extra = 0) {
+    if (this.random() >= this.knack.drinkChance + extra && ++this.dry <= T.DRINK_DROUGHT) return;
     this.dry = 0;
     this.bottles.push({ id: this.nextId++, type: this.someDrink(), x, y, left: T.COIN_TURNS });
     this.emit('bottle', { x, y });
   }
 
   // Not everyone carries a purse. Reckless goblins get more by fighting up close.
-  maybeDropGold(type, x, y, chain) {
+  // extra: a share more, and always at least one coin.
+  maybeDropGold(type, x, y, chain, extra = 0) {
     const { gold, steadfast } = T.ENEMIES[type];
     if (!steadfast && this.random() >= this.knack.goldChance && ++this.skint <= T.GOLD_DROUGHT) return;
     this.skint = 0;
     const plunder = this.knack.plunder && this.foes.distance(x, y) <= this.knack.plunder;
-    this.dropCoins(x, y, gold * (plunder ? 2 : 1), chain);
+    this.dropCoins(x, y, Math.ceil(gold * (plunder ? 2 : 1) * (1 + extra)), chain);
     if (plunder) this.emit('plunder', { x, y });
   }
 
@@ -849,7 +851,6 @@ export class World {
   nudge(thrown, { bomb, x, y }) {
     Object.assign(bomb, { fromX: bomb.x, fromY: bomb.y, x, y, state: 'flying', timer: T.FLIGHT_TIME + T.NUDGE_TIME, rolls: T.NUDGE_TIME, pusher: thrown.by });
     thrown.knocks = bomb;
-    this.foes.follow(bomb);
   }
   // A knocked or kicked bomb has stopped: in the water, on a trap, or just there.
   comeToRest(b) {
@@ -881,10 +882,12 @@ export class World {
     }
     return true;
   }
+  // How far a goblin with this knack throws one.
+  rangeOf(type, knack = this.knack) { return (EXPLOSIVES[type].range || T.THROW_RANGE) + (type === 'gob' ? knack.gobRange : knack.throwRange); }
   // The tiles an explosive can be thrown to just now.
   inReach(type) {
     const g = this.goblin;
-    const R = EXPLOSIVES[type].range || T.THROW_RANGE;
+    const R = this.rangeOf(type);
     const list = [];
     for (let y = g.y - R; y <= g.y + R; y++) {
       for (let x = g.x - R; x <= g.x + R; x++) {
@@ -940,15 +943,16 @@ export class World {
 
   // foe: the boss that threw it. Each side's brew is its own.
   // by: the player who threw it, if not the one playing.
-  reachOf(type, foe = null, by = this.me) { return EXPLOSIVES[type].reach + ((foe ? foe.brews.boom : by.drinks.boom > 0) ? 1 : 0) - (foe && BOSSES[foe.who].smaller?.[type] || 0); }
+  reachOf(type, foe = null, by = this.me) {
+    // Rockets aren't thrown anywhere, so a good arm makes them fly further.
+    const far = EXPLOSIVES[type].shape === 'line' ? (foe ? GOBLINS[foe.who] : by).knack.throwRange : 0;
+    return EXPLOSIVES[type].reach + far + ((foe ? foe.brews.boom : by.drinks.boom > 0) ? 1 : 0) - (foe && BOSSES[foe.who].smaller?.[type] || 0);
+  }
   blastOf(b) { return this.blast(b.type, b.x, b.y, b.dir, b.foe, this.thrower(b)); }
 
   // Every tile a blast covers, and what it does to obstacles in the way.
   blast(type, x, y, dir, foe = null, by = this.me) {
-    if (type === 'power') {
-      const bomb = this.knack.power === 'remote' && this.bombAt(x, y);
-      return bomb ? this.blastOf(bomb) : [{ x, y, dist: 0 }];
-    }
+    if (type === 'power') return [{ x, y, dist: 0 }];
     const def = EXPLOSIVES[type];
     const reach = this.reachOf(type, foe, by);
     const tiles = [];
@@ -973,7 +977,7 @@ export class World {
   }
 
   // ---- abilities with a button ----
-  // What the ability could be used on just now: enemies, or the goblin's own bombs.
+  // What the ability could be used on just now.
   powerTargets() {
     const g = this.goblin;
     if (this.knack.power === 'sheep' && this.versus) {
@@ -981,7 +985,6 @@ export class World {
         .map((rival) => ({ rival, x: rival.goblin.x, y: rival.goblin.y }));
     }
     if (this.knack.power === 'sheep') return this.foes.list.filter((e) => this.foes.canPolymorph(e) && dist(e.x - g.x, e.y - g.y) <= this.power.range);
-    if (this.knack.power === 'remote') return this.bombs.filter((b) => b.own && b.state === 'armed' && this.thrower(b) === this.me);
     return [];
   }
 
@@ -994,7 +997,7 @@ export class World {
     this.selected = 'gob';
     this.emit('power', { kind: this.knack.power, target });
     if (target.rival) this.bewitch(target.rival);
-    else if (this.knack.power === 'sheep') this.foes.polymorph(target, this.power); else this.detonate(target);
+    else this.foes.polymorph(target, this.power);
     return true;
   }
 

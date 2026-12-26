@@ -19,14 +19,15 @@ const PLAIN = {
   miracle: false,               // saved from the last heart, once a round
   ballad: 0,                    // a chain this long takes a turn off every wait
   heartbreak: false,            // the next chain after being hurt starts one step up
-  extraDrink: false,            // one more drink in the shop, not quite as described
+  gobRange: 0,                  // extra tiles for Gob Bombs
+  throwRange: 0,                // and for everything else, Skewer Rockets included
+  tracker: 0,                   // enemies beaten by bombs it nudged: extra chance of a drink, and share of extra gold
   power: null,                  // something to use: see POWERS
 };
 
 // Abilities with a button of their own. every: turns between uses.
 export const POWERS = {
   sheep: { name: 'Polymorph', blurb: 'Enemy to sheep \u00b7 4 tiles', ask: 'Pick an enemy to turn into a sheep', tint: 0x6fd6c8, every: 8, range: 4, turns: 4, backfire: 1 / 8 },
-  remote: { name: 'Remote', blurb: 'Blow one of your bombs', ask: 'Pick one of your bombs to set off', tint: 0xe8504a, every: 5 },
 };
 // An enemy wizard can spend its turn undoing a polymorph this close to it.
 export const COUNTERSPELL = { chance: 0.5, range: 6 };
@@ -54,9 +55,9 @@ export const GOBLINS = {
     knack: { glitter: 0.25, dazzle: 1 },
   },
   pilcrow: {
-    tint: 0xe8504a, size: 1, pose: 2,
-    hands: [[0.16, 0.6], [0.17, 0.18], [0.86, 0.46]], cheer: 3,
-    knack: { power: 'remote', extraDrink: true },
+    tint: 0x58b368, size: 1.05, pose: 2,
+    hands: [[0.16, 0.6], [0.2, 0.15], [0.89, 0.47]], cheer: 3,
+    knack: { gobRange: 1, throwRange: 1, tracker: 0.1 },
   },
   plumbbob: {
     tint: 0xff7a1e, size: 1.08, pose: 3,
@@ -86,9 +87,3 @@ export const GOBLINS = {
 };
 for (const [id, g] of Object.entries(GOBLINS)) Object.assign(g, { id, knack: { ...PLAIN, ...g.knack } });
 export const PLAYABLE = Object.keys(GOBLINS).filter((id) => !GOBLINS[id].hidden);
-
-// How Mr. Pilcrow describes the drink he got in specially.
-export const MISREAD = {
-  gold: 'Double golf', boom: 'Boasts reach 1 tile further', stout: 'Your own boasts can\u2019t hurt you', mead: '2 hats now, 1 every 5 turns',
-  cider: 'Move twice a turnip', punch: 'Throw up twice a turn', trow: 'A trout fetches gold in 3 tiles',
-};

@@ -281,8 +281,11 @@ export class Enemies {
       }
       this.list.splice(this.list.indexOf(e), 1);
       chain.pot += ENEMIES[e.type].points;
-      this.world.maybeDropGold(e.type, x, y, chain);
-      if (e.who) this.mind.spoils(e, x, y, chain); else this.world.maybeDropDrink(x, y);
+      const { pusher } = source;                    // whoever nudged the bomb that did it
+      const extra = pusher?.knack.tracker || 0;
+      this.world.maybeDropGold(e.type, x, y, chain, extra);
+      if (e.who) this.mind.spoils(e, x, y, chain); else this.world.maybeDropDrink(x, y, extra);
+      if (extra) this.world.as(pusher, () => this.world.emit('tracked', { x, y }));
       this.world.emit('enemyDown', { enemy: e, x, y, from: { x: source.x, y: source.y } });
     }
   }
@@ -619,11 +622,6 @@ export class Enemies {
     const safe = [[g.x, g.y], ...ways].some(([i, j]) => !danger.has(`${i},${j}`) && !w.trapAt(i, j));
     const boxedIn = !g.snared && !ways.length;
     return safe && !boxedIn;
-  }
-
-  // Someone has moved the barrel a boss is about to set off, so its warning moves too.
-  follow(bomb) {
-    for (const e of this.list) if (e.bomb === bomb) e.marks = this.world.wet(bomb.x, bomb.y) ? [] : this.world.blastOf(bomb).map(({ x, y }) => ({ x, y }));
   }
 
   kick(e, { bomb, dir, x, y, tiles }, rest) {
