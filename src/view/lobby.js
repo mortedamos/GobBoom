@@ -8,7 +8,7 @@ import { WORDS } from './words.js';
 
 const $ = (s) => document.querySelector(s);
 const NAME = 'gobboom.name';
-const EVERY = 20_000;        // ms between looks at the list
+const EVERY = 6_000;         // ms between looks at the list
 const safe = (words) => String(words).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const MODES = { coop: 'Co-op', cooprush: 'Co-op Boss Rush', versus: 'Vs.' };
 const about = ({ mode, friendly }) => (mode === 'versus' ? MODES.versus : `${MODES[mode]} · Friendly fire ${friendly ? 'on' : 'off'}`);
