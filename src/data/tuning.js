@@ -180,7 +180,7 @@ export const ENEMIES = {
   flame: { rank: 4, health: 2, points: 160, gold: 16, windup: 1, rest: 3, cost: 1, range: 5 },
   // steadfast: only a blast this strong staggers it.
   titan: { name: 'Runeforged Titan', rank: 5, health: 8, points: 600, gold: 50, windup: 1, rest: 1, cost: 3, steadfast: 3 },
-  // One of the other goblins, at the end of a round. Its health and ways are in bosses.js.
+  // One of the other goblins, at the end of every third round. Its health and ways are in bosses.js.
   boss: { rank: 5, health: 5, points: 500, gold: 25, windup: 1, cost: 1, steadfast: 3 },
 };
 // How common each enemy is to begin with, and the first round it turns up in.

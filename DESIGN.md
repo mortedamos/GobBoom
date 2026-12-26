@@ -193,7 +193,7 @@ After picking Clear 'Em Out or Last Goblin Standing, the player chooses a goblin
 Both modes are a series of rounds with a shop between them. Losing all hearts ends the run. High scores are saved separately for each mode, in the browser.
 
 - **Last Goblin Standing (survival):** each round lasts 20 turns and enemies keep arriving. The aim is the highest score.
-- **Clear 'Em Out (defeat everyone):** each round has 2–3 waves. Each wave has an area of its own (see below). Clear them all, then beat the boss (below) to finish. Waves stop growing at 11 enemies. Finishing in few turns pays up to 30 bonus gold.
+- **Clear 'Em Out (defeat everyone):** each round has 2–3 waves. Each wave has an area of its own (see below). Clear them all to finish. Every third round (3, 6, 9 and so on) then ends with a boss (below). Waves stop growing at 11 enemies. Finishing in few turns pays up to 30 bonus gold.
 - **Puzzle:** no enemies, no hearts and no shop. Each arena comes with a few bombs, and every obstacle has to go.
   - Puzzles never run out. Each is built around the blast shapes of the bombs it gives: crates along a cross, trees in a row for a rocket, thickets for a Firepot, walls round a barrel that something else must light.
   - The generator then plays its own answer by the real rules, and throws the puzzle away if that fails. So every puzzle can be solved, though often in more than one way.
@@ -203,9 +203,9 @@ Both modes are a series of rounds with a shop between them. Losing all hearts en
   - Running out of bombs loses, and so does one hit from your own blast. **Try again** resets the same puzzle and the score you came in with.
   - Chains score as usual, and the best five runs are kept. Only solved puzzles count.
   - It starts with Gob Bombs alone. Cross Crackers join at puzzle 2, rockets at 3, barrels at 4, powder kegs at 5 and Firepots at 6. The terrain changes every three puzzles.
-- **Bosses:** each Clear 'Em Out round ends with one of the other goblins, alone in an area of its own. It is never the one you are playing, and none comes back until you have met the rest. A boss throws the same bombs you do, dodges some of what it can see coming, and shows every attack a turn before it lands. It never throws one you couldn't step out of.
+- **Bosses:** after three rounds of waves in Clear 'Em Out comes one of the other goblins, alone in an area of its own, and another after every three rounds from then on. It is never the one you are playing, and none comes back until you have met the rest. A boss throws the same bombs you do, dodges some of what it can see coming, and shows every attack a turn before it lands. It never throws one you couldn't step out of.
   - Health is 4 plus 1.5 a round, up to 15, and less for the trickier ones. A bar at the top shows it. Only a blast of power 3 staggers a boss, a dazzle lasts 2 turns at most, and it stays a sheep for 2. Water costs it 2 hearts instead of drowning it.
-  - From round 3 all its bombs go off the very next turn. From round 5 the slower ones throw more often.
+  - All its bombs go off the very next turn. From round 5, so from the second boss on, the slower ones throw more often.
   - Beating one is worth 500 points, 25 gold and a drink. It counts as three enemies toward the quick bonus. It then sits and cries until you leave.
   - Everything worth tuning is in `src/data/bosses.js`. `node test/bosses.mjs 25 4` plays every fight 25 times with a player who doesn't look 4 times in 10.
 
@@ -225,7 +225,7 @@ Both modes are a series of rounds with a shop between them. Losing all hearts en
   - The shop opens after every fight, and you get 2 hearts back before the next. Prices rise with the size of the group.
   - `node test/rush.mjs` plays whole runs: a careful player gets past fight 16, a careless one usually falls between fights 5 and 9.
 
-- **Gates:** every arena has a gate in one of its two far walls. Once a wave is beaten the goblin runs up to it, blows it open (laughing about it half the time) and dashes through into the next area: the same terrain in a different shape, entered from the opposite side past the wreck of the gate. Gold and drinks left behind are collected first, and every bomb is ready again. The last wave's gate leads to the boss, and the boss's to the shop, as does the one at the end of a survival round. Pressing a key or clicking hurries the scene along.
+- **Gates:** every arena has a gate in one of its two far walls. Once a wave is beaten the goblin runs up to it, blows it open (laughing about it half the time) and dashes through into the next area: the same terrain in a different shape, entered from the opposite side past the wreck of the gate. Gold and drinks left behind are collected first, and every bomb is ready again. The last wave's gate leads to the shop, or to the boss when there is one, and the boss's to the shop, as does the one at the end of a survival round. Pressing a key or clicking hurries the scene along.
 - When a round is won, remaining enemies flee, gold and drinks on the ground are collected for you, and the next round starts on a fresh field. The first enemies are already there when it begins.
 - **Shop:** 3 random explosives and 2 random drinks after each round. Drinks cost 35 to 50 gold after round 1.
   - Prices rise as rounds pay more, so there is usually enough for some of the shop but not all of it. In Clear 'Em Out they climb to 4.5 times by round 7. In Last Goblin Standing, which pays much less, they stay level for three rounds and reach 1.6 times.

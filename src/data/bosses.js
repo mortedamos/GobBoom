@@ -1,4 +1,4 @@
-// The goblins as bosses: how each of them fights at the end of a Clear 'Em Out round.
+// The goblins as bosses: how each of them fights, in Clear 'Em Out and Boss Rush.
 // The perks are the ones they have when you play them, turned on you.
 
 // health: hits it takes in each round. Every boss shares these; `tough` below bends them.
@@ -10,6 +10,7 @@ export const RUSH = {
   heal: 2,                                             // hearts back between fights
 };
 export const BOSS = {
+  every: 3,            // Clear 'Em Out: a boss waits at the end of every third round
   shortFuse: 3,        // from this round (or Boss Rush fight) on, everything they throw goes off the very next turn
   hurry: 5,            // and from this one, the slower ones wait a turn less between throws
   daze: 2,             // the longest a boss can be dazzled, in turns

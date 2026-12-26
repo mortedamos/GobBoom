@@ -29,17 +29,26 @@ test('every goblin but Gobb has a way of fighting', () => {
   assert.ok(BOSS_HEALTH(9) > BOSS_HEALTH(1));
 });
 
-test("Clear 'Em Out ends with a boss, alone in an area of its own, then the shop", () => {
+test("Clear 'Em Out: three rounds of waves, then a boss alone in an area of its own", () => {
   for (let s = 1; s < 12; s++) {
     const w = new World(makeField, { mode: 'clear', goblin: 'rahrah', random: randomizer(s * 77).random });
     w.drain();
-    const e = [...winArea(w), ...winArea(w)];
-    assert.equal(of(e, 'roundWon').length, 0);
-    assert.equal(of(e, 'boss').length, 1);
-    assert.equal(w.foes.list.length, 1);
-    assert.ok(w.foes.boss.who !== 'rahrah' && BOSSES[w.foes.boss.who]);
-    assert.equal(of(winArea(w), 'roundWon').length, 1);
-    assert.equal(w.phase, 'shop');
+    for (let round = 1; round <= 6; round++) {
+      assert.equal(w.round, round);
+      const e = [];
+      for (let i = w.foes.wavesThisRound; i > 0; i--) e.push(...winArea(w));
+      if (round % 3 === 0) {
+        assert.equal(of(e, 'roundWon').length, 0);
+        assert.equal(of(e, 'boss').length, 1);
+        assert.equal(w.foes.list.length, 1);
+        assert.ok(w.foes.boss.who !== 'rahrah' && BOSSES[w.foes.boss.who]);
+        e.push(...winArea(w));
+      } else assert.equal(of(e, 'boss').length, 0);
+      assert.equal(of(e, 'roundWon').length, 1);
+      assert.equal(w.phase, 'shop');
+      w.nextRound();
+      w.drain();
+    }
   }
 });
 

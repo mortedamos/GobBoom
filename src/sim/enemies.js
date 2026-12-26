@@ -88,6 +88,9 @@ export class Enemies {
   get bosses() { return this.list.filter((e) => e.who); }
   get boss() { return this.list.find((e) => e.who); }
 
+  // Whether this round ends with one. In Boss Rush they all do.
+  get bossDue() { return this.world.mode === 'rush' || this.world.round % BOSS.every === 0; }
+
   // Alone, once every wave is beaten, and close enough to be seen making an entrance.
   startBoss(who = this.world.mode === 'rush' ? this.mind.line() : this.mind.choose()) {
     this.bossMet = true;
@@ -122,7 +125,7 @@ export class Enemies {
   }
 
   get cleared() {
-    return this.inWaves && !this.list.length && !this.queue.length && this.waveInRound >= this.wavesThisRound && this.bossMet;
+    return this.inWaves && !this.list.length && !this.queue.length && this.waveInRound >= this.wavesThisRound && (this.bossMet || !this.bossDue);
   }
 
   // Nobody left of this wave, though there may be another.
