@@ -914,7 +914,10 @@ function step(real, seen = true) {
   goblin.calm = stage.calm;
   goblin.update(dt, world, time);
   flair.update(dt, world, time);
-  mates.update(dt, world, time, stage.calm);
+  // Nobody stands about behind the menu.
+  goblin.root.visible = goblin.shadow.visible = playing || document.body.classList.contains('splash');
+  if (!goblin.root.visible) goblin.ring.visible = false;
+  mates.update(dt, world, time, stage.calm, goblin, hud.icons);
   if (goblin.asleep && playing && (snore -= dt) <= 0) {
     snore = 1.5;
     hud.floater('z', goblin.pos.x + 0.3, 1, goblin.pos.z, 0xcfe0ff, 0.9);
@@ -928,6 +931,7 @@ function step(real, seen = true) {
   sail(stage, time);
   wildlife.update(dt, time);
   aim.update(world, cursor, time, touch.on && touch.holding);
+  aim.steps.visible = goblin.root.visible;
   fx.update(dt);
   confetti.update(dt);
   gate.update(dt);

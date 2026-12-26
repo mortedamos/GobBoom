@@ -162,7 +162,8 @@ Each round picks one of seven terrains at random, or the start screen can fix on
 
 - Drinking the same drink again resets its 15 turns. Time in the shop doesn't count.
 - Drinks also come **by parachute** in every mode with fighting. A ring and a countdown mark the tile 2 turns ahead. It is always one that every goblin still standing is about equally far from, on foot. One comes into sight 6 to 12 turns after the last, at random. Every object destroyed and every heart lost takes a turn off that. None come while three are lying about (`DROPS` in `src/data/tuning.js`).
-- **In Vs.** there are no enemies to drop any, so they come faster: the first after 2 turns, then 3 turns after each landing, with at most two lying about. Liquid Gold and Trow Tonic never come, as nobody drops coins (`VERSUS.drops`).
+- **In Vs.** there are no enemies to drop any, so parachutes are the main way: the first after 4 turns, then 6 to 9 turns after each landing, with at most two lying about. Liquid Gold and Trow Tonic never come, as nobody drops coins (`VERSUS.drops`).
+- Playing together, each name tag has a little bottle for every drink that player is on, with its tile emptying as it wears off. A green outline marks a Beverage Goblin.
 - Only three drinks work at once. Picking up a fourth pauses the game and asks whether to swap it for the oldest. A drink turned down stays on the ground. Drinks left at the end of a round are offered the same way, and the shop says which drink a purchase would replace.
 - Each drink's tile on screen is filled to show the turns left.
 - **Beverage Goblin:** with any three drinks active, each chain step adds +2 instead of +1, and you get an extra throw each turn. The goblin wobbles and hiccups bubbles.

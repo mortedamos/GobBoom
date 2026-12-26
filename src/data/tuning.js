@@ -139,7 +139,7 @@ export const VERSUS = {
   clock: 15, shop: 30,                 // seconds, once a rival is waiting for you
   useless: ['gold', 'trow'],           // drinks, as nobody drops any coins
   // Turns before a drink parachutes in, here: the first, and from each landing to the next. See DROPS.
-  drops: { first: 2, every: [3, 3], most: 2 },
+  drops: { first: 4, every: [6, 9], most: 2 },
 };
 export const FIGHT_SLOWDOWN = 2.5;   // things grow back this much slower than in practice
 // The Gob Bomb is always there. The rest are unlocked for one round at a time.

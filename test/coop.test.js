@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, DIRS } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
-import { DROPS, HEARTS, REVIVED, TICK, VERSUS } from '../src/data/tuning.js';
+import { COIN_TURNS, DROPS, HEARTS, REVIVED, TICK, VERSUS } from '../src/data/tuning.js';
 import { SEATS, hueOf } from '../src/view/mates.js';
 import { randomizer, of, hush } from './play.js';
 
@@ -280,7 +280,7 @@ test('bombs never fall from the sky in Vs., however long a round lasts', () => {
 });
 
 test('drinks parachute into Vs., with a warning, where nobody has a head start', () => {
-  const { first, every: [every], most } = VERSUS.drops;
+  const { first, every: [least, longest], most } = VERSUS.drops;
   const { warning } = DROPS;
   const g = vs();
   const { w, a, b, act } = g;
@@ -296,8 +296,17 @@ test('drinks parachute into Vs., with a warning, where nobody has a head start',
   act(a, { kind: 'move', dir: [1, 0] });
   assert.ok(a.drinks[p.type] && !b.drinks[p.type] && !w.bottles.length);
   act(b, { kind: 'move', dir: null });
-  for (let i = 0; i < (every + warning) * 2 + 2; i++) { stayAll(g); assert.ok(w.bottles.length <= most); }
-  assert.equal(new Set(w.bottles.map((o) => o.type)).size, most);
+  // How many turns from one landing to the next coming into sight.
+  const gaps = [];
+  for (let i = 0, since = 1; i < 60; i++) {
+    const before = w.parcel;
+    stayAll(g);
+    since++;
+    assert.ok(w.bottles.length <= most);
+    if (w.parcel && !before) gaps.push(since);
+    if (before && !w.parcel) since = 0;
+  }
+  assert.ok(gaps.length > 3 && gaps.every((n) => n >= least && n <= longest + COIN_TURNS), gaps.join());
 });
 
 test('drinks land on open ground in every kind of Vs. arena', () => {
