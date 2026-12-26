@@ -97,7 +97,7 @@ export class Lobby {
   // ---- the list ----
   async look() {
     const look = ++this.looks;
-    const slow = setTimeout(() => { if (look === this.looks && !this.shown) this.fill('<p>Waking the server…</p>'); }, 2500);
+    const slow = setTimeout(() => { if (look === this.looks && !this.shown) this.fill('<p>Waking the server. This can take half a minute…</p>'); }, 2500);
     if (!this.shown) this.fill('<p>Looking for games…</p>');
     let html;
     try {

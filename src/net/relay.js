@@ -8,8 +8,9 @@ const BUILD = String(__BUILD__.n);
 
 // The games there is room in: { name, mode, friendly, players, seats, fits }.
 // fits: made with the same version of the game as this one.
+// The relay sleeps when nobody is about, and has taken 25 seconds to wake.
 export async function listGames() {
-  const res = await fetch(`${RELAY.replace(/^ws/, 'http')}/games`, { signal: AbortSignal.timeout(20_000) });
+  const res = await fetch(`${RELAY.replace(/^ws/, 'http')}/games`, { signal: AbortSignal.timeout(60_000) });
   if (!res.ok) throw new Error(`The relay said ${res.status}`);
   return (await res.json()).map((g) => ({ ...g, fits: g.build === BUILD }));
 }
