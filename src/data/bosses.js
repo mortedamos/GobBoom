@@ -21,11 +21,12 @@ export const BOSS = {
 
 // dodge: chance to step out of a blast it can see coming.
 // near, far: how close it likes to be. pace: turns from one throw to the next.
+// smaller: tiles off the reach of what it throws, so that you can step clear.
 // kit: what it attacks with, and how often. trick: what makes it itself, every so many turns.
 export const BOSSES = {
   mumbleypeg: { dodge: 0.4, near: 1, far: 2, pace: 2, kit: { rocket: 3, gob: 2 }, trick: { does: 'pilfer', first: 1, every: 2 } },
   stabscotch: { dodge: 0.45, near: 3, far: 5, pace: 3, tough: 0.8, kit: { smite: 3, gob: 2 }, trick: { does: 'communion', first: 5, every: 6 } },
-  laurel: { dodge: 0.5, near: 3, far: 5, pace: 2, tough: 0.9, kit: { gob: 3, firework: 1 }, trick: { does: 'flit', first: 1, every: 4 } },
+  laurel: { dodge: 0.5, near: 3, far: 5, pace: 2, tough: 0.9, kit: { gob: 3, firework: 1 }, trick: { does: 'flit', first: 1, every: 4 }, smaller: { firework: 1 } },
   pilcrow: { dodge: 0.6, near: 3, far: 5, pace: 2, kit: { barrel: 3, gob: 1 }, trick: { does: 'remote', first: 2, every: 2 } },
   plumbbob: { dodge: 0.15, near: 2, far: 4, pace: 3, tough: 0.6, kit: { fire: 1, gob: 3 }, trick: { does: 'experiment', first: 4, every: 8 } },
   spooncroft: { dodge: 0.4, near: 3, far: 5, pace: 3, kit: { gob: 3, cross: 2 }, trick: { does: 'ballad', first: 5, every: 10 } },

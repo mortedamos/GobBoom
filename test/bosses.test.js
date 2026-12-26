@@ -121,6 +121,24 @@ test('Laurel Ipsum dazzles you out of a throw, but never twice running', () => {
   assert.ok(w.throws > 0 && !w.goblin.dazed);
 });
 
+test('her Fireworks are smaller than yours, and one step always gets you clear', () => {
+  const { w, e } = face('laurel', [4, 4]);
+  assert.equal(w.blast('firework', 5, 4, null, e).length, 9);
+  assert.equal(w.blast('firework', 5, 4).length, 25);
+  let thrown = 0;
+  for (let s = 1; s < 40; s++) {
+    const w = new World(makeField, { mode: 'clear', goblin: 'pilcrow', random: randomizer(s * 313).random });
+    w.foes.list = []; w.foes.queue = []; w.foes.startBoss('laurel'); w.foes.settleIn(); w.drain();
+    const at = w.foes.mind.target(w.foes.boss, 'firework');
+    if (!at) continue;
+    thrown++;
+    const lit = new Set(w.blast('firework', at.x, at.y, null, w.foes.boss).map((t) => `${t.x},${t.y}`));
+    const { x, y } = w.goblin;
+    assert.ok([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => (!i && !j || w.canEnter(x + i, y + j)) && !lit.has(`${x + i},${y + j}`)), `field ${s}`);
+  }
+  assert.ok(thrown > 20, `${thrown} thrown`);
+});
+
 test('Mr. Pilcrow warns you before he sets off a barrel', () => {
   const { w, e } = face('pilcrow', [8, 6]);
   Object.assign(w.goblin, { x: 3, y: 3, fromX: 3, fromY: 3 });

@@ -135,7 +135,7 @@ export class BossMind {
       if (score >= 1) spots.push({ x, y, score });
     }
     spots.sort((p, q) => q.score - p.score);
-    return spots.slice(0, 12).find(({ x, y }) => !def.power || this.foes.escape([{ type, x, y, fuse: 1, foe: e }]));
+    return spots.slice(0, 12).find(({ x, y }) => this.foes.escape([{ type, x, y, fuse: 1, foe: e }], !def.power));
   }
 
   toss(e, type) {

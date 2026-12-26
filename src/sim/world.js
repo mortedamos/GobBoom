@@ -2,7 +2,7 @@
 // below and drains `events` after each update.
 import * as T from '../data/tuning.js';
 import { GOBLINS, POWERS } from '../data/goblins.js';
-import { RUSH } from '../data/bosses.js';
+import { BOSSES, RUSH } from '../data/bosses.js';
 import { Enemies } from './enemies.js';
 
 const { EXPLOSIVES, OBSTACLES, TARGETS } = T;
@@ -764,7 +764,7 @@ export class World {
   }
 
   // foe: the boss that threw it. Each side's brew is its own.
-  reachOf(type, foe = null) { return EXPLOSIVES[type].reach + ((foe ? foe.brews.boom : this.drinking('boom')) ? 1 : 0); }
+  reachOf(type, foe = null) { return EXPLOSIVES[type].reach + ((foe ? foe.brews.boom : this.drinking('boom')) ? 1 : 0) - (foe && BOSSES[foe.who].smaller?.[type] || 0); }
   blastOf(b) { return this.blast(b.type, b.x, b.y, b.dir, b.foe); }
 
   // Every tile a blast covers, and what it does to obstacles in the way.

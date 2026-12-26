@@ -574,7 +574,8 @@ export class Enemies {
   }
 
   // Every tile that will hurt by the end of the next turn. extra: bombs that aren't there yet.
-  doom(extra = []) {
+  // dazzles: count the ones that only dazzle too.
+  doom(extra = [], dazzles = false) {
     const w = this.world;
     const danger = new Set(this.threats().filter((t) => t.now).flatMap((t) => t.tiles).map((t) => `${t.x},${t.y}`));
     for (const f of w.fires) danger.add(`${f.x},${f.y}`);
@@ -583,7 +584,7 @@ export class Enemies {
     const booms = all.filter((b) => b.fuse !== null && b.fuse <= 1);
     for (const b of booms) {
       for (const t of w.blastOf(b)) {
-        if (T.EXPLOSIVES[b.type].power) danger.add(`${t.x},${t.y}`);
+        if (dazzles || T.EXPLOSIVES[b.type].power) danger.add(`${t.x},${t.y}`);
         for (const o of all) if (o.x === t.x && o.y === t.y && !booms.includes(o)) booms.push(o);
       }
     }
@@ -591,10 +592,10 @@ export class Enemies {
   }
 
   // Whether the goblin could get through its next turn unhurt.
-  escape(extra = []) {
+  escape(extra = [], dazzles = false) {
     const w = this.world;
     const g = w.goblin;
-    const danger = this.doom(extra);
+    const danger = this.doom(extra, dazzles);
     const ways = g.snared ? [] : DIRS.map(([dx, dy]) => [g.x + dx, g.y + dy]).filter(([i, j]) => w.canEnter(i, j));
     const safe = [[g.x, g.y], ...ways].some(([i, j]) => !danger.has(`${i},${j}`) && !w.trapAt(i, j));
     const boxedIn = !g.snared && !ways.length;
