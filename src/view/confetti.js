@@ -16,7 +16,7 @@ const shade = () => { const n = R(); return pick(n < 0.45 ? PINKS : n < 0.8 ? PU
 export class Confetti {
   constructor(stage) {
     this.stage = stage;
-    this.most = stage.small ? 700 : 1700;
+    this.most = stage.small ? 350 : 850;
     // Little rectangles, seen turning over and over.
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 0.72), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false }), this.most);
     this.mesh.renderOrder = 5;                 // in front of the smoke
@@ -34,7 +34,7 @@ export class Confetti {
 
   // tiles: where it comes down. The bigger the blast, the more there was in the bomb.
   burst(x, z, tiles) {
-    const n = Math.min(320, 110 + tiles.length * 8) * (this.stage.small ? 0.5 : 1);
+    const n = Math.min(160, 55 + tiles.length * 4) * (this.stage.small ? 0.5 : 1);
     for (let i = 0; i < n; i++) {
       const t = pick(tiles);
       const b = this.bits[this.next];          // the oldest makes way
