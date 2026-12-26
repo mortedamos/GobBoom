@@ -180,7 +180,7 @@ export const DRINK_CHANCE = 1 / 4;
 // Drinks parachuted in, wherever there is a fight. every: at least and at most so many turns
 // from one coming into sight to the next, less one for each object destroyed and each heart
 // lost. warning: turns it takes to come down. most: lying about before no more come.
-export const DROPS = { every: [6, 12], warning: 2, most: 3 };
+export const DROPS = { every: [30, 60], warning: 2, most: 3 };
 export const DRINK_DROUGHT = 3;      // after this many dry enemies the next one always drops
 export const PARTY = 3;              // drinks at once for Beverage Goblin
 export const DRINKS = {

@@ -339,7 +339,7 @@ const airy = (rows, mode = 'survival', roll = 0) => {
 };
 const BARE = ['G........', '.........', '....C.CC.', '.........', '.........'];
 
-test('drinks parachute in 6 to 12 turns apart, wherever there is a fight', () => {
+test('drinks parachute in at random, wherever there is a fight', () => {
   for (const [roll, wait] of [[0, DROPS.every[0]], [0.999, DROPS.every[1]]]) {
     const { w } = airy(BARE, 'survival', roll);
     assert.equal(w.nextParcel, wait);
