@@ -33,10 +33,11 @@ export const COUNTERSPELL = { chance: 0.5, range: 6 };
 
 // size: how much bigger than usual the picture is drawn, to make up for tall hats.
 // hands: where the throwing hand is when standing, throwing and running, as fractions of the picture.
+// pose: the picture on the choosing screen: 0 standing (unless said), 1 throwing, 2 running, 3 cheering.
 // cheer: the picture for celebrating. The Bishop lost his hat in the fourth one.
 export const GOBLINS = {
   mumbleypeg: {
-    tint: 0xf0b23c, size: 1.1,
+    tint: 0xf0b23c, size: 1.1, pose: 1,
     hands: [[0.16, 0.59], [0.23, 0.1], [0.88, 0.44]], cheer: 3,
     knack: { plunder: 2, goldChance: GOLD_CHANCE + 0.2 },
   },
@@ -46,19 +47,19 @@ export const GOBLINS = {
     knack: { drinkHeals: 1, miracle: true },
   },
   laurel: {
-    tint: 0xff8fd8, size: 1.05,
+    tint: 0xff8fd8, size: 1.05, pose: 3,
     hands: [[0.3, 0.68], [0.22, 0.56], [0.81, 0.53]], cheer: 3,
     // She mostly hovers. Where her wings join her back in each picture, as fractions. The last is in tears.
     wings: [[0.52, 0.5], [0.5, 0.5], [0.46, 0.5], [0.52, 0.48], [0.4, 0.58]],
     knack: { glitter: 0.25, dazzle: 1 },
   },
   pilcrow: {
-    tint: 0xe8504a, size: 1,
+    tint: 0xe8504a, size: 1, pose: 2,
     hands: [[0.16, 0.6], [0.17, 0.18], [0.86, 0.46]], cheer: 3,
     knack: { power: 'remote', extraDrink: true },
   },
   plumbbob: {
-    tint: 0xff7a1e, size: 1.08,
+    tint: 0xff7a1e, size: 1.08, pose: 3,
     hands: [[0.2, 0.65], [0.19, 0.27], [0.85, 0.47]], cheer: 3,
     knack: { embers: 0.25, burns: 1, shrug: 0.5 },
   },
@@ -68,12 +69,12 @@ export const GOBLINS = {
     knack: { ballad: 4, heartbreak: true },
   },
   rahrah: {
-    jitters: true, tint: 0xff6a3c, size: 1.05,
+    jitters: true, tint: 0xff6a3c, size: 1.05, pose: 2,
     hands: [[0.27, 0.69], [0.24, 0.18], [0.8, 0.51]], cheer: 3,
     knack: { drinks: 4, drinkTurns: 18, drinkChance: DRINK_CHANCE + 0.1 },
   },
   grizzleghast: {
-    tint: 0x6fd6c8, size: 1.18,
+    tint: 0x6fd6c8, size: 1.18, pose: 1,
     hands: [[0.16, 0.59], [0.18, 0.24], [0.79, 0.45]], cheer: 3,
     knack: { power: 'sheep' },
   },

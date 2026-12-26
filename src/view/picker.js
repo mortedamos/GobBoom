@@ -6,11 +6,11 @@ const $ = (s) => document.querySelector(s);
 const SAVED = 'gobboom.goblin';
 const safe = (words) => words.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const css = (tint) => `#${tint.toString(16).padStart(6, '0')}`;
-const art = (name) => `style="background-image:url(${import.meta.env.BASE_URL}art/${name}.png)"`;
+const art = (name, pose = 0) => `style="background-image:url(${import.meta.env.BASE_URL}art/${name}.png);background-position-x:${pose * 100 / 3}%"`;
 // Wings are a picture of their own, so that they can beat.
 const picture = (id) => (GOBLINS[id].wings
-  ? `<i class="winged alive ${id}"><b ${art('laurel_wing')}></b><b ${art('laurel_wing')}></b><i ${art(`goblin_${id}`)}></i></i>`
-  : `<i class="alive ${id}" ${art(`goblin_${id}`)}></i>`);
+  ? `<i class="winged alive ${id}"><b ${art('laurel_wing')}></b><b ${art('laurel_wing')}></b><i ${art(`goblin_${id}`, GOBLINS[id].pose)}></i></i>`
+  : `<i class="alive ${id}" ${art(`goblin_${id}`, GOBLINS[id].pose)}></i>`);
 
 export class Picker {
   // hud: for the browser's storage. onPlay(mode) starts the game.
