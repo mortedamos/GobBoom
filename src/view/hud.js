@@ -1,6 +1,6 @@
 import { DRINKS, EXPLOSIVES, HEARTS, PARTY, THROWABLE, VERSUS } from '../data/tuning.js';
-import { GOBLINS, MISREAD, POWERS } from '../data/goblins.js';
-import { nickname } from './words.js';
+import { MISREAD, POWERS } from '../data/goblins.js';
+import { WORDS, nickname } from './words.js';
 
 const $ = (sel) => document.querySelector(sel);
 const PRAISE = [[25, 'GOBLIN APOCALYPSE!'], [18, 'UTTER MAYHEM!'], [12, 'KA-KA-KABOOM!'], [8, 'CATASTROPHIC!'], [5, 'GOB-SPLOSION!'], [3, 'Nice boom!']];
@@ -248,7 +248,7 @@ export class Hud {
     let status;
     if (world.late || world.phase === 'shop') status = world.mode === 'rush' ? 'Fight won!' : 'Round won!';
     else if (world.phase === 'ending' || world.phase === 'leaving') status = 'Wave cleared!';
-    else if (bosses.length) status = bosses.length > 1 ? `${bosses.length} goblins` : GOBLINS[bosses[0].who].name;
+    else if (bosses.length) status = bosses.length > 1 ? `${bosses.length} goblins` : WORDS[bosses[0].who].name;
     else if (world.mode === 'survival') {
       status = f.turnsLeft === 1 ? 'Last turn' : `${f.turnsLeft} turns left`;
     } else {
@@ -421,7 +421,7 @@ export class Hud {
     else {
       $('#result').innerHTML = `<b>${num(mine.score)}</b><span>${record ? 'New high score!' : MODES[world.mode].name}</span>
         <table><thead><tr><th>${MODES[world.mode].name}</th><th>${puzzle ? 'Solved' : world.mode === 'rush' ? 'Fight' : 'Round'}</th><th>Chain</th>${puzzle ? '' : '<th>Goblin</th>'}</tr></thead><tbody>
-        ${list.map((s) => `<tr class="${s === mine ? 'mine' : ''}"><td>${num(Number(s.score) || 0)}</td><td>${Number(s.round) || 0}</td><td>×${Number(s.chain) || 0}</td>${puzzle ? '' : `<td>${(GOBLINS[s.goblin] || GOBLINS.gobb).name}</td>`}</tr>`).join('')}</tbody></table>`;
+        ${list.map((s) => `<tr class="${s === mine ? 'mine' : ''}"><td>${num(Number(s.score) || 0)}</td><td>${Number(s.round) || 0}</td><td>×${Number(s.chain) || 0}</td>${puzzle ? '' : `<td>${safe(WORDS[Object.hasOwn(WORDS, s.goblin) ? s.goblin : 'gobb'].name)}</td>`}</tr>`).join('')}</tbody></table>`;
     }
     $('#over').hidden = false;
     $(world.coop ? '#quit' : '#again').focus();

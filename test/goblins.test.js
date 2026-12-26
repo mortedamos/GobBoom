@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { World } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
 import { GOBLINS, MISREAD, PLAYABLE, POWERS } from '../src/data/goblins.js';
@@ -256,5 +256,14 @@ test('hundreds of turns of mayhem as every goblin never break the rules', () => 
       assert.equal(new Set(at).size, at.length, 'two enemies on one tile');
     }
     if (w.power) assert.ok(used > 5, `${goblin} used it ${used} times`);
+  }
+});
+
+test('nothing looks for a goblin\u2019s words in goblins.js, where they no longer are', () => {
+  for (const id of Object.keys(GOBLINS)) for (const key of ['name', 'short', 'role', 'line', 'talents', 'says']) assert.equal(GOBLINS[id][key], undefined);
+  const root = new URL('../src/', import.meta.url);
+  for (const f of readdirSync(root, { recursive: true }).filter((p) => p.endsWith('.js'))) {
+    const code = readFileSync(new URL(f.replaceAll('\\', '/'), root), 'utf8');
+    assert.doesNotMatch(code, /GOBLINS(\[(?:[^[\]]|\[[^\]]*\])*\]|\.\w+)\)?\.(name|short|role|line|talents|says)\b/, f);
   }
 });
