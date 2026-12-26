@@ -29,8 +29,9 @@ const NO = {
 
 export class Lobby {
   // picker: knows which goblin was played last. onClick: a sound for buttons.
-  constructor(hud, picker, onClick) {
-    Object.assign(this, { hud, picker, link: null, pane: null, joining: null, timer: 0, looks: 0 });
+  // onStart({ start, seat, send }): everyone is in. Returns what to call with all that follows.
+  constructor(hud, picker, onClick, onStart) {
+    Object.assign(this, { hud, picker, onStart, play: null, link: null, pane: null, joining: null, timer: 0, looks: 0 });
     $('#multi').hidden = !RELAY;
     if (!RELAY) return;
     $('#myname').value = hud.load(NAME) || '';
@@ -61,11 +62,11 @@ export class Lobby {
     this.fire();
   }
 
-  open() {
+  open(words) {
     $('#start').hidden = true;
     $('#lobby').hidden = false;
     $('#mygoblin').value = this.picker.chosen;
-    this.show('list');
+    this.show('list', words);
   }
 
   // One step back, from wherever this is.
@@ -76,7 +77,7 @@ export class Lobby {
     $('#lobby').hidden = true;
     $('#start').hidden = false;
   }
-  hangUp() { this.link?.leave(); this.link = null; this.busy(false); }
+  hangUp() { this.link?.leave(); this.link = this.play = null; this.busy(false); }
 
   show(pane, words = '') {
     this.pane = pane;
@@ -168,17 +169,19 @@ export class Lobby {
 
   // ---- from the relay ----
   hear(m) {
+    if (this.play) { this.play(m); return; }
     if (m.t === 'joined') {
       Object.assign(this, { game: m.game, seat: m.seat, started: false });
       this.busy(false);
       this.show('room');
     } else if (m.t === 'lobby') this.room(m);
     else if (m.t === 'start') {
-      // The rules only know one goblin so far, so this is as far as it goes.
+      const { link } = this;
       this.started = true;
-      $('#ready').disabled = true;
-      $('#ready').textContent = 'Started';
-      this.say('Everyone’s in! Playing together isn’t built yet, so this is as far as it goes.');
+      this.pane = null;
+      clearTimeout(this.timer);
+      $('#lobby').hidden = true;
+      this.play = this.onStart({ start: m, seat: this.seat, send: (act) => link.send({ t: 'act', act }) });
     } else if (m.t === 'no' || m.t === 'lost') {
       const words = NO[m.why || 'lost'] || NO.bad;
       if (this.pane === 'room' && m.t === 'no') { this.say(words); return; }

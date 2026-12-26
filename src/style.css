@@ -65,6 +65,7 @@ body:not([data-mode=fight]) :is(#hearts, #gold, #drinks), body:not([data-mode=fi
 #prompt { position: fixed; bottom: 158px; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 12px; padding: 5px 6px 5px 14px; white-space: nowrap;
   background: var(--panel); border-radius: 10px; transition: opacity .15s; }
 #prompt.busy { opacity: .35; }
+#prompt:not(.busy) #stay:disabled { display: none; }
 #prompt button { padding: 5px 9px; font-size: 14px; background: var(--raised); border-radius: 7px; }
 #prompt button:hover { background: var(--lift); }
 body[data-mode=menu] #prompt { display: none; }
@@ -195,6 +196,10 @@ kbd { font: inherit; display: inline-block; min-width: 1.7em; padding: 1px 6px; 
 #terrain select:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #terrain option { font-family: system-ui, sans-serif; color: var(--text); background: var(--raised); }
 /* ---- the goblins ---- */
+#names { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#names div { position: absolute; top: 0; left: 0; width: max-content; padding: 2px 8px 3px; text-align: center; line-height: 1.15; background: var(--panel); border-radius: 8px; border-bottom: 2px solid var(--tint); }
+#names div[hidden], body[data-mode=menu] #names { display: none; }
+#names b { display: block; font: 400 13px/1.2 var(--title); color: var(--tint); } #names small { font-size: 11px; color: #ff8a98; }
 #speech { position: fixed; z-index: 1; width: max-content; max-width: min(260px, 70vw); translate: -50% -100%; padding: 6px 13px 7px; text-align: center; font-size: 17px; line-height: 1.2; color: var(--ink); background: var(--text); border-radius: 14px; pointer-events: none; visibility: hidden; }
 #speech::after { content: ''; position: absolute; left: calc(50% + var(--tail, 0px)); top: calc(100% - 1px); translate: -50% 0; border: 8px solid transparent; border-top: 10px solid var(--text); border-bottom: 0; }
 #speech.show { visibility: visible; animation: pop .22s cubic-bezier(.2, 1.8, .4, 1); }

@@ -1,12 +1,15 @@
 // The rules of GobBoom!, with no graphics or sound. The view reads the state
 // below and drains `events` after each update.
 import * as T from '../data/tuning.js';
-import { GOBLINS, POWERS } from '../data/goblins.js';
+import { GOBLINS } from '../data/goblins.js';
 import { BOSSES, RUSH } from '../data/bosses.js';
 import { Enemies } from './enemies.js';
+import { Player, OWN } from './player.js';
 
 const { EXPLOSIVES, OBSTACLES, TARGETS } = T;
 export const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+// Math.hypot can differ in its last digit between browsers, and copies must not.
+export const dist = (x, y) => Math.sqrt(x * x + y * y);
 const key = (x, y) => `${x},${y}`;
 const LEGEND = {
   T: ['obstacle', 'tree'], C: ['obstacle', 'crate'], W: ['obstacle', 'wall'],
@@ -15,23 +18,38 @@ const LEGEND = {
 
 // What a burning tile does each turn. steady: it doesn't stagger enemies.
 const FLAMES = { power: 1, steady: true };
+// What the player who has been asked something can do about it.
+const ANSWERS = ['answer', 'take', 'takeAll', 'leaveChest'];
 
 export class World {
   // mode is 'practice' (dummies, no hearts lost), 'survival', 'clear', 'rush' (bosses only) or 'puzzle'
   // (no enemies, a few bombs, every obstacle to clear, and no second chances).
   // goblin: who is playing, from goblins.js. Puzzles are always Gobb's.
-  constructor(map, { mode = 'practice', random = Math.random, goblin = 'gobb' } = {}) {
+  //
+  // Playing together, there is a World on each player's computer, and all of them must
+  // stay exactly alike. crew: everyone, as { seat, name, goblin }. local: the seat at this
+  // computer, which only the view may care about. friendly: teammates' bombs hurt too.
+  // Players' actions go out through send(act) and come back, in one order for everyone,
+  // through hear(). They are only acted on once nothing is moving, and update() has to
+  // be called with the same dt every time.
+  constructor(map, { mode = 'practice', random = Math.random, goblin = 'gobb', crew = null, local = 0, friendly = true } = {}) {
     this.mode = mode;
-    this.who = mode === 'puzzle' ? 'gobb' : goblin;
-    this.knack = GOBLINS[this.who].knack;
-    this.power = POWERS[this.knack.power] || null;     // an ability with a button
-    this.charging = 0;       // turns until it can be used again
-    this.blessed = false;    // the Bishop's gods are paying attention
-    this.heartbroken = false;
+    this.players = (crew || [{ seat: 0, goblin: mode === 'puzzle' ? 'gobb' : goblin }]).map((c) => new Player(c));
+    this.coop = !!crew;
+    this.friendly = friendly;
+    // Whose goblin, hearts, drinks and so on this.goblin, this.hearts... are: see as().
+    [this.me] = this.players;
+    this.local = this.players.find((p) => p.seat === local) || this.me;
+    this.inbox = [];         // what players did, yet to be acted on
+    this.sent = new Set();   // what this player did that hasn't come back
+    this.send = () => {};
+    this.still = false;
+    this.acting = false;     // while one of those is being acted on
+    this.step = 0;           // counts every chance to plan
+    this.asked = null;       // who the offer or the open chest is for
+    this.questions = 0;
     this.random = random;
     this.slowdown = mode !== 'practice' ? T.FIGHT_SLOWDOWN : 1;
-    this.hearts = T.HEARTS;
-    this.gold = 0;
     this.coins = [];
     this.over = false;
     this.events = [];
@@ -44,18 +62,10 @@ export class World {
     this.liveChains = new Set();
     this.score = 0;
     this.bestChain = 0;
-    this.selected = 'gob';
     this.stage = 'plan';     // see advance()
     this.turn = 1;
-    this.throws = T.THROWS;  // left this turn
-    this.moves = T.MOVES;    // left this turn
     this.queued = null;      // the move the player asked for
     this.pendingThrow = null;
-    this.unlocked = [...T.THROWABLE];   // explosives usable this round
-    this.bought = [];        // explosives for the next round
-    this.offers = [];        // what the shop is selling
-    this.ammo = {};          // throws ready now, for each unlocked explosive
-    this.recharging = [];    // { type, turns } until each comes back
     this.source = map;       // rows of letters, or a function that draws a new field
     this.map = null;
     this.puzzle = mode === 'puzzle';
@@ -63,7 +73,6 @@ export class World {
     this.failed = null;      // how a puzzle was lost: 'blast' or 'empty'
     this.phase = 'play';     // play, ending (the wave or round is won), leaving, entering, shop
     this.round = 0;
-    this.drinks = {};        // turns left for each active drink
     this.bottles = [];       // drinks lying on the ground
     this.offer = null;       // { bottle, lost }: one drink too many, so everything waits for answer()
     this.dry = 0;            // enemies in a row without a drink
@@ -71,7 +80,7 @@ export class World {
     this.quickBonus = 0;
     this.foes = new Enemies(this);
     if (this.fight) {
-      this.bought = [...T.FIRST_ROUND];
+      this.each(() => { this.bought = [...T.FIRST_ROUND]; });
       this.startRound();
     } else if (this.puzzle) {
       this.round = 1;        // which puzzle this is
@@ -81,7 +90,43 @@ export class World {
       this.layOut();
       this.startTurn();
     }
+    this.me = this.local;
   }
+
+  // ---- whose turn it is to be `me` ----
+  // Do something on behalf of one player.
+  as(player, run) {
+    const was = this.me;
+    this.me = player;
+    try { return run(player); } finally { this.me = was; }
+  }
+  // Everyone still in the game; and of those, everyone on their feet.
+  get crew() { return this.players.filter((p) => !p.gone); }
+  get living() { return this.players.filter((p) => !p.gone && !p.down); }
+  // Stands in where it has to be somebody, but no one in particular.
+  get lead() { return this.living[0] || this.players[0]; }
+  each(run) { for (const p of this.crew) this.as(p, run); }
+  nearest({ x, y }) {
+    const far = ({ goblin: g }) => Math.max(Math.abs(g.x - x), Math.abs(g.y - y));
+    return this.living.reduce((best, p) => (far(p) < far(best) ? p : best), this.lead);
+  }
+  someoneAt(x, y) { return this.living.some(({ goblin: g }) => g.x === x && g.y === y); }
+  // Whoever is on, or passing over, any of these tiles.
+  struck(tiles) {
+    return this.living.filter((p) => {
+      const at = this.as(p, () => this.goblinPos());
+      return tiles.some((t) => Math.round(at.x) === t.x && Math.round(at.y) === t.y);
+    });
+  }
+  // Hurts all of those. Returns whether there were any.
+  smack(tiles, cost, source, fling) {
+    const hit = this.struck(tiles);
+    for (const p of hit) this.as(p, () => this.hurt(cost, source, fling));
+    return hit.length > 0;
+  }
+  // Who gets the credit for a chain, and whose bomb this is.
+  credit(chain) { return chain.by || this.lead; }
+  thrower(bomb) { return bomb.by || this.lead; }
 
   // Set out the map and the goblin; a new field if there is one to draw.
   // through: the side of the gate the goblin is coming from, within a round.
@@ -97,7 +142,6 @@ export class World {
     this.scene = null;       // the goblin on its way between areas
     this.river = new Map();  // key -> { x, y, bridge, out, open }
     this.traps = [];
-    this.trow = null;        // { x, y, path, t, coin } while Trow Tonic lasts
     this.h = this.map.length;
     this.w = this.map[0].length;
     if (this.map.some((row) => row.length !== this.w)) throw new Error('Map rows differ in length');
@@ -122,19 +166,32 @@ export class World {
     for (const h of this.drawn.huts || []) this.build(h);
     this.pendingThrow = this.queued = null;
     this.fires = [];         // burning tiles: { x, y, left }
-    this.recharging = [];
-    this.charging = 0;
-    if (this.puzzle) this.unlocked = T.THROWABLE.filter((id) => this.drawn.supply[id]);
-    this.ammo = Object.fromEntries(this.unlocked.map((id) => [id, this.capacity(id)]));
-    if (!this.unlocked.includes(this.selected)) [this.selected] = this.unlocked;
-    this.goblin = {
-      x: start[0], y: start[1], fromX: start[0], fromY: start[1],
-      mode: 'idle', t: 0, duration: 1, safe: false, face: [0, 1],
-      held: false, chilled: false,          // by a trap, for this turn
-      snared: false, frosted: false,        // for the next one
-      dazed: false,                         // chilled by glitter, not by a trap
-      sheep: 0,                             // turns left as one, courtesy of Grizzleghast
-    };
+    const spots = this.spotsBy(start);
+    this.each((p) => {
+      this.recharging = [];
+      this.charging = 0;
+      this.trow = null;      // { x, y, path, t, coin } while Trow Tonic lasts
+      if (this.puzzle) this.unlocked = T.THROWABLE.filter((id) => this.drawn.supply[id]);
+      this.ammo = Object.fromEntries(this.unlocked.map((id) => [id, this.capacity(id)]));
+      if (!this.unlocked.includes(this.selected)) [this.selected] = this.unlocked;
+      p.place(...(spots.shift() || start));
+    });
+  }
+
+  // Where everyone starts: the first on the spot itself, the others as near as they can get.
+  spotsBy(start) {
+    const spots = [start];
+    const seen = new Set([key(...start)]);
+    for (const [x, y] of spots) {
+      if (spots.length >= this.players.length) break;
+      for (const [i, j] of DIRS) {
+        const at = [x + i, y + j];
+        if (seen.has(key(...at)) || !this.canEnter(...at) || this.bombAt(...at) || this.river.has(key(...at))) continue;
+        seen.add(key(...at));
+        spots.push(at);
+      }
+    }
+    return spots;
   }
 
   // ---- puzzles ----
@@ -190,18 +247,21 @@ export class World {
     this.emit('kaput');
   }
   // Blown up, not just out of bombs.
-  get dead() { return this.over && this.failed !== 'empty'; }
+  get dead() { return this.me.down || (this.over && this.failed !== 'empty'); }
 
   // ---- rounds and the shop ----
   startRound() {
     this.round++;
     this.phase = 'play';
-    this.unlocked = T.THROWABLE.filter((id) => id === 'gob' || this.bought.includes(id));
-    this.bought = [];
-    this.blessed = this.knack.miracle;
+    this.each((p) => {
+      this.unlocked = T.THROWABLE.filter((id) => id === 'gob' || this.bought.includes(id));
+      this.bought = [];
+      this.blessed = this.knack.miracle;
+      p.ready = false;
+    });
     this.layOut();
     this.emit('round', { round: this.round });
-    if (this.mode === 'rush' && this.round > 1) this.heal(RUSH.heal);
+    if (this.mode === 'rush' && this.round > 1) this.each(() => this.heal(RUSH.heal));
     this.foes.startRound(this.round);
     this.startTurn();
   }
@@ -212,6 +272,7 @@ export class World {
     this.lastArea = false;
     this.endTimer = T.AREA_END;
     this.swept = false;
+    this.revive();
     this.emit('areaWon', { wave: this.puzzle ? this.round : this.foes.waveInRound });
   }
 
@@ -221,9 +282,22 @@ export class World {
     this.endTimer = T.ROUND_END;
     this.swept = false;
     this.quickBonus = this.foes.inWaves ? this.foes.quickBonus() : 0;
-    this.gold += this.quickBonus;
+    this.each(() => { this.gold += this.quickBonus; });
     this.foes.retreat();
+    this.revive();
     this.emit('roundWon', { round: this.round });
+  }
+
+  // Whoever was knocked out is back on their feet once the fight is over.
+  revive() {
+    for (const p of this.crew.filter((q) => q.down)) {
+      const { goblin: g } = p;
+      const spot = this.canEnter(g.x, g.y) ? g : this.dryLand(g.x, g.y) || g;
+      p.place(spot.x, spot.y);
+      p.down = false;
+      p.hearts = T.REVIVED;
+      this.as(p, () => this.emit('revived'));
+    }
   }
 
   // Too late for anything to be of use this round.
@@ -240,11 +314,12 @@ export class World {
       for (const c of this.coins) this.takeCoins(c);
       this.coins = [];
     } else if (this.swept && this.chests.length) {
-      this.openChest(this.chests[0]);
+      const [chest] = this.chests;
+      this.as(this.nearest(chest), () => this.openChest(chest));
     } else if (this.swept && this.bottles.length) {
       const b = this.bottles.shift();
-      if (!b.asked) this.pickUp(b);
-    } else if (this.swept && this.endTimer <= 0 && this.goblin.mode === 'idle') {
+      if (!b.asked) this.as(this.nearest(b), () => this.pickUp(b));
+    } else if (this.swept && this.endTimer <= 0 && this.landed) {
       if (this.gate) this.leave(); else this.openShop();
     }
   }
@@ -252,7 +327,7 @@ export class World {
   openShop() {
     this.phase = 'shop';
     this.scene = null;
-    this.stock();
+    this.each(() => this.stock());
     this.queued = this.pendingThrow = null;
     this.emit('shop');
   }
@@ -272,7 +347,7 @@ export class World {
     const routes = this.routes([g.x, g.y]);
     let best = null;
     for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
-      const far = Math.hypot(x - ox, y - oy);
+      const far = dist(x - ox, y - oy);
       if (far < 2 || far > 3.2 || (!this.canEnter(x, y) && (x !== g.x || y !== g.y))) continue;
       const cost = routes.get(key(x, y)).cost + (this.clearThrow(ox, oy, { x, y }) ? 0 : 100);
       if (!best || cost < best.cost) best = { x, y, cost };
@@ -311,9 +386,8 @@ export class World {
   }
 
   // Run along the path; true once there.
-  run(dt) {
+  run(dt, s = this.scene) {
     const g = this.goblin;
-    const s = this.scene;
     if (g.mode === 'run') {
       if ((g.t += dt) < g.duration) return false;
       Object.assign(g, { mode: 'idle', fromX: g.x, fromY: g.y, t: 0 });
@@ -358,10 +432,19 @@ export class World {
       for (let n = 1; n <= T.EXIT.beyond; n++) s.path.push(this.gateway(n));
       this.pace();
       s.left = s.path.length * s.each;
+      // The others are right behind.
+      s.others = this.living.filter((p) => p !== this.me).map((p) => {
+        const path = this.pathTo(this.routes([p.goblin.x, p.goblin.y]), this.gateway(0));
+        for (let n = 1; n <= T.EXIT.beyond; n++) path.push(this.gateway(n));
+        const each = Math.min(T.EXIT.step, T.EXIT.longest / path.length);
+        s.left = Math.max(s.left, path.length * each);
+        return { p, path, each };
+      });
       go('out');
     } else if (s.step === 'out') {
       s.left -= dt;
-      if (!this.run(dt)) return;
+      const there = [this.run(dt), ...s.others.map((o) => this.as(o.p, () => this.run(dt, o)))];
+      if (!there.every(Boolean)) return;
       if (this.lastArea) this.openShop(); else this.nextArea();
     }
   }
@@ -372,19 +455,18 @@ export class World {
     if (this.puzzle) this.round++;
     this.layOut(side);
     this.phase = 'entering';
-    const g = this.goblin;
     const out = side === 'right' ? [0, 2.5] : [2.5, 0];
-    Object.assign(g, { mode: 'run', t: 0, duration: T.EXIT.enter, fromX: g.x + out[0], fromY: g.y + out[1], face: out.map((v) => -Math.sign(v)) });
+    for (const { goblin: g } of this.crew) Object.assign(g, { mode: 'run', t: 0, duration: T.EXIT.enter, fromX: g.x + out[0], fromY: g.y + out[1], face: out.map((v) => -Math.sign(v)) });
     this.scene = { step: 'enter', t: 0 };
     this.emit('area');
     if (!this.puzzle) this.foes.enterArea();
   }
 
   updateEntering(dt) {
-    const g = this.goblin;
     this.scene.t += dt;
-    if ((g.t += dt) < g.duration) return;
-    Object.assign(g, { mode: 'idle', fromX: g.x, fromY: g.y, t: 0 });
+    for (const { goblin: g } of this.crew) g.t += dt;
+    if (this.goblin.t < this.goblin.duration) return;
+    for (const { goblin: g } of this.crew) Object.assign(g, { mode: 'idle', fromX: g.x, fromY: g.y, t: 0 });
     this.scene = null;
     this.phase = 'play';
     if (this.puzzle) this.setPuzzle(); else this.startTurn();
@@ -408,6 +490,7 @@ export class World {
   buy(id) {
     const offer = this.offers.find((o) => o.id === id);
     if (this.phase !== 'shop' || !offer || offer.sold || this.gold < offer.price) return false;
+    if (this.tell({ kind: 'buy', id })) return true;
     this.gold -= offer.price;
     offer.sold = true;
     if (offer.kind === 'drink') this.drink({ type: id });
@@ -415,7 +498,7 @@ export class World {
     return true;
   }
 
-  nextRound() { if (this.phase === 'shop') this.startRound(); }
+  nextRound() { if (this.phase === 'shop' && !this.tell({ kind: 'next' })) this.startRound(); }
 
   // ---- drinks ----
   drinking(id) { return this.drinks[id] > 0; }
@@ -475,6 +558,7 @@ export class World {
     const active = Object.keys(this.drinks);
     if (active.length < this.knack.drinks || this.drinking(bottle.type)) { this.drink(bottle); return true; }
     this.offer = { bottle, lost: active[0] };
+    this.ask();
     this.queued = this.pendingThrow = null;
     this.emit('offer', this.offer);
     return false;
@@ -483,7 +567,7 @@ export class World {
   // A bottle turned down stays where it is, and isn't offered again until the
   // goblin has stepped away from it.
   answer(yes) {
-    if (!this.offer) return;
+    if (!this.offer || this.tell({ kind: 'answer', yes })) return;
     const { bottle } = this.offer;
     this.offer = null;
     if (yes) {
@@ -512,7 +596,8 @@ export class World {
     this.emit('drink', { bottle, lost, party: this.party && !had });
   }
 
-  emit(type, data = {}) { this.events.push({ type, ...data }); }
+  // seat: whose goblin it happened to, or whose doing it was.
+  emit(type, data = {}) { this.events.push(this.coop ? { type, seat: this.me.seat, ...data } : { type, ...data }); }
   drain() { const e = this.events; this.events = []; return e; }
 
   place(kind, type, x, y) {
@@ -526,13 +611,14 @@ export class World {
     }
   }
 
-  // Ice spikes shoot up on every free tile, but never wall the goblin in.
+  // Ice spikes shoot up on every free tile, but never wall a goblin in.
   freeze(tiles) {
-    const g = this.goblin;
-    const ways = DIRS.map(([dx, dy]) => ({ x: g.x + dx, y: g.y + dy })).filter((t) => this.canEnter(t.x, t.y));
     const free = tiles.filter((t) => this.isEmpty(t.x, t.y));
     const shut = (t) => free.some((f) => f.x === t.x && f.y === t.y);
-    if (ways.length && ways.every(shut)) free.splice(free.findIndex((f) => f.x === ways[0].x && f.y === ways[0].y), 1);
+    for (const { goblin: g } of this.living) {
+      const ways = DIRS.map(([dx, dy]) => ({ x: g.x + dx, y: g.y + dy })).filter((t) => this.canEnter(t.x, t.y));
+      if (ways.length && ways.every(shut)) free.splice(free.findIndex((f) => f.x === ways[0].x && f.y === ways[0].y), 1);
+    }
     for (const t of free) this.place('obstacle', 'spikes', t.x, t.y);
     return free;
   }
@@ -598,6 +684,7 @@ export class World {
     // An explosive won somewhere else in the meantime is worth gold instead.
     for (const i of chest.items) if (i.kind === 'unlock' && !this.locked.includes(i.id)) Object.assign(i, { kind: 'gold', amount: T.CHEST_GOLD(1, 0) });
     this.loot = chest;
+    this.ask();
     this.queued = this.pendingThrow = null;
     this.emit('opened', { chest, prize: null });
   }
@@ -636,6 +723,7 @@ export class World {
     const chest = this.loot;
     const item = chest?.items[n];
     if (!item || !this.wanted(item)) return false;
+    if (this.tell({ kind: 'take', n })) return true;
     item.taken = true;
     const { kind, id, amount } = item;
     const { x, y } = chest;
@@ -653,12 +741,12 @@ export class World {
     return true;
   }
 
-  takeAll() { const n = this.loot?.items.length || 0; for (let i = 0; i < n; i++) this.take(i); this.leaveChest(); }
+  takeAll() { if (this.tell({ kind: 'takeAll' })) return; const n = this.loot?.items.length || 0; for (let i = 0; i < n; i++) this.take(i); this.leaveChest(); }
 
   // What you don't take stays in the chest, until the round is over.
   leaveChest() {
     const chest = this.loot;
-    if (!chest) return;
+    if (!chest || this.tell({ kind: 'leaveChest' })) return;
     this.loot = null;
     chest.asked = true;
     if (this.phase === 'play' && chest.items.some((i) => !i.taken)) return;
@@ -688,7 +776,7 @@ export class World {
   canLand(type, x, y) {
     if (!this.inBounds(x, y) || this.wet(x, y) || this.obstacleAt(x, y) || this.bombAt(x, y)
       || this.targetAt(x, y) || this.foes.at(x, y)) return false;
-    return !EXPLOSIVES[type].solid || !(this.goblin.x === x && this.goblin.y === y);
+    return !EXPLOSIVES[type].solid || !this.someoneAt(x, y);
   }
 
   // Whether a throw from the goblin gets to a tile: nothing standing on any tile
@@ -713,7 +801,7 @@ export class World {
     const list = [];
     for (let y = g.y - R; y <= g.y + R; y++) {
       for (let x = g.x - R; x <= g.x + R; x++) {
-        const far = Math.hypot(x - g.x, y - g.y);
+        const far = dist(x - g.x, y - g.y);
         if (far <= R && this.canLand(type, x, y) && this.clearThrow(x, y)) list.push({ x, y, far });
       }
     }
@@ -730,7 +818,7 @@ export class World {
   // Turns "the player points here" into a legal throw, or null.
   aim(type, tx, ty) {
     if (type === 'power') {
-      const near = this.powerTargets().map((t) => ({ t, far: Math.hypot(t.x - tx, t.y - ty) })).sort((a, b) => a.far - b.far)[0];
+      const near = this.powerTargets().map((t) => ({ t, far: dist(t.x - tx, t.y - ty) })).sort((a, b) => a.far - b.far)[0];
       return near && near.far < 1.5 ? { type, x: near.t.x, y: near.t.y, dir: null } : null;
     }
     const g = this.goblin;
@@ -747,7 +835,7 @@ export class World {
     let best = null;
     for (const { x, y, far } of this.inReach(type)) {
       if (!far && (dx || dy)) continue;
-      const score = Math.hypot(x - tx, y - ty) - far * 0.001;     // ties go to the safer side
+      const score = dist(x - tx, y - ty) - far * 0.001;     // ties go to the safer side
       if (!best || score < best.score) best = { x, y, score };
     }
     return best && { type, x: best.x, y: best.y, dir: null };
@@ -764,17 +852,18 @@ export class World {
   }
 
   // foe: the boss that threw it. Each side's brew is its own.
-  reachOf(type, foe = null) { return EXPLOSIVES[type].reach + ((foe ? foe.brews.boom : this.drinking('boom')) ? 1 : 0) - (foe && BOSSES[foe.who].smaller?.[type] || 0); }
-  blastOf(b) { return this.blast(b.type, b.x, b.y, b.dir, b.foe); }
+  // by: the player who threw it, if not the one playing.
+  reachOf(type, foe = null, by = this.me) { return EXPLOSIVES[type].reach + ((foe ? foe.brews.boom : by.drinks.boom > 0) ? 1 : 0) - (foe && BOSSES[foe.who].smaller?.[type] || 0); }
+  blastOf(b) { return this.blast(b.type, b.x, b.y, b.dir, b.foe, this.thrower(b)); }
 
   // Every tile a blast covers, and what it does to obstacles in the way.
-  blast(type, x, y, dir, foe = null) {
+  blast(type, x, y, dir, foe = null, by = this.me) {
     if (type === 'power') {
       const bomb = this.knack.power === 'remote' && this.bombAt(x, y);
       return bomb ? this.blastOf(bomb) : [{ x, y, dist: 0 }];
     }
     const def = EXPLOSIVES[type];
-    const reach = this.reachOf(type, foe);
+    const reach = this.reachOf(type, foe, by);
     const tiles = [];
     const visit = (tx, ty, dist) => {
       if (!this.inBounds(tx, ty)) return false;
@@ -800,8 +889,8 @@ export class World {
   // What the ability could be used on just now: enemies, or the goblin's own bombs.
   powerTargets() {
     const g = this.goblin;
-    if (this.knack.power === 'sheep') return this.foes.list.filter((e) => this.foes.canPolymorph(e) && Math.hypot(e.x - g.x, e.y - g.y) <= this.power.range);
-    if (this.knack.power === 'remote') return this.bombs.filter((b) => b.own && b.state === 'armed');
+    if (this.knack.power === 'sheep') return this.foes.list.filter((e) => this.foes.canPolymorph(e) && dist(e.x - g.x, e.y - g.y) <= this.power.range);
+    if (this.knack.power === 'remote') return this.bombs.filter((b) => b.own && b.state === 'armed' && this.thrower(b) === this.me);
     return [];
   }
 
@@ -819,6 +908,7 @@ export class World {
   // ---- player input ----
   // A direction, or null to stay put. Either one ends the turn.
   press(dir) {
+    if (this.coop) { if (this.myTurn) this.tell({ kind: 'move', dir, at: this.step }); return; }
     this.hurry = true;             // no waiting about for the goblin's antics
     if (!this.over && !this.waiting && this.phase === 'play') this.queued = { dir, wait: T.INPUT_BUFFER };
   }
@@ -826,7 +916,73 @@ export class World {
   // What there is to pick from, in hotbar order.
   get kit() { return this.power ? [...this.unlocked, 'power'] : this.unlocked; }
   select(type) { if (this.kit.includes(type)) this.selected = type; }
-  requestThrow(x, y) { if (!this.waiting) this.pendingThrow = { type: this.selected, x, y, wait: T.INPUT_BUFFER }; }
+  requestThrow(x, y) {
+    if (this.coop) {
+      if (!this.readyToThrow(this.selected) || !this.aim(this.selected, x, y)) this.emit('noThrow', { explosive: this.selected });
+      else this.tell({ kind: 'throw', type: this.selected, x, y, at: this.step });
+    } else if (!this.waiting) this.pendingThrow = { type: this.selected, x, y, wait: T.INPUT_BUFFER };
+  }
+
+  // ---- playing together ----
+  // Sends off something this player did, once, and returns true. Alone, or if it has
+  // just come back, returns false: go ahead and do it.
+  tell(act) {
+    if (!this.coop || this.acting) return false;
+    const { kind, id, n } = act;
+    const what = [kind, id, n].join();
+    if (this.sent.has(what)) return true;
+    this.sent.add(what);
+    this.send(ANSWERS.includes(kind) ? { ...act, q: this.questions } : act);
+    return true;
+  }
+  // From the relay: { seat, act }, or { t: 'gone', seat } for someone who has left.
+  hear(message) { this.inbox.push(message); }
+
+  // Everything waits for the player this is about.
+  ask() { this.asked = this.me; this.questions++; this.sent.clear(); }
+  get mine() { return !this.coop || this.asked === this.me; }
+
+  // The next thing in the inbox, now that everything is still. While somebody has a
+  // question to answer, what the others have done stays in there, in order.
+  playNext() {
+    const i = this.inbox.findIndex((m) => !this.waiting || m.t === 'gone' || (m.seat === this.asked.seat && ANSWERS.includes(m.act.kind)));
+    if (i < 0) return;
+    const [{ t, seat, act }] = this.inbox.splice(i, 1);
+    const p = this.crew.find((q) => q.seat === seat);
+    if (!p) return;
+    this.acting = true;
+    this.as(p, () => { if (t === 'gone') this.part(p); else this.play(act); });
+    this.acting = false;
+    if (p === this.local && act) this.sent.delete([act.kind, act.id, act.n].join());
+    if (this.phase === 'shop' && this.crew.length && this.crew.every((q) => q.ready)) this.as(this.lead, () => this.startRound());
+  }
+
+  play({ kind, dir, type, x, y, at, q, yes, n, id }) {
+    if (this.waiting) {
+      if (q !== this.questions) return;
+      if (kind === 'answer') this.answer(yes === true);
+      else if (kind === 'take') { if (Number.isInteger(n)) this.take(n); }
+      else if (kind === 'takeAll') this.takeAll();
+      else this.leaveChest();
+    } else if (this.phase === 'shop') {
+      if (kind === 'buy' && !this.me.ready && this.buy(id)) this.emit('bought', { id });
+      else if (kind === 'next') { this.me.ready = true; this.emit('ready'); }
+    } else if (at === this.step && this.myTurn) {
+      if (kind === 'throw' && Number.isInteger(x) && Number.isInteger(y)) this.throwNow(type, x, y);
+      else if (kind === 'move' && (dir === null || DIRS.some(([i, j]) => i === dir?.[0] && j === dir?.[1]))) this.act(dir);
+    }
+  }
+
+  // Someone has left for good.
+  part(p) {
+    p.gone = true;
+    if (this.asked === p) {
+      if (this.offer) this.answer(false);
+      this.leaveChest();
+    }
+    this.emit('left');
+    if (!this.living.length && !this.over) { this.over = true; this.emit('kaput'); }
+  }
 
   readyToThrow(type) {
     if (this.goblin.sheep) return false;
@@ -849,7 +1005,7 @@ export class World {
     if (def.shape === 'line') {
       g.face = shot.dir;
       this.emit('throw', { bomb: null, shot, from: pos });
-      this.detonate({ id: this.nextId++, type, x: g.x, y: g.y, dir: shot.dir, chain: null, own: true });
+      this.detonate({ id: this.nextId++, type, x: g.x, y: g.y, dir: shot.dir, chain: null, own: true, by: this.me });
       return true;
     }
     if (shot.x !== g.x || shot.y !== g.y) {
@@ -859,7 +1015,7 @@ export class World {
     }
     const bomb = {
       id: this.nextId++, type, x: shot.x, y: shot.y, state: 'flying', timer: T.FLIGHT_TIME, fuse: def.fuse,
-      fromX: pos.x, fromY: pos.y, chain: null, own: true,
+      fromX: pos.x, fromY: pos.y, chain: null, own: true, by: this.me,
     };
     this.bombs.push(bomb);
     this.emit('throw', { bomb, shot, from: pos });
@@ -867,10 +1023,12 @@ export class World {
   }
 
   // ---- explosions ----
-  newChain() {
+  // by: the player who set it off, if one did.
+  newChain(by = null) {
+    const who = by || this.lead;
     // sad: a heartbroken goblin sings it, so it starts one step up.
-    const chain = { id: this.nextChain++, count: 0, blasts: 0, pot: 0, pending: 0, flung: false, loot: [], strain: {}, sad: this.heartbroken };
-    this.heartbroken = false;
+    const chain = { id: this.nextChain++, by, count: 0, blasts: 0, pot: 0, pending: 0, flung: new Set(), loot: [], strain: {}, sad: who.heartbroken };
+    who.heartbroken = false;
     this.liveChains.add(chain);
     return chain;
   }
@@ -899,10 +1057,14 @@ export class World {
     this.bombs = this.bombs.filter((b) => b !== bomb);
     let chain = bomb.chain;
     if (!chain) {
-      chain = this.newChain();
+      chain = this.newChain(bomb.by);
     } else {
       chain.pending--;
     }
+    this.as(this.credit(chain), () => this.goOff(bomb, chain));
+  }
+
+  goOff(bomb, chain) {
     // Each link adds one to the multiplier, or two for a Beverage Goblin.
     chain.count += chain.blasts ? (this.party ? 2 : 1) : 1 + Number(chain.sad);
     chain.blasts++;
@@ -913,18 +1075,20 @@ export class World {
     for (const tile of tiles) this.hitTile(tile, bomb, chain);
     this.soak(chain);
     const { burns } = EXPLOSIVES[bomb.type];
-    const fire = burns ? burns + (bomb.own ? this.knack.burns : bomb.foe ? GOBLINS[bomb.foe.who].knack.burns - 2 : 0) : this.embers(bomb) ? 1 : 0;
-    if (fire) for (const t of tiles) if (this.obstacleAt(t.x, t.y)?.type !== 'wall') this.light(t.x, t.y, fire);
-    if (bomb.own && this.knack.glitter) {
-      for (const { x, y } of this.sprinkle(bomb, tiles)) if (this.foes.at(x, y) && this.random() < this.knack.glitter) this.foes.dazzle(x, y, this.knack.dazeTurns);
+    const fire = burns ? burns + (bomb.own ? this.thrower(bomb).knack.burns : bomb.foe ? GOBLINS[bomb.foe.who].knack.burns - 2 : 0) : this.embers(bomb) ? 1 : 0;
+    if (fire) for (const t of tiles) if (this.obstacleAt(t.x, t.y)?.type !== 'wall') this.light(t.x, t.y, fire, bomb.own ? this.thrower(bomb) : null);
+    const { knack } = this.thrower(bomb);
+    if (bomb.own && knack.glitter) {
+      for (const { x, y } of this.sprinkle(bomb, tiles)) if (this.foes.at(x, y) && this.random() < knack.glitter) this.foes.dazzle(x, y, knack.dazeTurns);
     }
     if (bomb.foe) this.foes.mind.after(bomb, tiles);
     if (chain.pending === 0) this.finishChain(chain);
   }
 
   // Plumbbob's bombs now and then leave a fire behind.
-  embers({ own, foe, type }) {
-    const chance = own ? this.knack.embers : foe ? GOBLINS[foe.who].knack.embers : 0;
+  embers(bomb) {
+    const { own, foe, type } = bomb;
+    const chance = own ? this.thrower(bomb).knack.embers : foe ? GOBLINS[foe.who].knack.embers : 0;
     return !!chance && EXPLOSIVES[type].power > 0 && this.random() < chance;
   }
 
@@ -939,11 +1103,11 @@ export class World {
     return [...all.values()];
   }
 
-  light(x, y, left) {
+  light(x, y, left, by = null) {
     if (this.wet(x, y) || (this.icy && this.river.has(key(x, y)))) return;
     const lit = this.fires.find((f) => f.x === x && f.y === y);
     if (lit) { lit.left = Math.max(lit.left, left); return; }
-    this.fires.push({ x, y, left });
+    this.fires.push({ x, y, left, ...(by && { by }) });
   }
 
   // What a blast does to a river: ice gives way to anything, a bridge only to
@@ -968,8 +1132,8 @@ export class World {
   dryLand(x, y) {
     let best = null;
     for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) {
-      if (!this.canEnter(i, j) || this.river.has(key(i, j)) || (this.goblin.x === i && this.goblin.y === j)) continue;
-      const far = Math.hypot(i - x, j - y);
+      if (!this.canEnter(i, j) || this.river.has(key(i, j)) || this.someoneAt(i, j)) continue;
+      const far = dist(i - x, j - y);
       if (!best || far < best.far) best = { x: i, y: j, far };
     }
     return best;
@@ -985,12 +1149,13 @@ export class World {
       const dry = this.wet(o.x, o.y) && this.dryLand(o.x, o.y);
       if (dry) { o.x = dry.x; o.y = dry.y; }
     }
-    const g = this.goblin;
-    const dry = this.wet(g.x, g.y) && this.dryLand(g.x, g.y);
-    if (!dry) return;
-    const pos = this.goblinPos();
-    this.emit('splash', { x: g.x, y: g.y });
-    Object.assign(g, { fromX: pos.x, fromY: pos.y, x: dry.x, y: dry.y, mode: 'fling', t: 0, duration: T.FLING_TIME });
+    this.each(({ goblin: g }) => {
+      const dry = this.wet(g.x, g.y) && this.dryLand(g.x, g.y);
+      if (!dry) return;
+      const pos = this.goblinPos();
+      this.emit('splash', { x: g.x, y: g.y });
+      Object.assign(g, { fromX: pos.x, fromY: pos.y, x: dry.x, y: dry.y, mode: 'fling', t: 0, duration: T.FLING_TIME });
+    });
   }
 
   // A trap goes off under the goblin.
@@ -1008,21 +1173,29 @@ export class World {
   // Fire hurts whatever stands in it, eats wood and sets off explosives.
   burn() {
     if (!this.fires.length) return;
-    const chain = this.newChain();
     this.blow++;
-    for (const f of this.fires) {
-      const obstacle = this.obstacleAt(f.x, f.y);
-      const tile = { x: f.x, y: f.y, dist: 0, obstacle, breaks: !!obstacle && obstacle.toughness <= FLAMES.power };
-      this.hitTile(tile, { type: 'fire', x: f.x, y: f.y }, chain, FLAMES);
-      f.left--;
-    }
-    this.soak(chain);
+    // Playing together, everyone's fires make a chain of their own.
+    const all = [...this.fires];
+    const chains = [...new Set(all.map((f) => (this.coop ? f.by : null)))].map((by) => {
+      const chain = this.newChain(by);
+      for (const f of all) {
+        if (this.coop && f.by !== by) continue;
+        const obstacle = this.obstacleAt(f.x, f.y);
+        const tile = { x: f.x, y: f.y, dist: 0, obstacle, breaks: !!obstacle && obstacle.toughness <= FLAMES.power };
+        this.hitTile(tile, { type: 'fire', x: f.x, y: f.y, by: f.by }, chain, FLAMES);
+        f.left--;
+      }
+      this.soak(chain);
+      return chain;
+    });
     this.fires = this.fires.filter((f) => f.left > 0);
     this.emit('burn');
-    if (!chain.pending && !chain.pot) { this.liveChains.delete(chain); this.heartbroken ||= chain.sad; return; }
-    chain.blasts = 1;
-    chain.count = 1 + Number(chain.sad);
-    if (!chain.pending) this.finishChain(chain);
+    for (const chain of chains) {
+      if (!chain.pending && !chain.pot) { this.liveChains.delete(chain); this.credit(chain).heartbroken ||= chain.sad; continue; }
+      chain.blasts = 1;
+      chain.count = 1 + Number(chain.sad);
+      if (!chain.pending) this.finishChain(chain);
+    }
   }
 
   hitTile({ x, y, dist, obstacle, breaks }, source, chain, def = EXPLOSIVES[source.type]) {
@@ -1053,7 +1226,7 @@ export class World {
       }
       this.emit(breaks ? 'obstacleBroken' : 'obstacleCracked', { obstacle, dist });
     }
-    if (def.dazzle) this.foes.dazzle(x, y, def.dazzle + (source.own ? this.knack.dazzle : 0));
+    if (def.dazzle) this.foes.dazzle(x, y, def.dazzle + (source.own ? this.thrower(source).knack.dazzle : 0));
     else this.foes.blasted(x, y, def.power, source, chain, def.steady);
     const target = def.power && this.targetAt(x, y);
     if (target) {
@@ -1071,19 +1244,26 @@ export class World {
         this.setOff(b, chain, T.CHAIN_DELAY + dist * T.SPREAD_DELAY);
       }
     }
-    const pos = this.goblinPos();
-    if (def.power && Math.round(pos.x) === x && Math.round(pos.y) === y && !chain.flung && (source.foe || !this.drinking('stout'))) {
+    if (!def.power) return;
+    for (const p of this.struck([{ x, y }])) this.as(p, () => {
+      if (chain.flung.has(p) || this.spared(source, chain) || (!source.foe && this.drinking('stout'))) return;
       // Shrugged off, the rest of the chain can't hurt it either. Fire still can.
       if (!def.steady && this.knack.shrug && !this.goblin.safe && this.phase === 'play' && !this.over && this.random() < this.knack.shrug) {
-        chain.flung = true;
+        chain.flung.add(p);
         this.emit('shrug');
-      } else chain.flung = this.hurt(1, source, def.steady ? 1 : T.FLING_TILES);
-    }
+      } else if (this.hurt(1, source, def.steady ? 1 : T.FLING_TILES)) chain.flung.add(p);
+    });
+  }
+
+  // Without friendly fire, nothing a teammate threw or set off does any harm.
+  spared(source, chain) {
+    const mate = (p) => !!p && p !== this.me;
+    return !this.friendly && !source.foe && (mate(source.by) || mate(chain.by));
   }
 
   // Costs hearts and knocks the goblin away from the source.
   hurt(cost, source, tiles) {
-    if (this.goblin.safe || this.over || this.phase !== 'play') return false;
+    if (this.goblin.safe || this.over || this.me.down || this.phase !== 'play') return false;
     this.fling(source, tiles);
     this.goblin.sheep = 0;           // a good knock breaks the spell
     if (this.puzzle) this.fail('blast');
@@ -1093,7 +1273,11 @@ export class World {
     this.hearts = Math.max(0, this.hearts - cost);
     this.heartbroken = this.knack.heartbreak;
     this.emit('hurt', { cost, saved });
-    if (!this.hearts) {
+    if (!this.hearts && this.coop) {
+      this.me.down = true;
+      this.emit('downed');
+    }
+    if (!this.hearts && !(this.coop && this.living.length)) {
       this.queued = this.pendingThrow = null;
       this.over = true;
       this.emit('kaput');
@@ -1124,7 +1308,8 @@ export class World {
     this.emit('fling', { dir });
   }
 
-  finishChain(chain) {
+  finishChain(chain) { this.as(this.credit(chain), () => this.payOut(chain)); }
+  payOut(chain) {
     this.liveChains.delete(chain);
     // Longer chains knock out more gold: +10% a step, up to double.
     for (const c of chain.loot) {
@@ -1155,12 +1340,18 @@ export class World {
   takeCoins(coin) {
     const amount = coin.amount * (this.drinking('gold') ? 2 : 1);
     this.gold += amount;
+    // Nobody has to race a teammate for it: everyone gets as much.
+    for (const p of this.living) if (p !== this.me) p.gold += coin.amount * (p.drinks.gold > 0 ? 2 : 1);
     this.emit('coins', { coin, amount });
   }
 
   // Pick up whatever the goblin is standing on or flying over.
   collect() {
     if (this.over) return;
+    for (const o of [...this.chests, ...this.bottles]) if (!this.struck([o]).length) o.asked = false;
+    for (const p of this.living) this.as(p, () => this.gather());
+  }
+  gather() {
     const pos = this.goblinPos();
     const here = (o) => Math.round(pos.x) === o.x && Math.round(pos.y) === o.y;
     this.coins = this.coins.filter((c) => {
@@ -1175,11 +1366,10 @@ export class World {
       return false;
     });
     // Opened only once everything is still, never while flying past.
-    const chest = this.settled && this.phase === 'play' && this.chests.find(here);
-    for (const c of this.chests) if (!here(c)) c.asked = false;
+    const chest = this.settled && this.phase === 'play' && !this.waiting && this.chests.find(here);
     if (chest && !chest.asked) this.openChest(chest);
     this.bottles = this.bottles.filter((b) => {
-      if (!here(b)) { b.asked = false; return true; }
+      if (!here(b)) return true;
       if (b.asked || this.waiting) return true;
       // Ask only once everything is still.
       if (Object.keys(this.drinks).length >= this.knack.drinks && !this.drinking(b.type) && !this.settled) return true;
@@ -1190,8 +1380,9 @@ export class World {
   // ---- the treasure trow ----
   // It runs in its own time and never holds up a turn. Blasts and enemies
   // leave it alone.
-  fetch(dt) {
-    if (!this.drinking('trow') || this.over) { this.trow = null; return; }
+  fetch(dt) { this.each(() => this.sendTrow(dt)); }
+  sendTrow(dt) {
+    if (!this.drinking('trow') || this.over || this.me.down) { this.trow = null; return; }
     const g = this.goblin;
     const t = this.trow ||= { x: g.x, y: g.y, path: [], t: 0, coin: null };
     if (t.path.length) {
@@ -1254,13 +1445,16 @@ export class World {
   }
 
   // Nothing is still moving or exploding.
-  get settled() { return this.goblin.mode === 'idle' && !this.liveChains.size && this.foes.still; }
+  get landed() { return this.crew.every((p) => p.goblin.mode === 'idle'); }
+  get settled() { return this.landed && !this.liveChains.size && this.foes.still; }
   get waiting() { return !!(this.offer || this.loot); }        // for the player to answer a question
   get flying() { return this.bombs.some((b) => b.state === 'flying'); }
-  get myTurn() { return this.phase === 'play' && !this.over && this.stage === 'plan' && !this.waiting && this.settled && !this.decided; }
+  get myTurn() { return this.phase === 'play' && !this.over && this.stage === 'plan' && !this.waiting && this.settled && !this.decided && !this.me.done && !this.me.down; }
 
   // Time only plays animations. Turns move on when everything has settled.
-  update(dt) {
+  update(dt) { this.as(this.lead, () => this.tick(dt)); }
+  tick(dt) {
+    if (this.coop && !this.over && (this.phase === 'shop' || this.waiting)) this.playNext();
     if (this.phase === 'shop' || this.waiting) return;
     if (this.scene) {
       if (this.phase === 'leaving') this.updateLeaving(dt); else this.updateEntering(dt);
@@ -1268,6 +1462,8 @@ export class World {
       if (this.phase !== 'shop') this.fetch(dt);
       return;
     }
+    // Still from the start of a frame, so everything underfoot gets picked up first.
+    this.still = this.settled && this.stage === 'plan' && !this.flying;
     this.updateGoblin(dt);
     this.foes.animate(dt);
     this.collect();
@@ -1303,6 +1499,11 @@ export class World {
       else if (this.foes.cleared && !this.flying) this.endRound();
       else if (this.gate && this.foes.beaten && !this.flying) this.endArea();
       else if (q) this.act(q.dir);
+      else if (this.coop) {
+        if (this.living.every((p) => p.done)) this.stage = 'hop';
+        // Trows too: they run in their own time, which isn't the same on every computer.
+        else if (this.still && !this.flying && this.crew.every((p) => !p.trow?.path.length)) this.playNext();
+      }
       return;
     }
     if (this.flying) return;
@@ -1326,7 +1527,7 @@ export class World {
     const g = this.goblin;
     this.queued = null;
     if (dir && this.moves <= 0) { this.emit('stuck'); return; }
-    if (!dir) { this.stage = 'hop'; this.emit('stay'); return; }
+    if (!dir) { this.finish(); this.emit('stay'); return; }
     g.face = dir;
     const x = g.x + dir[0];
     const y = g.y + dir[1];
@@ -1336,30 +1537,34 @@ export class World {
     if (!free) return;             // a blocked move costs nothing
     g.x = x;
     g.y = y;
-    if (--this.moves <= 0) this.stage = 'hop';
+    if (--this.moves <= 0) this.finish();
   }
+  // Nothing more to do this turn. Playing together, that only counts once everyone is done.
+  finish() { if (this.coop) this.me.done = true; else this.stage = 'hop'; }
 
   endTurn() {
     this.turn++;
-    this.wearOff();
+    for (const p of this.living) this.as(p, () => this.wearOff());
     const lasts = (o) => --o.left > 0;
     this.coins = this.coins.filter(lasts);
     this.bottles = this.bottles.filter(lasts);
-    this.recharge();
-    if (this.charging) this.charging--;
-    if (this.goblin.sheep && !--this.goblin.sheep) this.emit('unwoolled');
+    this.each(() => {
+      this.recharge();
+      if (this.charging) this.charging--;
+      if (this.goblin.sheep && !--this.goblin.sheep) this.emit('unwoolled');
+    });
     for (const o of [...this.obstacles.values()]) if (o.type === 'spikes' && --o.left <= 0) this.melt(o);
     for (const r of [...this.regrowing]) {
       if (--r.wait > 0) continue;
       // Kegs turn up somewhere new; everything else grows back where it was.
       if (r.type === 'keg') {
-        const spot = this.foes.randomSpot((x, y) => this.foes.distance(x, y) >= 2 && !this.behindHut(x, y));
+        const spot = this.foes.randomSpot((x, y) => this.foes.gap(x, y) >= 2 && !this.behindHut(x, y));
         if (!spot) continue;
         [r.x, r.y] = spot;
       }
       if (!(r.hut?.cells || [[r.x, r.y]]).every((c) => this.isEmpty(...c))) continue;
       // Buildings give the goblin some room.
-      if (r.hut && r.hut.cells.some((c) => this.foes.distance(...c) < 2)) continue;
+      if (r.hut && r.hut.cells.some((c) => this.foes.gap(...c) < 2)) continue;
       this.regrowing.splice(this.regrowing.indexOf(r), 1);
       if (r.hut) this.build(r.hut); else this.place(r.kind, r.type, r.x, r.y);
       this.emit('regrow', { x: r.x, y: r.y });
@@ -1383,28 +1588,36 @@ export class World {
 
   startTurn() {
     this.stage = 'plan';
-    const g = this.goblin;
-    Object.assign(g, { safe: false, held: g.snared, chilled: g.frosted, snared: false, frosted: false });
-    if (!g.chilled) g.dazed = false;
-    this.throws = g.chilled || g.sheep ? 0 : this.throwsPerTurn;
-    this.moves = g.held ? 0 : this.movesPerTurn;
+    this.step++;
+    this.sent.clear();
+    this.each((p) => {
+      const g = this.goblin;
+      p.done = false;
+      Object.assign(g, { safe: false, held: g.snared, chilled: g.frosted, snared: false, frosted: false });
+      if (!g.chilled) g.dazed = false;
+      this.throws = g.chilled || g.sheep ? 0 : this.throwsPerTurn;
+      this.moves = g.held ? 0 : this.movesPerTurn;
+    });
     this.emit('turn', { turn: this.turn });
   }
 
   isEmpty(x, y) {
-    const g = this.goblin;
-    if ((g.x === x && g.y === y) || (Math.round(g.fromX) === x && Math.round(g.fromY) === y)) return false;
+    if (this.living.some(({ goblin: g }) => (g.x === x && g.y === y) || (Math.round(g.fromX) === x && Math.round(g.fromY) === y))) return false;
     return !this.river.has(key(x, y)) && !this.trapAt(x, y) && !this.obstacleAt(x, y) && !this.targetAt(x, y) && !this.bombAt(x, y)
       && !this.foes.at(x, y) && ![...this.coins, ...this.bottles, ...this.chests].some((c) => c.x === x && c.y === y);
   }
 
-  updateGoblin(dt) {
+  updateGoblin(dt) { this.each(() => this.moveGoblin(dt)); }
+  moveGoblin(dt) {
     const g = this.goblin;
     if (g.mode === 'idle' || (g.t += dt) < g.duration) return;
     const was = g.mode;
     Object.assign(g, { mode: 'idle', fromX: g.x, fromY: g.y, t: 0 });
     this.emit('landed', { was });
-    const trap = was !== 'bump' && !this.over && this.trapAt(g.x, g.y);
+    const trap = was !== 'bump' && !this.over && !this.me.down && this.trapAt(g.x, g.y);
     if (trap) this.spring(trap);
   }
 }
+
+// The world has these for whoever is `me`.
+for (const k of OWN) Object.defineProperty(World.prototype, k, { get() { return this.me[k]; }, set(v) { this.me[k] = v; } });

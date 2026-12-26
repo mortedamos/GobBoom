@@ -4,6 +4,7 @@ import * as T from '../data/tuning.js';
 import { COUNTERSPELL } from '../data/goblins.js';
 import { BOSS } from '../data/bosses.js';
 import { BossMind } from './boss.js';
+import { dist } from './world.js';
 
 const { ENEMIES } = T;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -99,7 +100,7 @@ export class Enemies {
     this.world.emit('boss', { enemy: met[0], all: met });
   }
   enter(who, crowd) {
-    const e = this.spawn('boss', ...(this.randomSpot((x, y) => this.distance(x, y) === 4 || this.distance(x, y) === 5) || this.randomSpot((x, y) => this.distance(x, y) >= 2)));
+    const e = this.spawn('boss', ...(this.randomSpot((x, y) => this.gap(x, y) === 4 || this.gap(x, y) === 5) || this.randomSpot((x, y) => this.gap(x, y) >= 2)));
     this.arrivals += 3;              // worth three of anyone else when time is counted
     this.mind.prepare(e, who, crowd);
     return e;
@@ -113,6 +114,8 @@ export class Enemies {
     const fixed = T.WAVES[this.wave - 1];
     this.queue = fixed ? [...fixed] : [];
     if (!fixed) for (let i = T.waveSize(this.world.round); i > 0; i--) this.queue.push(this.randomType(this.world.round));
+    // More goblins, more trouble.
+    for (let i = Math.round(this.queue.length * T.EXTRA.enemies * (this.world.crew.length - 1)); i > 0; i--) this.queue.push(this.randomType(this.world.round));
     this.world.emit('wave', { wave: this.waveInRound, of: this.wavesThisRound });
     this.sendIn();
   }
@@ -162,7 +165,7 @@ export class Enemies {
     const w = this.world;
     // As far from the goblin as a small field allows.
     for (const far of [6, 5, 4]) {
-      const spot = this.randomSpot((x, y) => (x < 2 || y < 2 || x >= w.w - 2 || y >= w.h - 2) && this.distance(x, y) >= far);
+      const spot = this.randomSpot((x, y) => (x < 2 || y < 2 || x >= w.w - 2 || y >= w.h - 2) && this.gap(x, y) >= far);
       if (spot) return spot;
     }
     return null;
@@ -176,7 +179,11 @@ export class Enemies {
   }
 
   // ---- seeing and walking ----
+  // Each enemy is after whoever is nearest when it makes up its mind: world.goblin, meanwhile.
   distance(x, y) { return Math.max(Math.abs(x - this.world.goblin.x), Math.abs(y - this.world.goblin.y)); }
+
+  // How far it is to anyone at all.
+  gap(x, y) { const { goblin: g } = this.world.nearest({ x, y }); return Math.max(Math.abs(x - g.x), Math.abs(y - g.y)); }
 
   // Direction to the goblin if it is in a straight line with nothing solid in
   // the way. Barrels don't count: enemies are rash enough to attack through them.
@@ -195,7 +202,7 @@ export class Enemies {
     return dir;
   }
 
-  canStep(x, y) { return this.world.canEnter(x, y) && !(this.world.goblin.x === x && this.world.goblin.y === y); }
+  canStep(x, y) { return this.world.canEnter(x, y) && !this.world.someoneAt(x, y); }
 
   // First step of the shortest walk to a tile that passes the test.
   stepToward(e, test) {
@@ -335,7 +342,7 @@ export class Enemies {
 
   // A wizard may give up its turn to turn a friend back.
   counterspell(e) {
-    const near = this.list.filter((o) => o.sheep && Math.hypot(o.x - e.x, o.y - e.y) <= COUNTERSPELL.range);
+    const near = this.list.filter((o) => o.sheep && dist(o.x - e.x, o.y - e.y) <= COUNTERSPELL.range);
     if (!near.length || this.world.random() >= COUNTERSPELL.chance) return false;
     this.restore(near[0], e);
     this.set(near[0], 'wait');
@@ -359,7 +366,7 @@ export class Enemies {
     for (const e of [...this.list].sort((a, b) => late(a) - late(b))) {
       if (e.sheep) { this.graze(e); continue; }
       if (e.turns > 0) continue;
-      if (e.state === 'arrive') { this.set(e, 'wait'); this.world.emit('arrived', { enemy: e }); } else this.think(e);
+      if (e.state === 'arrive') { this.set(e, 'wait'); this.world.emit('arrived', { enemy: e }); } else this.world.as(this.world.nearest(e), () => this.think(e));
     }
   }
 
@@ -454,18 +461,22 @@ export class Enemies {
     const g = w.goblin;
     const [dx, dy] = e.dir;
     const wide = [[0, 0], [dy, dx], [-dy, -dx]].map(([i, j]) => ({ x: g.x + i, y: g.y + j })).filter((t) => w.inBounds(t.x, t.y));
-    const out = DIRS.some(([i, j]) => w.canEnter(g.x + i, g.y + j) && !wide.some((t) => t.x === g.x + i && t.y === g.y + j));
-    return out ? wide : wide.slice(0, 1);
+    return this.fair(wide) ? wide : wide.slice(0, 1);
+  }
+
+  // Whether every goblin this would hit has somewhere to step out to.
+  fair(tiles) {
+    const hit = (x, y) => tiles.some((t) => t.x === x && t.y === y);
+    return this.world.living.every(({ goblin: g }) => !hit(g.x, g.y) || DIRS.some(([i, j]) => this.world.canEnter(g.x + i, g.y + j) && !hit(g.x + i, g.y + j)));
   }
 
   strikes(e, fling) {
     const w = this.world;
-    const p = w.goblinPos();
     const { cost, rest } = ENEMIES[e.type];
     const tiles = e.marks;
     e.marks = [];
     this.set(e, 'wait', rest);
-    if (tiles.some((t) => Math.round(p.x) === t.x && Math.round(p.y) === t.y)) w.hurt(cost, e, fling);
+    w.smack(tiles, cost, e, fling);
     return tiles;
   }
 
@@ -515,7 +526,10 @@ export class Enemies {
     const g = w.goblin;
     const marks = [{ x: g.x, y: g.y }];
     const ways = DIRS.map(([dx, dy]) => ({ x: g.x + dx, y: g.y + dy })).filter((t) => w.canEnter(t.x, t.y));
-    while (marks.length < arrows && ways.length > 1) marks.push(ways.splice(Math.floor(w.random() * ways.length), 1)[0]);
+    while (marks.length < arrows && ways.length > 1) {
+      const [way] = ways.splice(Math.floor(w.random() * ways.length), 1);
+      if (this.fair([...marks, way])) marks.push(way);
+    }
     return marks;
   }
 
@@ -591,11 +605,14 @@ export class Enemies {
     return danger;
   }
 
-  // Whether the goblin could get through its next turn unhurt.
+  // Whether everyone could get through their next turn unhurt.
   escape(extra = [], dazzles = false) {
     const w = this.world;
-    const g = w.goblin;
     const danger = this.doom(extra, dazzles);
+    return w.living.every(({ goblin }) => this.wayOut(goblin, danger));
+  }
+  wayOut(g, danger) {
+    const w = this.world;
     const ways = g.snared ? [] : DIRS.map(([dx, dy]) => [g.x + dx, g.y + dy]).filter(([i, j]) => w.canEnter(i, j));
     const safe = [[g.x, g.y], ...ways].some(([i, j]) => !danger.has(`${i},${j}`) && !w.trapAt(i, j));
     const boxedIn = !g.snared && !ways.length;
@@ -609,13 +626,14 @@ export class Enemies {
     this.world.emit('kick', { enemy: e, bomb });
   }
 
-  // Within two tiles of the goblin, but never on the last safe way out.
+  // Within two tiles of the goblin, but never on anyone's last safe way out.
   trapSpot() {
     const w = this.world;
-    const g = w.goblin;
-    const exits = DIRS.map(([dx, dy]) => [g.x + dx, g.y + dy]).filter(([x, y]) => w.canEnter(x, y) && !w.trapAt(x, y));
-    return this.randomSpot((x, y) => this.distance(x, y) <= 2
-      && !(exits.length <= 1 && exits.some(([a, b]) => a === x && b === y)));
+    const last = w.living.flatMap(({ goblin: g }) => {
+      const exits = DIRS.map(([dx, dy]) => [g.x + dx, g.y + dy]).filter(([x, y]) => w.canEnter(x, y) && !w.trapAt(x, y));
+      return exits.length > 1 ? [] : exits;
+    });
+    return this.randomSpot((x, y) => this.distance(x, y) <= 2 && !last.some(([a, b]) => a === x && b === y));
   }
 
   // Wizards catch the goblin at the edge of the blast, never the middle, and
@@ -624,8 +642,7 @@ export class Enemies {
     const w = this.world;
     const marks = [];
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if ((i || j) && w.inBounds(g.x + i, g.y + j)) marks.push({ x: g.x + i, y: g.y + j });
-    const fair = marks.filter((m) => DIRS.some(([dx, dy]) => w.canEnter(g.x + dx, g.y + dy)
-      && Math.max(Math.abs(g.x + dx - m.x), Math.abs(g.y + dy - m.y)) > 1));
+    const fair = marks.filter((m) => this.fair(this.square(m)));
     const from = fair.length ? fair : marks;
     return from[Math.floor(w.random() * from.length)];
   }
@@ -645,15 +662,14 @@ export class Enemies {
       w.emit('charge', { enemy: e });
       this.charge(e);
     } else if (e.type === 'dwarf') {
-      const p = w.goblinPos();
       const tiles = [];
       let hit = false;
       for (const t of this.lane(e)) {
         tiles.push(t);
-        if (Math.round(p.x) === t.x && Math.round(p.y) === t.y) { hit = true; break; }
+        if (w.struck([t]).length) { hit = true; break; }
       }
       w.emit('shot', { enemy: e, to: tiles[tiles.length - 1] || e });
-      if (hit) w.hurt(def.cost, e, 1);
+      if (hit) w.smack(tiles.slice(-1), def.cost, e, 1);
       else w.spark(tiles);
       this.set(e, 'wait', def.rest);
     } else {
@@ -665,10 +681,9 @@ export class Enemies {
   // Arrows come down.
   land(e) {
     const w = this.world;
-    const p = w.goblinPos();
     const tiles = e.marks;
     w.emit('arrows', { enemy: e, tiles });
-    if (tiles.some((t) => Math.round(p.x) === t.x && Math.round(p.y) === t.y)) w.hurt(ENEMIES[e.type].cost, e, 1);
+    w.smack(tiles, ENEMIES[e.type].cost, e, 1);
     w.spark(tiles, T.CHAIN_DELAY);
     e.marks = [];
     this.set(e, 'wait', ENEMIES[e.type].rest);
@@ -677,10 +692,9 @@ export class Enemies {
   burn(e) {
     const w = this.world;
     const tiles = this.square(e.mark);
-    const p = w.goblinPos();
     w.emit('fireball', { enemy: e, x: e.mark.x, y: e.mark.y, tiles });
     w.spark(tiles, T.CHAIN_DELAY);
-    if (tiles.some((t) => Math.round(p.x) === t.x && Math.round(p.y) === t.y)) w.hurt(ENEMIES.wizard.cost, e.mark, 1);
+    w.smack(tiles, ENEMIES.wizard.cost, e.mark, 1);
     e.blink = true;
     this.set(e, 'wait', ENEMIES.wizard.rest);
     for (const t of tiles) w.strike(t.x, t.y, 1, null);
@@ -689,16 +703,15 @@ export class Enemies {
 
   charge(e) {
     const w = this.world;
-    const g = w.goblin;
     while (e.t >= T.CHARGE_STEP) {
       e.t -= T.CHARGE_STEP;
       e.fromX = e.x;
       e.fromY = e.y;
       const x = e.x + e.dir[0];
       const y = e.y + e.dir[1];
-      const p = w.goblinPos();
-      if ((g.x === x && g.y === y) || (Math.round(p.x) === x && Math.round(p.y) === y)) {
-        w.hurt(ENEMIES.knight.cost, e, T.FLING_TILES);
+      const inTheWay = w.living.filter((p) => (p.goblin.x === x && p.goblin.y === y) || w.struck([{ x, y }]).includes(p));
+      if (inTheWay.length) {
+        for (const p of inTheWay) w.as(p, () => w.hurt(ENEMIES.knight.cost, e, T.FLING_TILES));
         this.set(e, 'stunned', T.STAGGER);
         return;
       }
@@ -718,7 +731,7 @@ export class Enemies {
 
   blink(e) {
     e.blink = false;
-    const spot = this.randomSpot((x, y) => this.distance(x, y) >= 4 && this.distance(x, y) <= 7);
+    const spot = this.randomSpot((x, y) => this.gap(x, y) >= 4 && this.gap(x, y) <= 7);
     const from = { x: e.x, y: e.y };
     if (spot) [e.x, e.y] = spot;
     this.set(e, 'wait');

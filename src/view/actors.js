@@ -84,7 +84,7 @@ export class Actors {
           v.root.position.set(X(mid.x), 0, X(mid.y));
         }
         v.root.userData.show();
-        v.root.userData.fade([world.goblin, ...world.coins, ...world.bottles, ...world.finds, ...world.chests, ...world.traps, ...world.bombs].some((t) => hides(o, t)), dt);
+        v.root.userData.fade([...world.crew.map((p) => p.goblin), ...world.coins, ...world.bottles, ...world.finds, ...world.chests, ...world.traps, ...world.bombs].some((t) => hides(o, t)), dt);
         this.pose(v, dt);
         v.root.rotation.z *= 0.35 / Math.max(o.w, o.h);
         continue;

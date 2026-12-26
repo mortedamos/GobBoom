@@ -3,6 +3,7 @@
 import * as T from '../data/tuning.js';
 import { GOBLINS } from '../data/goblins.js';
 import { BARRELS, BOSS, BOSSES, BOSS_HEALTH, BREW, COMMUNIONS, FILCH, FRENZY, HEX, MIRACLE, REACH, RUSH, SMITE } from '../data/bosses.js';
+import { dist } from './world.js';
 
 const { EXPLOSIVES } = T;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -14,10 +15,13 @@ export class BossMind {
     this.world = foes.world;
   }
 
+  // Everyone who isn't already here on your side.
+  others() { return Object.keys(BOSSES).filter((id) => !this.world.players.some((p) => p.who === id)); }
+
   // Who is next in Boss Rush: `size` at a time, until everyone has had a turn at that.
   line() {
-    const others = Object.keys(BOSSES).filter((id) => id !== this.world.who);
-    if (!this.waiting?.length) { this.size = Math.min(RUSH.most, (this.size || 0) + 1); this.waiting = [...others]; }
+    const others = this.others();
+    if (!this.waiting?.length) { this.size = Math.min(RUSH.most, others.length, (this.size || 0) + 1); this.waiting = [...others]; }
     const all = [];
     while (all.length < this.size) {
       // Too few left to make up the number: someone comes back for more.
@@ -30,8 +34,7 @@ export class BossMind {
   // Whoever you haven't met this run, and never yourself.
   choose() {
     const w = this.world;
-    const others = Object.keys(BOSSES).filter((id) => id !== w.who);
-    if (!this.toCome?.length) this.toCome = others;
+    if (!this.toCome?.length) this.toCome = this.others();
     const list = this.toCome.length > 1 ? this.toCome.filter((id) => id !== this.last) : this.toCome;
     this.last = list[Math.floor(w.random() * list.length)];
     this.toCome = this.toCome.filter((id) => id !== this.last);
@@ -41,7 +44,7 @@ export class BossMind {
   // crowd: how many of them there are.
   prepare(e, who, crowd = 1) {
     const { tough, trick } = BOSSES[who];
-    const health = Math.max(2, Math.round(BOSS_HEALTH(this.world.round, tough) * RUSH.tough(crowd)));
+    const health = Math.max(2, Math.round(BOSS_HEALTH(this.world.round, tough) * RUSH.tough(crowd) * (1 + T.EXTRA.health * (this.world.crew.length - 1))));
     Object.assign(e, {
       who, health, most: health, plan: null, reload: 1, trick: trick.first,
       loot: 0,          // the Captain: gold taken from you
@@ -55,7 +58,6 @@ export class BossMind {
 
   roll(chance) { return this.world.random() < chance; }
   pick(list) { return list[Math.floor(this.world.random() * list.length)]; }
-  onGoblin({ x, y }) { const p = this.world.goblinPos(); return Math.round(p.x) === x && Math.round(p.y) === y; }
 
   // ---- its turn ----
   think(e) {
@@ -126,7 +128,7 @@ export class BossMind {
     const R = def.range || T.THROW_RANGE;
     const spots = [];
     for (let y = e.y - R; y <= e.y + R; y++) for (let x = e.x - R; x <= e.x + R; x++) {
-      if (Math.hypot(x - e.x, y - e.y) > R || (x === g.x && y === g.y) || !w.canLand(type, x, y) || !w.clearThrow(x, y, e)) continue;
+      if (dist(x - e.x, y - e.y) > R || w.someoneAt(x, y) || !w.canLand(type, x, y) || !w.clearThrow(x, y, e)) continue;
       const tiles = w.blast(type, x, y, null, e);
       const covers = (i, j) => tiles.some((t) => t.x === i && t.y === j);
       // The Professor doesn't mind being in the middle of it.
@@ -216,7 +218,7 @@ export class BossMind {
   flit(e) {
     if (this.foes.distance(e.x, e.y) > 2) return false;
     const doom = this.foes.doom();
-    const spot = this.foes.randomSpot((x, y) => this.foes.distance(x, y) >= 4 && Math.hypot(x - e.x, y - e.y) <= 7 && !doom.has(key(x, y)));
+    const spot = this.foes.randomSpot((x, y) => this.foes.gap(x, y) >= 4 && dist(x - e.x, y - e.y) <= 7 && !doom.has(key(x, y)));
     if (!spot) return false;
     this.foes.set(e, 'move');
     Object.assign(e, { fromX: e.x, fromY: e.y, x: spot[0], y: spot[1], flit: true });
@@ -272,7 +274,7 @@ export class BossMind {
   // Get off that tile, or spend a while as a sheep.
   hex(e) {
     const g = this.world.goblin;
-    if (g.sheep || Math.hypot(g.x - e.x, g.y - e.y) > HEX.range) return false;
+    if (g.sheep || dist(g.x - e.x, g.y - e.y) > HEX.range) return false;
     return this.windUp(e, 'hex', [{ x: g.x, y: g.y }]);
   }
 
@@ -290,16 +292,16 @@ export class BossMind {
       if (there) w.detonate(bomb);
     } else if (plan === 'smite') {
       w.emit('smite', { enemy: e, tiles: marks });
-      if (marks.some((t) => this.onGoblin(t))) w.hurt(1, e, 1);
+      w.smack(marks, 1, e, 1);
       w.spark(marks, T.CHAIN_DELAY);
     } else if (plan === 'hex') {
       if (this.roll(HEX.backfire)) {
         w.emit('hex', { enemy: e, at: marks[0], kind: 'backfire' });
         this.foes.polymorph(e, { turns: HEX.clucks, backfire: 1 });
       } else {
-        const hit = this.onGoblin(marks[0]) && !w.goblin.safe;
-        if (hit) w.goblin.sheep = HEX.turns;
-        w.emit('hex', { enemy: e, at: marks[0], kind: hit ? 'hit' : 'miss' });
+        const hit = w.struck(marks).filter((p) => !p.goblin.safe);
+        for (const p of hit) p.goblin.sheep = HEX.turns;
+        w.as(hit[0] || w.me, () => w.emit('hex', { enemy: e, at: marks[0], kind: hit.length ? 'hit' : 'miss' }));
       }
     }
   }
@@ -309,11 +311,12 @@ export class BossMind {
     const w = this.world;
     const { who } = bomb.foe;
     const { knack } = GOBLINS[who];
-    const g = w.goblin;
-    const over = (list) => list.some((t) => this.onGoblin(t));
-    let dazed = !!EXPLOSIVES[bomb.type].dazzle && over(tiles);
-    if (knack.glitter && EXPLOSIVES[bomb.type].power) dazed ||= over(w.sprinkle(bomb, tiles)) && this.roll(knack.glitter);
-    if (dazed && w.phase === 'play' && !g.frosted && !g.chilled) { g.frosted = g.dazed = true; w.emit('goblinDazed'); }
+    const dazzled = EXPLOSIVES[bomb.type].dazzle ? w.struck(tiles) : [];
+    if (knack.glitter && EXPLOSIVES[bomb.type].power && !dazzled.length) dazzled.push(...w.struck(w.sprinkle(bomb, tiles)).filter(() => this.roll(knack.glitter)));
+    for (const p of dazzled) {
+      const g = p.goblin;
+      if (w.phase === 'play' && !g.frosted && !g.chilled) { g.frosted = g.dazed = true; w.as(p, () => w.emit('goblinDazed')); }
+    }
   }
 
   // ---- being hit ----

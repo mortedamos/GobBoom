@@ -158,6 +158,12 @@ export class Flair {
     for (const m of this.motes) Object.assign(m, { t: 0, life: R() * 1.2, size: 0 });
   }
 
+  // Whoever this was with has gone.
+  hide() {
+    this.reset(null);
+    for (const o of [this.glitter, this.aura, this.halo, this.cloud, this.gleam, ...this.notes.map((n) => n.m), ...this.lights]) o.visible = false;
+  }
+
   // Casting a spell always brings it on.
   surge(seconds = between(SURGE.length)) { this.surging = Math.max(this.surging, seconds); this.next = between(SURGE.rest); }
 

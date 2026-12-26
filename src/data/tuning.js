@@ -119,6 +119,8 @@ export const KEG_REGROW = 5;
 
 // ---- the fight ----
 export const HEARTS = 6;
+export const REVIVED = 2;            // hearts, for a teammate who was knocked out
+export const EXTRA = { enemies: 0.5, health: 0.6 };     // more of each for every goblin after the first
 export const FIGHT_SLOWDOWN = 2.5;   // things grow back this much slower than in practice
 // The Gob Bomb is always there. The rest are unlocked for one round at a time.
 export const FIRST_ROUND = ['barrel'];

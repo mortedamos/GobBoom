@@ -13,6 +13,7 @@
 <body data-mode="menu" class="splash">
   <canvas id="game"></canvas>
   <div id="floaters" aria-hidden="true"></div>
+  <div id="names"></div>
   <div id="speech" aria-hidden="true"></div>
   <header>
     <div>
@@ -128,7 +129,7 @@
         <fieldset><legend>Game mode</legend>
           <label><input type="radio" name="mode" value="coop" checked><span>Co-op</span></label>
           <label><input type="radio" name="mode" value="cooprush"><span>Co-op Boss Rush</span></label>
-          <label><input type="radio" name="mode" value="versus"><span>Vs.</span></label>
+          <label><input type="radio" name="mode" value="versus" disabled><span>Vs. (soon)</span></label>
         </fieldset>
         <label class="switch"><span>Friendly fire</span><input id="friendly" type="checkbox" role="switch" aria-describedby="firenote"><small id="firenote"></small></label>
         <button class="main">Start<small>Opens the game for friends to join</small></button>

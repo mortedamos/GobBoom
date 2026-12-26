@@ -1,0 +1,222 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { World, DIRS } from '../src/sim/world.js';
+import { makeField } from '../src/data/fields.js';
+import { HEARTS, REVIVED } from '../src/data/tuning.js';
+import { randomizer, of, hush } from './play.js';
+
+const GOBS = ['gobb', 'plumbbob', 'mumbleypeg', 'spooncroft', 'laurel', 'pilcrow', 'grizzleghast', 'rahrah', 'stabscotch'];
+const crewOf = (...who) => who.map((goblin, seat) => ({ seat, name: `P${seat}`, goblin }));
+
+// Two goblins alone on a bare field, whose actions come straight back to them.
+function pair({ friendly = false, who = ['gobb', 'gobb'] } = {}) {
+  const w = new World(Array(9).fill('.........').map((row, y) => (y === 4 ? '....G....' : row)), { mode: 'clear', random: randomizer(5).random, crew: crewOf(...who), friendly });
+  hush(w);
+  w.send = (act) => w.hear({ t: 'act', seat: w.local.seat, act: JSON.parse(JSON.stringify(act)) });
+  const [a, b] = w.players;
+  a.place(1, 1); b.place(7, 7);
+  const run = (n = 400) => { const e = []; for (let i = 0; i < n; i++) { w.update(1 / 60); e.push(...w.drain()); } return e; };
+  const act = (p, more) => { w.hear({ seat: p.seat, act: { at: w.step, ...more } }); return run(); };
+  const bomb = (p, x, y, type = 'gob') => w.bombs.push({ id: w.nextId++, type, x, y, state: 'armed', timer: Infinity, fuse: 1, chain: null, own: true, by: p });
+  return { w, a, b, run, act, bomb };
+}
+
+test('the turn goes on once everyone has moved or stayed', () => {
+  const { w, a, b, act } = pair();
+  const { step } = w;
+  act(a, { kind: 'move', dir: [1, 0] });
+  assert.equal(a.goblin.x, 2);
+  assert.equal(w.step, step);
+  assert.ok(a.done && !w.myTurn, 'one move each');
+  act(a, { kind: 'move', dir: [1, 0] });
+  assert.equal(a.goblin.x, 2, 'a second one is ignored');
+  act(b, { kind: 'move', dir: null });
+  assert.equal(w.step, step + 1);
+  assert.ok(w.myTurn);
+});
+
+test('what you do waits to come back before it happens', () => {
+  const { w, a, run } = pair();
+  const sent = [];
+  w.send = (act) => sent.push(act);
+  w.press([1, 0]);
+  w.press([0, 1]);
+  run(30);
+  assert.equal(sent.length, 1, 'sent once, however often it is pressed');
+  assert.equal(a.goblin.x, 1);
+  w.hear({ seat: 0, act: sent[0] });
+  run(60);
+  assert.equal(a.goblin.x, 2);
+});
+
+test('an action from an earlier turn is ignored', () => {
+  const { w, a, act } = pair();
+  act(a, { kind: 'move', dir: [1, 0], at: w.step - 1 });
+  assert.equal(a.goblin.x, 1);
+  assert.ok(!a.done);
+});
+
+for (const friendly of [false, true]) test(`with friendly fire ${friendly ? 'on' : 'off'}, a teammate's bomb ${friendly ? 'hurts' : 'does no harm'}`, () => {
+  const { w, a, b, act, bomb } = pair({ friendly });
+  bomb(a, 6, 7);
+  act(a, { kind: 'move', dir: null });
+  act(b, { kind: 'move', dir: null });
+  assert.equal(b.hearts, HEARTS - Number(friendly));
+  assert.equal(w.bombs.length, 0);
+});
+
+test('your own bomb hurts you either way, even if a teammate set it off', () => {
+  const own = pair();
+  own.bomb(own.b, 6, 7);
+  own.act(own.a, { kind: 'move', dir: null });
+  own.act(own.b, { kind: 'move', dir: null });
+  assert.equal(own.b.hearts, HEARTS - 1);
+});
+
+test('friendly fire off covers a whole chain that a teammate began', () => {
+  const { a, b, act, bomb, w } = pair();
+  // Ann's goes off first and sets off Bob's own.
+  bomb(a, 5, 7);
+  bomb(b, 6, 7);
+  w.bombs[1].fuse = null;
+  act(a, { kind: 'move', dir: null });
+  act(b, { kind: 'move', dir: null });
+  assert.equal(w.bombs.length, 0);
+  assert.equal(b.hearts, HEARTS);
+});
+
+test('someone knocked out sits out, and gets up when the fight is over', () => {
+  const { w, a, b, act, run } = pair({ friendly: true });
+  w.as(b, () => { b.hearts = 1; w.hurt(1, { x: 8, y: 8, foe: {} }, 1); });
+  const events = run();
+  assert.equal(of(events, 'downed')[0].seat, 1);
+  assert.ok(b.down && !w.over);
+  const { step } = w;
+  act(a, { kind: 'move', dir: null });
+  assert.equal(w.step, step + 1, 'nobody waits for them');
+  w.revive();
+  assert.ok(!b.down);
+  assert.equal(b.hearts, REVIVED);
+  for (const p of [a, b]) w.as(p, () => { p.hearts = 1; p.goblin.safe = false; w.hurt(1, { x: 8, y: 8, foe: {} }, 1); });
+  assert.ok(w.over, 'over once nobody is left standing');
+});
+
+test('gold is shared out to everyone', () => {
+  const { w, a, b, run } = pair();
+  w.coins.push({ id: w.nextId++, x: 1, y: 1, amount: 3, ready: true, left: 9 });
+  run(10);
+  assert.deepEqual([a.gold, b.gold], [3, 3]);
+});
+
+test('everyone waits while one of them answers, and only that one can', () => {
+  const { w, a, b, act, run } = pair();
+  w.as(b, () => { b.drinks = Object.fromEntries(['stout', 'boom', 'cider', 'mead', 'punch'].slice(0, b.knack.drinks).map((id) => [id, 5])); });
+  w.bottles.push({ id: w.nextId++, type: 'gold', x: 7, y: 7, left: 9 });
+  run(10);
+  assert.ok(w.offer && w.asked === b && !w.mine);
+  act(a, { kind: 'answer', yes: true, q: w.questions });
+  assert.ok(w.offer, 'not Ann\u2019s to answer');
+  act(a, { kind: 'move', dir: [1, 0] });
+  assert.equal(a.goblin.x, 1, 'her move waits');
+  act(b, { kind: 'answer', yes: true, q: w.questions });
+  assert.ok(!w.offer && b.drinks.gold);
+  assert.equal(a.goblin.x, 2);
+});
+
+test('the others play on when someone leaves', () => {
+  const { w, a, b, act, run } = pair();
+  act(a, { kind: 'move', dir: null });
+  const { step } = w;
+  w.hear({ t: 'gone', seat: 1 });
+  run();
+  assert.ok(b.gone);
+  assert.equal(w.step, step + 1);
+  act(a, { kind: 'move', dir: [1, 0] });
+  assert.equal(a.goblin.x, 2);
+});
+
+test('the next round waits until everyone is ready', () => {
+  const { w, a, b, act } = pair();
+  w.phase = 'shop';
+  act(a, { kind: 'next' });
+  assert.equal(w.phase, 'shop');
+  act(b, { kind: 'next' });
+  assert.equal(w.phase, 'play');
+});
+
+// ---- all the copies ----
+const LOCAL = new Set(['source', 'events', 'hurry', 't', 'wait', 'timer', 'endTimer', 'inbox', 'sent', 'local', 'me', 'selected', 'acting', 'still']);
+const stateOf = (w) => {
+  const seen = new Map();
+  return JSON.stringify(w, (k, v) => {
+    if (LOCAL.has(k) || v === w && k) return undefined;
+    if (v && typeof v === 'object') { if (seen.has(v)) return `#${seen.get(v)}`; seen.set(v, seen.size); }
+    return v instanceof Map || v instanceof Set ? [...v] : v;
+  });
+};
+
+// Every player has a copy of their own, and hears of things whenever the network feels like it.
+// Returns what each copy looked like before every action.
+export function party(seed, { mode = 'clear', turns = 60, tamper = null } = {}) {
+  const { random, pick } = randomizer(seed);
+  const size = 2 + (seed % 3);
+  const crew = crewOf(...Array.from({ length: size }, () => GOBS[pick(GOBS.length)]));
+  const log = [];
+  const leaves = seed % 4 === 0 ? 40 : Infinity;
+  const kinds = new Set();
+  const copies = crew.map(({ seat }) => {
+    const w = new World(makeField, { mode, random: randomizer(seed + 99).random, crew, local: seat, friendly: seed % 2 === 0 });
+    for (const p of w.players) p.hearts = 40;
+    w.send = (act) => log.push({ t: 'act', seat, act: JSON.parse(JSON.stringify(act)) });
+    const c = { w, seat, states: [], heard: 0 };
+    const { play, part } = w;
+    w.play = (act) => { c.states.push(`${act.kind} ${stateOf(w)}`); kinds.add(act.kind); play.call(w, act); };
+    w.part = (p) => { c.states.push(`gone ${stateOf(w)}`); kinds.add('gone'); part.call(w, p); };
+    return c;
+  });
+  tamper?.(copies);
+  // What a player at random might do.
+  const think = ({ w }) => {
+    if (w.over || w.local.gone) return;
+    if (w.offer) { if (w.mine) w.answer(random() < 0.5); return; }
+    if (w.loot) { if (w.mine) { if (random() < 0.5) w.take(pick(w.loot.items.length)); else if (random() < 0.5) w.takeAll(); else w.leaveChest(); } return; }
+    if (w.phase === 'shop') { if (random() < 0.7 && w.offers.length) w.buy(w.offers[pick(w.offers.length)].id); else w.nextRound(); return; }
+    if (!w.myTurn) return;
+    if (random() < 0.6) {
+      w.select(w.kit[pick(w.kit.length)]);
+      const spots = w.landings(w.selected);
+      if (spots.length) { const t = spots[pick(spots.length)]; w.requestThrow(t.x, t.y); return; }
+    }
+    w.press(random() < 0.15 ? null : DIRS[pick(4)]);
+  };
+  for (let tick = 0; tick < 60_000 && copies[0].w.step < turns && !copies.every((c) => c.w.over); tick++) {
+    for (const c of copies) {
+      if (c.heard < log.length && random() < 0.25) c.w.hear(structuredClone(log[c.heard++]));
+      c.w.update(1 / 60);
+      c.w.drain();
+      if (random() < 0.12) think(c);
+      if (c.seat === 1 && !c.left && c.w.step >= leaves) { c.left = true; log.push({ t: 'gone', seat: 1 }); }
+    }
+  }
+  return { copies, kinds, log };
+}
+export const same = ({ copies }) => {
+  const least = Math.min(...copies.map((c) => c.states.length));
+  for (let i = 0; i < least; i++) for (const c of copies) if (c.states[i] !== copies[0].states[i]) return { i, a: copies[0].states[i], b: c.states[i] };
+  return null;
+};
+
+test('every copy stays the same, whoever is playing at it and however late things arrive', () => {
+  const kinds = new Set();
+  for (let seed = 1; seed <= 12; seed++) {
+    const p = party(seed, { mode: seed % 3 ? 'clear' : 'rush' });
+    assert.equal(same(p), null, `seed ${seed}`);
+    assert.ok(p.copies[0].w.step > 30 || p.copies[0].w.over, `seed ${seed} got stuck at turn ${p.copies[0].w.step}: ${p.copies[0].w.phase}`);
+    for (const k of p.kinds) kinds.add(k);
+  }
+  for (const k of ['move', 'throw', 'gone']) assert.ok(kinds.has(k), k);
+});
+
+test('that would notice a copy going astray', () => {
+  assert.ok(same(party(2, { tamper: ([, c]) => { c.w.players[0].gold = 1; } })));
+});

@@ -30,6 +30,8 @@ import { Hud } from './view/hud.js';
 import { lineFor, nickname } from './view/words.js';
 import { Picker } from './view/picker.js';
 import { Lobby } from './view/lobby.js';
+import { Mates } from './view/mates.js';
+import { seeded } from './net/relay.js';
 import { Splash } from './view/splash.js';
 import { Credits } from './view/credits.js';
 import { Sound } from './view/sound.js';
@@ -50,9 +52,13 @@ const stage = new Stage($('#game'), world);
 const fx = new Effects(stage);
 const actors = new Actors(stage, fx, { fire: art.trap_fire, ice: art.trap_frost });
 const aim = new AimView(stage);
-const goblin = new GoblinView(stage, { gobb: art.goblin, ...Object.fromEntries(PLAYABLE.map((id) => [id, art[`goblin_${id}`]])) },
+const newGoblin = () => new GoblinView(stage, { gobb: art.goblin, ...Object.fromEntries(PLAYABLE.map((id) => [id, art[`goblin_${id}`]])) },
   Object.fromEntries(['gobb', ...PLAYABLE].map((id) => [id, art[`down_${id}`]])), art.laurel_wing, art.sheep);
-goblin.onDead = (x, y, z, size) => { fx.skulls.burst(x, y, z, size); sound.poof(); };
+const mourn = (x, y, z, size) => { fx.skulls.burst(x, y, z, size); sound.poof(); };
+const mine = newGoblin();
+mine.onDead = mourn;
+// Whichever goblin things are happening to just now. Nearly always mine.
+let goblin = mine;
 const flair = new Flair(stage, fx, goblin);
 const confetti = new Confetti(stage);
 const foes = new EnemyViews(stage, fx, Object.fromEntries([...SKINS, ...PLAYABLE.map((id) => `goblin_${id}`)].map((n) => [n, art[n]])),
@@ -62,6 +68,11 @@ const gate = new Gate(stage);
 const weather = new Weather(stage);
 const wildlife = new Wildlife(stage, { deer: art.deer, stag: art.stag, rabbit: art.rabbit });
 const trow = new TrowView(stage, fx, art.trow);
+const mates = new Mates(stage, () => {
+  const g = newGoblin();
+  g.onDead = mourn;
+  return { goblin: g, flair: new Flair(stage, fx, g), trow: new TrowView(stage, fx, art.trow) };
+});
 // Everything that depends on the field, rebuilt for each one.
 function dress() {
   foes.dismiss();
@@ -82,7 +93,7 @@ const hud = new Hud(stage, modelIcons({ ...sold, ...drinkMakers, coins: makeCoin
 
 const picker = new Picker(hud, (mode) => begin(mode), () => sound.select());
 
-new Lobby(hud, picker, () => sound.select());
+const lobby = new Lobby(hud, picker, () => sound.select(), (game) => together(game));
 
 new Credits(() => sound.select());
 // The title's own explosions, kept to the field so that nothing scorches thin air.
@@ -140,7 +151,8 @@ function choose(id) {
 function say(kind, { pressing = false, chance = 1 } = {}) {
   const line = lineFor(world.who, kind);
   if (!playing || !line || (quiet > 0 && !pressing) || Math.random() > chance) return;
-  hud.say(line, () => [goblin.pos.x, goblin.pos.y + 1.25 * goblin.big, goblin.pos.z]);
+  const g = goblin;
+  hud.say(line, () => [g.pos.x, g.pos.y + 1.25 * g.big, g.pos.z]);
   quiet = 5;
 }
 // The boss answers back. It waits its turn like anyone else.
@@ -162,7 +174,7 @@ function take(n) { if (world.loot?.items[n] && !world.take(n)) sound.nope(); }
 window.addEventListener('keydown', (e) => {
   if (!playing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (!touch.on && /^[-_+=0]$/.test(e.key)) { zoom(e.key === '0' ? 0 : /[+=]/.test(e.key) ? ZOOM.key : 1 / ZOOM.key); return; }
-  if (world.loot) {
+  if (world.loot && world.mine) {
     if (e.repeat) return;
     if (/^Digit[1-3]$/.test(e.code)) take(e.code[5] - 1);
     else if (e.code === 'KeyE') world.takeAll();
@@ -170,7 +182,7 @@ window.addEventListener('keydown', (e) => {
     else if (KEYS[e.code]) e.preventDefault();
     return;
   }
-  if (world.offer) {
+  if (world.offer && world.mine) {
     if (e.code === 'KeyE' || e.code === 'KeyQ' || e.code === 'Escape') world.answer(e.code === 'KeyE');
     else if (e.code === 'Space' || KEYS[e.code]) e.preventDefault();
     return;
@@ -192,7 +204,7 @@ canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') t
 canvas.addEventListener('pointerleave', () => { pointer = null; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
-  world.hurry = true;
+  if (!world.coop) world.hurry = true;
   if (!playing || e.button !== 0 || e.pointerType === 'touch') return;
   track(e);
   const t = stage.pick(...pointer);
@@ -253,13 +265,38 @@ $('#reset').addEventListener('click', (e) => {
   if (playing && world.puzzle) retry(); else if (playing) begin(world.mode);
 });
 function begin(mode) {
+  lobby.hangUp();
   const wanted = $('[name=terrain]').value || null;      // null: a new one each round
   const source = {
     practice: BACKDROP,
     rush: tour(wanted),
     puzzle: (random, last, terrain, through, number) => makePuzzle(random, number, last, wanted, through),
   }[mode] || ((random, last, terrain, through) => makeField(random, last, terrain || wanted, through));
-  world = new World(source, { mode, goblin: picker.chosen });
+  enter(new World(source, { mode, goblin: picker.chosen }));
+}
+// Everyone has pressed Start. Returns what to do with each message from the relay.
+function together({ start: { seed, mode, friendly, terrain, players }, seat, send }) {
+  const crew = players.map((p) => ({ ...p, goblin: Object.hasOwn(GOBLINS, p.goblin) ? p.goblin : 'gobb' }));
+  const kind = mode === 'cooprush' ? 'rush' : 'clear';
+  const source = kind === 'rush' ? tour(terrain || null) : (random, last, now, through) => makeField(random, last, now || terrain || null, through);
+  const w = new World(source, { mode: kind, random: seeded(seed), crew, local: seat, friendly });
+  w.send = send;
+  sound.start();
+  enter(w);
+  return (m) => {
+    if (m.t === 'act' || m.t === 'gone') w.hear(m);
+    else if (m.t === 'lobby') mates.away = new Set(m.players.filter((p) => !p.here).map((p) => p.seat));
+    else if (m.t === 'away') hud.offline = true;
+    // Anything sent just as the line went dead may never have arrived.
+    else if (m.t === 'back') { hud.offline = false; w.sent.clear(); }
+    else if (m.t === 'lost' && !w.over) { menu(); lobby.open('Lost the connection to the game.'); }
+  };
+}
+function enter(next) {
+  world = next;
+  const { mode } = world;
+  mates.set(world);
+  lag = 0;
   goblin.become(GOBLINS[world.who]);
   if (world.knack.ballad) sound.readySolo();
   hud.hush();
@@ -272,7 +309,7 @@ function begin(mode) {
   later = [];
   runBest = 0;
   slow = freeze = 0;
-  hud.setMode(mode);
+  hud.setMode(mode, world.coop);
   playing = true;
   splash.close();
   $('#start').hidden = true;
@@ -302,7 +339,8 @@ for (const b of document.querySelectorAll('[data-play]')) {
 $('#goods').addEventListener('click', (e) => {
   const id = e.target.closest('[data-buy]')?.dataset.buy;
   if (!id) return;
-  if (world.buy(id)) sound.buy(); else sound.nope();
+  // Playing together, it is yours once it comes back: see react.bought.
+  if (!world.buy(id)) sound.nope(); else if (!world.coop) sound.buy();
   hud.updateShop(world);
 });
 for (const [q, yes] of [['#swapyes', true], ['#swapno', false]]) $(q).addEventListener('click', (e) => { e.currentTarget.blur(); world.answer(yes); });
@@ -313,6 +351,7 @@ $('#prizes').addEventListener('click', (e) => {
 $('#takeall').addEventListener('click', (e) => { e.currentTarget.blur(); world.takeAll(); });
 $('#leave').addEventListener('click', (e) => { e.currentTarget.blur(); world.leaveChest(); });
 $('#next').addEventListener('click', () => {
+  if (world.coop) { world.nextRound(); return; }
   $('#shop').hidden = true;
   document.activeElement?.blur();
   world.nextRound();
@@ -427,6 +466,7 @@ const react = {
   },
   fling() { goblin.onFling(); sound.fling(); },
   hurt({ cost, saved }) {
+    const me = goblin === mine;
     if (saved) {
       sound.choir();
       hud.announce('Divine intervention!');
@@ -435,8 +475,7 @@ const react = {
     } else if (world.hearts) say('hurt', { chance: 0.6 });
     sound.hurt();
     haptics.buzz(90, 50, 60);
-    hud.hurt();
-    stage.shake(0.35);
+    if (me) { hud.hurt(); stage.shake(0.35); }
     if (cost) hud.floater(`-${cost}`, goblin.pos.x, 1.2, goblin.pos.z, 0xff4256, 1.3);
   },
   kaput() {
@@ -452,7 +491,13 @@ const react = {
     };
     wait(ended.dead ? 1.6 : 1, show);
   },
+  downed() { sound.kaput(); hud.announce(goblin === mine ? 'Knocked out!' : `${world.me.name} is down!`); },
+  revived() { fx.ring(goblin.pos.x, goblin.pos.z, 1.4, 0xa8e05a, 0.7); sound.regrow(); },
+  left() { hud.announce(`${world.me.name} has left`); if (world.phase === 'shop') world.as(world.local, () => hud.updateShop(world)); },
+  bought() { if (goblin === mine) { sound.buy(); hud.updateShop(world); } },
+  ready() { world.as(world.local, () => hud.updateShop(world)); },
   round({ round }) {
+    if (world.coop) { $('#shop').hidden = true; document.activeElement?.blur(); sound.setSong(world.terrain); }
     fx.cleanGround();
     if (round > 1) dress();
     if (world.mode !== 'rush' && (round > 1 || world.mode === 'survival')) { hud.announce(`Round ${round}`); sound.horn(); }
@@ -638,11 +683,11 @@ const react = {
   },
   plunder({ x, y }) { hud.floater('Plunder!', stage.x(x), 1.9, stage.x(y), 0xffd23e, 1.1); say('knack', { chance: 0.35 }); },
   shrug() { hud.floater('Didn\u2019t feel a thing!', goblin.pos.x, 1.4, goblin.pos.z, 0xff9a3c, 0.9); goblin.laugh(); sound.laugh(); say('knack'); },
-  ballad() { flair.sing(sound.ballad()); hud.floater('Power ballad!', goblin.pos.x, 1.7, goblin.pos.z, 0x9fb4ff, 1.1); say('knack', { pressing: true }); },
+  ballad() { carried().sing(sound.ballad()); hud.floater('Power ballad!', goblin.pos.x, 1.7, goblin.pos.z, 0x9fb4ff, 1.1); say('knack', { pressing: true }); },
   power({ kind }) {
     goblin.onThrow();
     haptics.buzz(20);
-    if (kind === 'remote') { sound.click(); say('knack'); } else { sound.cast(); flair.surge(2.5); }
+    if (kind === 'remote') { sound.click(); say('knack'); } else { sound.cast(); carried().surge(2.5); }
   },
   polymorphed({ enemy }) {
     const [x, z] = [stage.x(enemy.x), stage.x(enemy.y)];
@@ -724,11 +769,31 @@ const react = {
   iceBroken({ x, y }) { sound.ice(); fx.splash(stage.x(x), stage.x(y), true, 9); },
   splash({ x, y }) { sound.splash(); fx.splash(stage.x(x), stage.x(y), false, 18); hud.floater('Splash!', stage.x(x), 1.4, stage.x(y), 0xa9d8ee, 1); },
   drown({ enemy, x, y }) { if (enemy.who) heckle(enemy, 'kaput', { pressing: true }); foes.sink(enemy); sound.splash(); fx.splash(stage.x(x), stage.x(y), false, 20); hud.floater('Glug!', stage.x(x), 1.4, stage.x(y), 0xa9d8ee, 1.1); },
-  fetched() { trow.grab(); },
+  fetched() { (mates.list.find((m) => m.goblin === goblin)?.trow || trow).grab(); },
   regrow({ x, y }) { sound.regrow(); fx.dust(stage.x(x), stage.x(y), 4); },
 };
 
+// The flair of whichever goblin it is.
+const carried = () => mates.list.find((m) => m.goblin === goblin)?.flair || flair;
+// What happens to one goblin, or is done by it. Everything else happens to everyone.
+const PERSONAL = new Set(['hop', 'bump', 'landed', 'throw', 'noThrow', 'fling', 'hurt', 'patter', 'drink', 'woreOff', 'heal', 'unwoolled', 'goblinDazed',
+  'shrug', 'stuck', 'pilfer', 'hex', 'power', 'polymorphed', 'ballad', 'plunder', 'fetched', 'trapSprung', 'chainEnd', 'found', 'downed', 'revived', 'left', 'bought', 'ready']);
+function happen(e) {
+  const mate = world.coop && PERSONAL.has(e.type) && e.seat !== world.local.seat && mates.of(e.seat);
+  if (!mate) { react[e.type]?.(e); return; }
+  // A phone only buzzes for its own goblin.
+  const { on } = haptics;
+  goblin = mate.goblin;
+  haptics.on = false;
+  world.as(mate.player, () => react[e.type]?.(e));
+  haptics.on = on;
+  goblin = mine;
+}
+
 // ---- the loop ----
+// Copies of a shared game must all take the same steps, however fast this screen is.
+const TICK = 1 / 60;
+let lag = 0;
 // Closes on the goblin as it runs out of one area, opens on it in the next.
 const iris = $('#iris');
 function showIris() {
@@ -750,14 +815,15 @@ function step(real) {
   quiet -= dt;
   const look = touch.on ? null : pointer;
   cursor = !playing || world.over || world.phase === 'shop' ? null : touch.on ? touch.aimed : look && stage.pick(...look);
-  if (playing) world.update(dt);
+  if (playing && world.coop) for (lag += dt; lag >= TICK; lag -= TICK) world.update(TICK);
+  else if (playing) world.update(dt);
   stage.follow = world.phase === 'leaving';
   if (playing && world.goblin !== greeted.goblin) {
     greeted = { goblin: world.goblin, turn: world.turn };
     goblin.hello();
     stage.open();
-  } else if (world.turn !== greeted.turn || world.queued || world.flying) stage.endIntro();
-  for (const e of world.drain()) react[e.type]?.(e);
+  } else if (world.turn !== greeted.turn || world.queued || world.local.done || world.flying) stage.endIntro();
+  for (const e of world.drain()) happen(e);
   const due = later.filter((l) => (l.t -= dt) <= 0);
   later = later.filter((l) => l.t > 0);
   for (const l of due) l.run();
@@ -770,6 +836,7 @@ function step(real) {
   goblin.calm = stage.calm;
   goblin.update(dt, world, time);
   flair.update(dt, world, time);
+  mates.update(dt, world, time, stage.calm);
   if (goblin.asleep && playing && (snore -= dt) <= 0) {
     snore = 1.5;
     hud.floater('z', goblin.pos.x + 0.3, 1, goblin.pos.z, 0xcfe0ff, 0.9);
@@ -806,5 +873,5 @@ stage.renderer.setAnimationLoop((now) => {
 });
 
 if (import.meta.env.DEV) {
-  window.gob = { actors, haptics, get world() { return world; }, step, stage, fx, sound, foes, wildlife, dress, begin, picker, splash, goblin, hud, say, stop: () => stage.renderer.setAnimationLoop(null) };
+  window.gob = { actors, mates, lobby, haptics, get world() { return world; }, step, stage, fx, sound, foes, wildlife, dress, begin, picker, splash, goblin, hud, say, stop: () => stage.renderer.setAnimationLoop(null) };
 }

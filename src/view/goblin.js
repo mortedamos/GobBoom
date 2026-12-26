@@ -14,7 +14,10 @@ const HANDS = [[15, 74], [21, 26], [96, 74]].map((at) => at.map((v) => v / 128))
 
 // The world shares the Kingdom Marches palette, so the art needs only a small
 // lift to stand out from the grass.
+const done = new Map();      // the same picture is wanted once for each player
 export function brighten(image, gain = 1.12) {
+  const kept = done.get(image)?.[gain];
+  if (kept) return kept;
   const c = document.createElement('canvas');
   c.width = image.width;
   c.height = image.height;
@@ -30,6 +33,7 @@ export function brighten(image, gain = 1.12) {
     d.data[i + 2] = lift(b);
   }
   g.putImageData(d, 0, 0);
+  done.set(image, { ...done.get(image), [gain]: c });
   return c;
 }
 
@@ -85,6 +89,7 @@ export class GoblinView {
     this.down = this.downs.gobb;
     this.crying = false;
     this.big = 1;
+    this.tint = 0xe0bc6a;    // of the ring at its feet
     this.hands = HANDS;
     const geo = new THREE.PlaneGeometry(SIZE, SIZE / Math.cos(PITCH));
     const mat = new THREE.MeshBasicMaterial({ map: this.map, transparent: true, alphaTest: 0.35 });
@@ -377,7 +382,7 @@ export class GoblinView {
       m.position.set((hx - 0.5) * size, (1 - hy - FOOT) * h - mid - 0.1, 0.08);
     }
     this.shadow.position.set(px, 0.02, pz);
-    this.ring.material.color.set(world.drinking('stout') ? 0xb58cf0 : 0xe0bc6a);
+    this.ring.material.color.set(world.drinking('stout') ? 0xb58cf0 : this.tint);
     this.ring.position.set(px, 0.045, pz);
     this.shadow.scale.setScalar(1 - Math.min(0.5, Math.max(0, lift) * 0.3));
   }

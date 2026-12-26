@@ -106,7 +106,7 @@ export class Hud {
     const { held, chilled, dazed, sheep } = world.goblin;
     const pick = touch.on && world.throws && armed && !chilled && !sheep;      // touch: first a bomb, then a tile
     const aiming = world.selected === 'power' && !world.charging && (!touch.on || touch.holding);
-    const prompt = !world.myTurn ? '' : aiming ? (world.powerTargets().length ? world.power.ask : world.knack.power === 'sheep' ? 'No enemy close enough to polymorph' : 'No bombs of yours to set off') : pick && touch.holding ? 'Tap a marked tile to throw' : pick ? `Pick a bomb, or ${held ? 'stay put' : step}`
+    const prompt = this.offline || !world.myTurn ? this.holdUp(world) : aiming ? (world.powerTargets().length ? world.power.ask : world.knack.power === 'sheep' ? 'No enemy close enough to polymorph' : 'No bombs of yours to set off') : pick && touch.holding ? 'Tap a marked tile to throw' : pick ? `Pick a bomb, or ${held ? 'stay put' : step}`
       : held ? `Snared! ${world.throws ? 'Throw if you like, then stay' : 'Stay'} put this turn`
       : sheep ? `Baa! Sheep can\u2019t throw: ${step}, or stay put` : chilled ? `${dazed ? 'Glitter in your eyes' : 'Frozen hands'}! No throwing: ${step}, or stay put` : world.throws && !armed ? `Nothing ready to throw: ${step}, or stay put`
       : world.puzzle && world.round === 1 && world.unlocked.every((id) => world.ammo[id] === world.capacity(id)) ? 'Destroy everything, but stay out of your own blasts'
@@ -121,9 +121,21 @@ export class Hud {
       this.prompt = prompt;
       if (prompt) $('#prompt span').textContent = prompt;
       $('#prompt').classList.toggle('busy', !prompt);
-      $('#stay').disabled = !prompt;
     }
+    if ($('#stay').disabled === world.myTurn) $('#stay').disabled = !world.myTurn;
     if (this.chainTimer > 0 && (this.chainTimer -= dt) <= 0) this.chain.className = '';
+  }
+
+  // Playing together: who everyone is waiting for.
+  holdUp(world) {
+    if (!world.coop || world.over || world.phase !== 'play') return '';
+    const { local } = world;
+    const names = (list) => new Intl.ListFormat('en', { type: 'conjunction' }).format(list.map((p) => p.name));
+    if (this.offline) return 'Lost the connection. Getting back in…';
+    if (world.waiting) return world.mine ? '' : `${world.asked.name} is making up their mind`;
+    if (local.down) return 'Knocked out! You\u2019ll be back up once this wave is over';
+    const others = world.living.filter((p) => !p.done && p !== local);
+    return local.done && world.stage === 'plan' && others.length ? `Waiting for ${names(others)}` : '';
   }
 
   updatePower(world, touch) {
@@ -187,7 +199,10 @@ export class Hud {
     this.chainTimer = 1.9;
   }
 
-  setMode(mode) {
+  setMode(mode, coop = false) {
+    $('#reset').hidden = coop;
+    this.offline = false;
+    this.lastLoot = this.lastOffer = undefined;
     document.body.dataset.mode = ['practice', 'puzzle'].includes(mode) ? mode : 'fight';
     $('#reset').textContent = mode === 'puzzle' ? 'Restart puzzle' : 'Restart';
     $('#shop').hidden = true;
@@ -240,7 +255,7 @@ export class Hud {
 
   // What was in the chest. Shown until you have taken what you want.
   updateLoot(world) {
-    const { loot } = world;
+    const loot = world.mine ? world.loot : null;
     if (loot !== this.lastLoot) {
       this.lastLoot = loot;
       $('#loot').hidden = !loot;
@@ -282,10 +297,11 @@ export class Hud {
 
   // Shown for as long as the world is waiting for an answer.
   updateSwap(world) {
-    if (world.offer === this.lastOffer) return;
-    this.lastOffer = world.offer;
-    $('#swap').hidden = !world.offer;
-    if (!world.offer) return;
+    const offer = world.mine ? world.offer : null;
+    if (offer === this.lastOffer) return;
+    this.lastOffer = offer;
+    $('#swap').hidden = !offer;
+    if (!offer) return;
     const { bottle: { type }, lost } = world.offer;
     const left = world.drinks[lost];
     [[type, `${DRINKS[type].blurb} \u00b7 ${world.knack.drinkTurns} turns`], [lost, `${DRINKS[lost].blurb} \u00b7 ${left} turn${left > 1 ? 's' : ''} left`]].forEach(([id, words], i) => {
@@ -316,18 +332,20 @@ export class Hud {
         <span class="deal"><i class="coin"></i>${price}</span><span class="own"></span></button>`;
     }).join('');
     $('#goods').classList.toggle('six', world.offers.length > 5);
-    $('#next').textContent = `Start ${world.mode === 'rush' ? 'fight' : 'round'} ${world.round + 1}`;
     $('#shop').hidden = false;
     this.updateShop(world);
   }
 
   updateShop(world) {
     $('#purse').textContent = num(world.gold);
+    const left = world.crew.filter((p) => !p.ready && p !== world.local).map((p) => p.name);
+    $('#next').disabled = world.local.ready;
+    $('#next').textContent = world.local.ready ? `Waiting for ${left.join(', ')}` : `${world.coop ? 'Ready for' : 'Start'} ${world.mode === 'rush' ? 'fight' : 'round'} ${world.round + 1}`;
     const active = Object.keys(world.drinks);
     const pushedOut = active.length >= world.knack.drinks ? DRINKS[active[0]].name : null;
     for (const b of document.querySelectorAll('[data-buy]')) {
       const { kind, id, price, sold } = world.offers.find((o) => o.id === b.dataset.buy);
-      b.disabled = sold || world.gold < price;
+      b.disabled = sold || world.gold < price || world.local.ready;
       b.classList.toggle('sold', sold);
       b.querySelector('.own').textContent = sold ? 'Yours!' : kind === 'drink'
         ? (pushedOut && !world.drinking(id) ? `Replaces ${pushedOut}` : `Lasts ${world.knack.drinkTurns} turns`) : `For round ${world.round + 1}`;
@@ -361,19 +379,22 @@ export class Hud {
   }
 
   gameOver(world, bestChain) {
-    const { mine, list } = this.record(world, bestChain);
+    // Scores made together don't go up against your own.
+    const { mine, list } = world.coop ? { mine: { score: world.score }, list: [] } : this.record(world, bestChain);
     const { puzzle } = world;
     $('#wept').src = `${import.meta.env.BASE_URL}art/down_${world.who}.png`;
     $('#over h2').textContent = !puzzle || world.dead ? 'Kaput!' : 'Out of bombs!';
     $('#why').textContent = !puzzle ? '' : world.dead ? 'You were caught in your own blast' : `${world.obstacles.size} left to destroy`;
     $('#again').textContent = puzzle ? 'Try again' : 'Fight again';
     $('#afresh').hidden = !puzzle;
+    $('#again').hidden = world.coop;
     const record = list[0] === mine && mine.score > 0;
     $('#result').innerHTML = `<b>${num(mine.score)}</b><span>${record ? 'New high score!' : MODES[world.mode].name}</span>
       <table><thead><tr><th>${MODES[world.mode].name}</th><th>${puzzle ? 'Solved' : world.mode === 'rush' ? 'Fight' : 'Round'}</th><th>Chain</th>${puzzle ? '' : '<th>Goblin</th>'}</tr></thead><tbody>
       ${list.map((s) => `<tr class="${s === mine ? 'mine' : ''}"><td>${num(Number(s.score) || 0)}</td><td>${Number(s.round) || 0}</td><td>×${Number(s.chain) || 0}</td>${puzzle ? '' : `<td>${(GOBLINS[s.goblin] || GOBLINS.gobb).name}</td>`}</tr>`).join('')}</tbody></table>`;
+    if (world.coop) $('#result').innerHTML = `<b>${num(world.score)}</b><span>Together, in ${world.mode === 'rush' ? 'fight' : 'round'} ${world.round}</span>`;
     $('#over').hidden = false;
-    $('#again').focus();
+    $(world.coop ? '#quit' : '#again').focus();
   }
 
   floater(text, x, y, z, tint, size = 1) {

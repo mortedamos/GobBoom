@@ -30,7 +30,7 @@ Every push to `main` is tested, built and published to https://mortedamos.github
 
 ## Multiplayer (in progress)
 
-You can't play together yet: the lobby works, up to everyone being ready, but the rules allow only one goblin. To try it, run the relay beside `npm run dev`, then open the game in two tabs and pick Multiplayer:
+Co-op and Co-op Boss Rush work, for 2 to 4 players. Vs. doesn't yet. To try it, run the relay beside `npm run dev`, then open the game in two tabs and pick Multiplayer:
 
     npm run relay
 
@@ -41,7 +41,11 @@ It listens on `ws://127.0.0.1:5185`, for this computer only. Players who give th
 - `server/profanity.js`: which names are too rude, for both the lobby and the relay
 - `server/Dockerfile` and `.github/workflows/relay.yml`: package the relay for Azure Container Apps
 - `src/view/lobby.js` and `src/net/relay.js`: the lobby, and the game's end of the connection. A published build shows Multiplayer only if it was built with `VITE_RELAY` set to the relay's `wss://` address
-- `test/relay.test.js`: includes two copies of the game that must stay identical
+- `src/sim/player.js`: what belongs to each player. `World` hands `hearts`, `goblin` and so on to whichever player is `me`; anything done on someone's behalf goes through `world.as(player, ...)`
+- `src/view/mates.js`: the other players' goblins and names
+- `test/relay.test.js` and `test/coop.test.js`: include copies of the game that must stay identical
+
+Every copy must work everything out alike, so the rules may not use `Math.random`, the time, or `world.local` (who is at this computer).
 
 ## Find your way around
 
