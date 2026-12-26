@@ -1,0 +1,212 @@
+// Multiplayer, before the game itself: the list of games, making or joining one,
+// and the room where everyone gathers.
+import { rude } from '../../server/profanity.js';
+import { PLAYABLE } from '../data/goblins.js';
+import { Link, RELAY, listGames } from '../net/relay.js';
+import { WORDS } from './words.js';
+
+const $ = (s) => document.querySelector(s);
+const NAME = 'gobboom.name';
+const EVERY = 20_000;        // ms between looks at the list
+const safe = (words) => String(words).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const MODES = { coop: 'Co-op', cooprush: 'Co-op Boss Rush', versus: 'Vs.' };
+const about = ({ mode, friendly }) => (mode === 'versus' ? MODES.versus : `${MODES[mode]} · Friendly fire ${friendly ? 'on' : 'off'}`);
+const PROPER = /^[\p{L}\p{M}\p{N} _.'!?-]+$/u;           // as in server/rooms.js
+const NO = {
+  bad: 'Something in there isn’t allowed.',
+  build: 'That game is on another version of GobBoom! Reload the page and try again.',
+  busy: 'The server is full of games. Try again later.',
+  full: 'That game is full.',
+  missing: 'That game has gone.',
+  name: 'Someone in there already has your name. Pick another.',
+  password: 'Wrong password.',
+  rude: 'Mind your language! Pick another name.',
+  started: 'That game has already started.',
+  taken: 'There’s already a game with that name.',
+  tries: 'Too many tries. Wait ten minutes.',
+  lost: 'Lost the connection to the server.',
+};
+
+export class Lobby {
+  // picker: knows which goblin was played last. onClick: a sound for buttons.
+  constructor(hud, picker, onClick) {
+    Object.assign(this, { hud, picker, link: null, pane: null, joining: null, timer: 0, looks: 0 });
+    $('#multi').hidden = !RELAY;
+    if (!RELAY) return;
+    $('#myname').value = hud.load(NAME) || '';
+    $('#mygoblin').innerHTML = PLAYABLE.map((id) => `<option value="${id}">${safe(WORDS[id].name)}</option>`).join('');
+    const on = (s, type, run) => $(s).addEventListener(type, run);
+    on('#multi', 'click', () => { onClick(); this.open(); });
+    on('#lobbyback', 'click', () => { onClick(); this.back(); });
+    on('#newgame', 'click', () => { onClick(); if (this.me()) this.show('new'); });
+    on('#games', 'click', (e) => {
+      const b = e.target.closest('[data-game]');
+      if (!b || !this.me()) return;
+      onClick();
+      this.joining = b.dataset.game;
+      this.show('join');
+    });
+    on('#newform', 'submit', (e) => { e.preventDefault(); this.make(); });
+    on('#joinform', 'submit', (e) => {
+      e.preventDefault();
+      this.connect({ game: this.joining, password: $('#joinpass').value });
+    });
+    on('#newform', 'change', () => this.fire());
+    on('#ready', 'click', () => {
+      onClick();
+      this.link?.send({ t: 'ready', ready: !this.mine?.ready });
+    });
+    on('#lobby', 'input', () => this.say(''));
+    window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.pane) this.back(); });
+    this.fire();
+  }
+
+  open() {
+    $('#start').hidden = true;
+    $('#lobby').hidden = false;
+    $('#mygoblin').value = this.picker.chosen;
+    this.show('list');
+  }
+
+  // One step back, from wherever this is.
+  back() {
+    if (this.pane !== 'list') { this.hangUp(); this.show('list'); return; }
+    this.pane = null;
+    clearTimeout(this.timer);
+    $('#lobby').hidden = true;
+    $('#start').hidden = false;
+  }
+  hangUp() { this.link?.leave(); this.link = null; this.busy(false); }
+
+  show(pane, words = '') {
+    this.pane = pane;
+    for (const p of document.querySelectorAll('#lobby [data-pane]')) p.hidden = p.dataset.pane !== pane;
+    $('#lobbytitle').textContent = { list: 'Multiplayer', new: 'New game', join: `Join ${this.joining}`, room: this.game }[pane];
+    $('#lobbyback').textContent = pane === 'room' ? 'Leave game' : 'Back';
+    this.say(words);
+    clearTimeout(this.timer);
+    this.looks++;
+    for (const s of ['#newpass', '#joinpass']) if (pane !== 'room' && pane !== 'list') $(s).value = '';
+    if (pane === 'list') this.look();
+    // On a touch screen this would throw up the keyboard.
+    if (!document.body.classList.contains('touch')) $({ list: '#newgame', new: '#newname', join: '#joinpass', room: '#ready' }[pane]).focus();
+  }
+  say(words) { $('#lobbysay').textContent = words; }
+  busy(on) { for (const b of document.querySelectorAll('#lobby form button')) b.disabled = on; }
+
+  // ---- the list ----
+  async look() {
+    const look = ++this.looks;
+    const slow = setTimeout(() => { if (look === this.looks && !this.shown) this.fill('<p>Waking the server…</p>'); }, 2500);
+    if (!this.shown) this.fill('<p>Looking for games…</p>');
+    let html;
+    try {
+      const games = await listGames();
+      html = games.map((g) => `<button type="button" data-game="${safe(g.name)}" ${g.fits ? '' : 'disabled'}>
+        <strong>${safe(g.name)}</strong><span>${g.players}/${g.seats}</span><small>${g.fits ? about(g) : 'Another version of GobBoom!'}</small></button>`).join('')
+        || '<p>No games yet. Start one!</p>';
+      if (look === this.looks) this.shown = true;
+    } catch {
+      html = '<p>Can’t reach the multiplayer server. Trying again…</p>';
+      if (look === this.looks) this.shown = false;
+    }
+    clearTimeout(slow);
+    if (look !== this.looks || this.pane !== 'list') return;
+    this.fill(html);
+    this.timer = setTimeout(() => this.look(), EVERY);
+  }
+  // Left alone when nothing has changed; otherwise the same game keeps the focus.
+  fill(html) {
+    if (html === this.html) return;
+    this.html = html;
+    const held = document.activeElement?.dataset?.game;
+    $('#games').innerHTML = html;
+    if (held) [...document.querySelectorAll('#games button')].find((b) => b.dataset.game === held)?.focus();
+  }
+
+  // ---- making and joining ----
+  // What is wrong with a name, if anything.
+  wrong(name, what) {
+    if (!name) return `Give ${what} a name first.`;
+    if (!PROPER.test(name)) return 'Names can only have letters, numbers, spaces and _ . \' ! ? -';
+    return rude(name) ? NO.rude : '';
+  }
+  // Who is playing, or null if they still have to say.
+  me() {
+    const name = $('#myname').value.trim();
+    const wrong = this.wrong(name, 'yourself');
+    if (wrong) { this.say(wrong); $('#myname').focus(); return null; }
+    this.hud.save(NAME, name);
+    this.picker.choose($('#mygoblin').value);
+    return { name, goblin: this.picker.chosen };
+  }
+  // Rivals' bombs always hurt, so there is nothing to choose.
+  fire() {
+    const vs = $('#newform').elements.mode.value === 'versus';
+    const box = $('#friendly');
+    if (vs && !box.disabled) this.wanted = box.checked;
+    if (vs) box.checked = true; else if (box.disabled) box.checked = this.wanted;
+    box.disabled = vs;
+    $('#firenote').textContent = vs ? 'Always on in Vs.' : box.checked ? 'Your bombs, and whatever they set off, hurt your team' : 'Your bombs can’t hurt your team';
+  }
+  make() {
+    const game = $('#newname').value.trim();
+    const wrong = this.wrong(game, 'the game');
+    if (wrong) { this.say(wrong); $('#newname').focus(); return; }
+    this.connect({ game, password: $('#newpass').value, create: true, mode: $('#newform').elements.mode.value, friendly: $('#friendly').checked });
+  }
+  connect(hello) {
+    const me = this.me();
+    if (!me) return;
+    if (hello.password.length < 4) { this.say('The password needs at least 4 letters.'); return; }
+    this.hangUp();
+    this.busy(true);
+    this.say('Connecting…');
+    const link = new Link({ ...hello, ...me }, (m) => { if (link === this.link) this.hear(m); });
+    this.link = link;
+  }
+
+  // ---- from the relay ----
+  hear(m) {
+    if (m.t === 'joined') {
+      Object.assign(this, { game: m.game, seat: m.seat, started: false });
+      this.busy(false);
+      this.show('room');
+    } else if (m.t === 'lobby') this.room(m);
+    else if (m.t === 'start') {
+      // The rules only know one goblin so far, so this is as far as it goes.
+      this.started = true;
+      $('#ready').disabled = true;
+      $('#ready').textContent = 'Started';
+      this.say('Everyone’s in! Playing together isn’t built yet, so this is as far as it goes.');
+    } else if (m.t === 'no' || m.t === 'lost') {
+      const words = NO[m.why || 'lost'] || NO.bad;
+      if (this.pane === 'room' && m.t === 'no') { this.say(words); return; }
+      this.link = null;
+      this.busy(false);
+      if (this.pane === 'room' || m.why === 'missing') this.show('list', words); else this.say(words);
+    }
+  }
+
+  room({ players, host, mode, friendly }) {
+    this.mine = players.find((p) => p.seat === this.seat);
+    $('#roomabout').textContent = about({ mode, friendly });
+    $('#crew').innerHTML = [0, 1, 2, 3].map((seat) => {
+      const p = players.find((q) => q.seat === seat);
+      if (!p) return '<div class="free"><i></i><strong>Free</strong><small></small></div>';
+      const art = PLAYABLE.includes(p.goblin) ? `style="background-image:url(${import.meta.env.BASE_URL}art/goblin_${p.goblin}.png)"` : '';
+      const how = !p.here ? 'Away' : p.ready ? 'Ready' : seat === host ? 'Host' : 'Not ready';
+      return `<div class="${p.ready ? 'set' : ''}"><i ${art}></i><strong>${safe(p.name)}</strong><small>${how}</small></div>`;
+    }).join('');
+    if (this.started) return;
+    // The relay starts the game once everybody is ready. The host goes last.
+    const hosting = host === this.seat;
+    const others = players.filter((p) => p.seat !== host);
+    const all = others.length > 0 && others.every((p) => p.ready);
+    const button = $('#ready');
+    button.disabled = hosting && !all && !this.mine.ready;
+    button.textContent = hosting ? (this.mine.ready ? 'Wait, not yet' : 'Start') : this.mine.ready ? 'Not ready after all' : 'I’m ready';
+    this.say(!others.length ? 'Waiting for friends. Tell them the game’s name and password.'
+      : !all ? 'Waiting for everyone to be ready.' : hosting ? 'Everyone’s ready!' : 'Waiting for the host to start.');
+  }
+}

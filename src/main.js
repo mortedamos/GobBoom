@@ -29,6 +29,7 @@ import { Touch } from './view/touch.js';
 import { Hud } from './view/hud.js';
 import { lineFor, nickname } from './view/words.js';
 import { Picker } from './view/picker.js';
+import { Lobby } from './view/lobby.js';
 import { Splash } from './view/splash.js';
 import { Credits } from './view/credits.js';
 import { Sound } from './view/sound.js';
@@ -80,6 +81,8 @@ const drinkMakers = Object.fromEntries(Object.entries(makeDrink).map(([id, make]
 const hud = new Hud(stage, modelIcons({ ...sold, ...drinkMakers, coins: makeCoins }), (id) => choose(id));
 
 const picker = new Picker(hud, (mode) => begin(mode), () => sound.select());
+
+new Lobby(hud, picker, () => sound.select());
 
 new Credits(() => sound.select());
 // The title's own explosions, kept to the field so that nothing scorches thin air.

@@ -89,6 +89,7 @@
         <button class="main" data-play="survival">Last Goblin Standing<small>Survive 20 turns a round</small><em></em></button>
         <button class="main" data-play="rush">Boss Rush<small>Every goblin, one by one, then two by two…</small><em></em></button>
         <button class="main" data-play="puzzle">Puzzle<small>Destroy everything with the bombs you’re given</small><em></em></button>
+        <button id="multi" class="main" hidden>Multiplayer</button>
         <button id="startfull" class="full"><svg viewBox="0 0 24 24"><path class="out" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="in" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg><span>Full screen</span></button>
         <button id="how" class="bytouch" aria-expanded="false">How to play</button></div>
       <footer><small class="owner">© 2026 ArxNWorks</small><button id="showcredits">Credits</button><small class="build"></small></footer>
@@ -107,6 +108,42 @@
       <fieldset id="goblins" aria-label="Goblin"></fieldset>
       <div id="who" aria-live="polite"></div>
       <div class="row"><button id="pickback">Back</button><button id="pickgo" class="main"></button></div>
+    </div>
+  </div>
+  <div id="lobby" class="veil" hidden>
+    <div class="card" role="dialog" aria-labelledby="lobbytitle">
+      <h2 id="lobbytitle">Multiplayer</h2>
+      <div data-pane="list">
+        <div class="fields two">
+          <label><span>Your name</span><input id="myname" maxlength="16" autocomplete="off" spellcheck="false"></label>
+          <label><span>Your goblin</span><select id="mygoblin" autocomplete="off"></select></label>
+        </div>
+        <h3>Games to join</h3>
+        <div id="games"></div>
+        <button id="newgame" class="main">New game</button>
+      </div>
+      <form id="newform" data-pane="new" class="fields" autocomplete="off" hidden>
+        <label><span>Game name</span><input id="newname" maxlength="30" autocomplete="off" spellcheck="false"></label>
+        <label><span>Password</span><input id="newpass" type="password" maxlength="64" autocomplete="new-password" aria-describedby="passnote"><small id="passnote">For your friends to get in. Don’t reuse a real one</small></label>
+        <fieldset><legend>Game mode</legend>
+          <label><input type="radio" name="mode" value="coop" checked><span>Co-op</span></label>
+          <label><input type="radio" name="mode" value="cooprush"><span>Co-op Boss Rush</span></label>
+          <label><input type="radio" name="mode" value="versus"><span>Vs.</span></label>
+        </fieldset>
+        <label class="switch"><span>Friendly fire</span><input id="friendly" type="checkbox" role="switch" aria-describedby="firenote"><small id="firenote"></small></label>
+        <button class="main">Start<small>Opens the game for friends to join</small></button>
+      </form>
+      <form id="joinform" data-pane="join" class="fields" autocomplete="off" hidden>
+        <label><span>Password</span><input id="joinpass" type="password" maxlength="64" autocomplete="new-password"></label>
+        <button class="main">Join</button>
+      </form>
+      <div data-pane="room" hidden>
+        <p id="roomabout"></p>
+        <div id="crew"></div>
+        <button id="ready" class="main"></button>
+      </div>
+      <p id="lobbysay" role="status"></p>
+      <button id="lobbyback">Back</button>
     </div>
   </div>
   <div id="shop" class="veil" hidden>

@@ -26,7 +26,7 @@ export class Picker {
       if (!this.mode) return;
       const { mode } = this;
       this.close();
-      hud.save(SAVED, this.chosen);
+      this.choose(this.chosen);
       onPlay(mode);
     };
     $('#pickgo').addEventListener('click', play);
@@ -38,6 +38,9 @@ export class Picker {
       else if (e.code === 'Enter' && e.target.name === 'goblin') { e.preventDefault(); play(); }
     });
   }
+
+  // Remembered for next time.
+  choose(id) { this.chosen = id; this.hud.save(SAVED, id); }
 
   open(mode) {
     this.mode = mode;

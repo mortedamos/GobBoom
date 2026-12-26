@@ -28,6 +28,21 @@ Every push to `main` is tested, built and published to https://mortedamos.github
 | + and −, Ctrl + wheel, or trackpad pinch | Zoom; 0 shows the whole field |
 | M | Sound on/off |
 
+## Multiplayer (in progress)
+
+You can't play together yet: the lobby works, up to everyone being ready, but the rules allow only one goblin. To try it, run the relay beside `npm run dev`, then open the game in two tabs and pick Multiplayer:
+
+    npm run relay
+
+It listens on `ws://127.0.0.1:5185`, for this computer only. Players who give the same game name and password sit in the same game. The relay gives them all one random seed and passes their actions around in one numbered order; each player's own copy of the game does the rest.
+
+- `server/rooms.js`: games, seats, passwords, rejoining and the order of actions, with the list of messages at the top
+- `server/index.js`: the connections, and the settings for port, address and allowed web pages
+- `server/profanity.js`: which names are too rude, for both the lobby and the relay
+- `server/Dockerfile` and `.github/workflows/relay.yml`: package the relay for Azure Container Apps
+- `src/view/lobby.js` and `src/net/relay.js`: the lobby, and the game's end of the connection. A published build shows Multiplayer only if it was built with `VITE_RELAY` set to the relay's `wss://` address
+- `test/relay.test.js`: includes two copies of the game that must stay identical
+
 ## Find your way around
 
 - `src/data/tuning.js`: every number worth changing (fuses, warnings, reach, power, waits, prices, points)

@@ -1,0 +1,36 @@
+# Tests the multiplayer relay and packages it as a container image, which Azure
+# Container Apps runs. It doesn't update Azure by itself.
+name: Relay
+
+on:
+  push:
+    branches: [main, multiplayer]
+    paths: ['server/**', 'test/relay.test.js', 'package-lock.json', '.github/workflows/relay.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/mortedamos/gobboom-relay
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node --test test/relay.test.js
+      - run: docker build -f server/Dockerfile --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" -t "$IMAGE:${{ github.sha }}" .
+      - name: See that it starts and turns strangers away
+        run: |
+          docker run -d --name relay -p 8080:8080 "$IMAGE:${{ github.sha }}"
+          curl -sf --retry 10 --retry-all-errors --retry-delay 1 http://localhost:8080/
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/games)" = 403
+          test "$(curl -s -H 'Origin: https://mortedamos.github.io' http://localhost:8080/games)" = '[]'
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - run: docker push "$IMAGE:${{ github.sha }}"

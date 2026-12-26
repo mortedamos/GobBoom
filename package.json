@@ -7,13 +7,16 @@
     "dev": "vite --port 5183 --strictPort",
     "build": "vite build",
     "preview": "vite preview --port 5184",
+    "relay": "node server/index.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "@fontsource/lilita-one": "^5.3.1",
+    "obscenity": "^0.4.6",
     "three": "^0.188.0"
   },
   "devDependencies": {
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "ws": "^8.23.4"
   }
 }

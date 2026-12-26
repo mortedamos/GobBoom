@@ -422,3 +422,43 @@ body:not(.touch) :is(#pad, #more, .full, .bytouch), body[data-mode=menu] :is(#pa
 .peek b + b { --side: -1; }
 @media (orientation: portrait) { #splash .logo { --big: min(30.5vw, 26vh); flex-direction: column; align-items: center; line-height: .86; } }
 @media (prefers-reduced-motion: reduce) { #splash :is(.logo > *, button span), .peek b { animation: none; } }
+
+/* Multiplayer: the list of games, making or joining one, and the room. */
+#start .row #multi { grid-column: 1 / -1; padding: 6px; font-size: 22px; }
+#lobby .card { width: min(560px, 94vw); padding: 20px 28px 22px; animation: open .2s ease-out; }
+#lobby h2 { margin-bottom: 12px; font: 400 36px/1.1 var(--title); text-align: center; color: var(--goblin); overflow-wrap: anywhere; }
+#lobby h3 { margin: 16px 0 8px; font: 400 16px/1.4 var(--title); color: var(--gold); }
+#lobby [data-pane] > .main, #lobbyback { display: block; width: 100%; }
+#lobbyback { margin-top: 9px; }
+#lobbysay { min-height: 1.4em; margin-top: 10px; font-size: 16px; text-align: center; color: var(--gold); }
+.fields { display: grid; gap: 14px; }
+.fields.two { grid-template-columns: 1fr 1fr; }
+.fields label { display: block; min-width: 0; }
+.fields label > span, .fields legend { display: block; margin-bottom: 5px; padding: 0; color: var(--gold); }
+.fields small { display: block; margin-top: 4px; font-size: 14px; color: var(--dim); } .fields .main small { margin: 0; color: inherit; }
+.fields :is(input:not([type=radio], [type=checkbox]), select) { width: 100%; height: 44px; padding: 0 13px; border: 0; border-radius: 8px; font: inherit; color: var(--text); background: var(--raised); user-select: text; -webkit-user-select: text; }
+.fields option { font-family: system-ui, sans-serif; }
+.fields :is(input, select):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.fields fieldset { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 7px; padding: 0; border: 0; } .fields legend { grid-column: 1 / -1; }
+.fields fieldset label { position: relative; cursor: pointer; }
+.fields fieldset input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.fields fieldset span { margin: 0; padding: 9px 4px; text-align: center; color: var(--text); background: var(--raised); border: 3px solid transparent; border-radius: 10px; }
+.fields fieldset label:hover span { background: var(--lift); }
+.fields fieldset :checked + span { background: var(--lift); border-color: var(--goblin); }
+.fields fieldset :focus-visible + span { outline: 3px solid #fff; outline-offset: 2px; }
+.fields .switch { display: grid; grid-template-columns: 1fr auto; align-items: center; cursor: pointer; } .fields .switch > span { margin: 0; } .fields .switch small { grid-column: 1 / -1; }
+.switch input { appearance: none; width: 58px; height: 32px; margin: 0; background: radial-gradient(circle at 16px 50%, var(--dim) 10px, transparent 11px) var(--raised); border-radius: 16px; cursor: pointer; }
+.switch input:checked { background: radial-gradient(circle at 42px 50%, var(--ink) 10px, transparent 11px) var(--goblin); }
+.switch:has(:disabled) { cursor: default; } .switch:has(:disabled) :is(input, span) { opacity: .45; cursor: default; }
+#games { display: grid; gap: 7px; align-content: start; height: 196px; margin-bottom: 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--lift) transparent; touch-action: pan-y; }
+#games p { align-self: center; padding: 60px 10px; text-align: center; color: var(--dim); }
+#games button { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding: 8px 14px; text-align: left; } #games button:focus-visible { outline-offset: -3px; }
+#games strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #games span { color: var(--gold); } #games small { grid-column: 1 / -1; color: var(--dim); }
+#lobby button:disabled { cursor: default; opacity: .5; } #lobby button.main:disabled:hover { background: var(--goblin); }
+#roomabout { text-align: center; color: var(--dim); }
+#crew { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
+#crew div { min-width: 0; padding: 6px 6px 10px; text-align: center; background: var(--raised); border: 3px solid transparent; border-radius: 12px; } #crew .set { border-color: var(--goblin); } #crew .free { opacity: .45; }
+#crew i { display: block; aspect-ratio: 1; background: 0 0 / 400% 100% no-repeat; }
+#crew strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #crew small { display: block; min-height: 1.4em; font-size: 14px; color: var(--dim); } #crew .set small { color: var(--goblin); }
+@media (max-width: 560px) { #lobby .card { padding: 14px 14px 16px; } #lobby h2 { font-size: 28px; } #crew { grid-template-columns: 1fr 1fr; } #crew i { width: 96px; margin: auto; } .fields :is(input, select) { font-size: 16px; } .fields fieldset span { font-size: 15px; } }
+@media (max-height: 520px) { #lobby .card { padding: 8px 18px 12px; } #lobby h2 { margin-bottom: 6px; font-size: 24px; } #games { height: 96px; } #games p { padding: 24px 10px; } #crew i { height: 64px; width: 64px; margin: auto; } }
