@@ -33,6 +33,8 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        env:
+          VITE_RELAY: wss://gobboom-relay.salmonwater-01e776ef.eastus.azurecontainerapps.io   # the multiplayer relay on Azure
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
