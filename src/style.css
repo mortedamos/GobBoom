@@ -6,7 +6,7 @@
   --title: 'Lilita One', 'Trebuchet MS', sans-serif;
 }
 * { box-sizing: border-box; margin: 0; }
-html, body { height: 100%; overflow: hidden; background: #5b8a3c; color: var(--text); font: 16px/1.35 var(--title); font-synthesis: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; overscroll-behavior: none; }
+html, body { height: 100%; overflow: hidden; background: #000; color: var(--text); font: 16px/1.35 var(--title); font-synthesis: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; overscroll-behavior: none; }
 b, strong { font-weight: 400; }
 .card { touch-action: pan-y; } button, label { touch-action: manipulation; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
@@ -76,6 +76,7 @@ body[data-mode=menu] #prompt { display: none; }
 @keyframes banner { 0% { opacity: 0; transform: scale(.8); } 12%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 /* A closing circle, like the end of an old cartoon. */
 #iris { position: fixed; translate: -50% -50%; border-radius: 50%; box-shadow: 0 0 0 250vmax #1d1422; pointer-events: none; }
+#iris.black { left: 50%; top: 50%; box-shadow: 0 0 0 250vmax #000; }
 #ouch { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 130px 30px #ff2040; }
 #ouch.show { animation: ouch .5s ease-out; }
 @keyframes ouch { from { opacity: .8; } }
@@ -409,9 +410,12 @@ body:not(.touch) :is(#pad, #more, .full, .bytouch), body[data-mode=menu] :is(#pa
 
 /* The title, before the menu. */
 .splash :is(header, #hotbar, #options, #prompt) { display: none !important; }
-#splash { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; overflow: hidden; cursor: pointer; background: radial-gradient(circle, rgb(42 27 46 / .1) 20%, rgb(42 27 46 / .62)); }
+#splash { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; overflow: hidden; cursor: pointer; }
+#splash::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, rgb(42 27 46 / .1) 20%, rgb(42 27 46 / .62)); transition: opacity .8s; }
+#iris.black.shut ~ #splash::before { opacity: 0; }
 #splash .logo { --big: min(19.4vw, 44vh); position: relative; display: flex; font-size: var(--big); -webkit-text-stroke-width: .17em; transform: rotate(-4deg); filter: drop-shadow(0 .05em 0 rgb(29 20 34 / .55)); }
 #splash .logo > * { animation: slam .5s cubic-bezier(.3, 1.6, .5, 1) backwards, bob 3.4s ease-in-out .5s infinite; }
+#splash .front { z-index: 1; pointer-events: none; }
 #splash .logo i { animation-delay: .28s, 1s; }
 #splash .logo > * { position: relative; } #splash .logo b { display: inline-block; font-weight: 400; }
 #splash .rim { position: absolute; inset: 0; } #splash .face { position: relative; -webkit-text-stroke-width: 0; }

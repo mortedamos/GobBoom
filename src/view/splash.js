@@ -12,13 +12,16 @@ const CORNERS = [
   { x: 0, y: 0, lean: 142 }, { x: 1, y: 0, lean: -142 },     // hanging by the toes
 ];
 // The first click or key starts the music, since browsers allow no sound before one. A moment
-// later explosions go off behind the title and knock its letters loose, and then comes the menu.
-const HUSH = 1600;                     // milliseconds of music before the first bang
+// later explosions go off behind and in front of the title and knock its letters loose, and then comes the menu.
+const HUSH = 550;                      // milliseconds of music before the first bang
 const ADMIRE = 4600;                   // and from the last one to the menu
-const GAP = 170;                       // and from one bang to the next
-// Which letter each bang goes off behind, how far below its middle (of the letter's
-// height), and the size of it in tiles.
-const BANGS = [{ at: 1, down: 0.55, size: 2 }, { at: 3, down: -0.5, size: 1 }, { at: 5, down: 0.6, size: 2 }, { at: 7, down: -0.1, size: 2 }];
+const GAP = 150;                       // and from one bang to the next
+// Each letter has its own bang: how far below its middle (of the letter's height), the size
+// of it in tiles, and whether it goes off in front of the letter instead of behind.
+const BANGS = [
+  { at: 1, down: 0.55, size: 2 }, { at: 5, down: 0.15, size: 1, over: true }, { at: 3, down: -0.5, size: 1 }, { at: 0, down: 0.2, size: 1, over: true },
+  { at: 7, down: -0.1, size: 2 }, { at: 4, down: 0.55, size: 2 }, { at: 2, down: 0.1, size: 1, over: true }, { at: 6, down: 0.2, size: 1, over: true },
+];
 // How each letter of the name ends up: degrees of turn, then right and down in ems.
 const LOOSE = [[-15, -0.05, 0.05], [14, 0, -0.08], [-12, -0.02, 0.07], [11, 0.01, -0.05], [-19, 0, 0.08], [17, 0, -0.08], [15, 0.01, 0.01], [20, 0.02, -0.05]];
 // One of them, a different one each time, is left hanging by a top corner. The bang throws it
@@ -45,7 +48,7 @@ const pose = (i, much = 1, up = 0) => {
 
 export class Splash {
   // onLight: start the sound; resolves once it can be heard. onLeave: bring on the menu.
-  // onBang(x, y, size, n): the nth explosion, behind that spot on the page.
+  // onBang(x, y, size, n, over): the nth explosion, behind that spot on the page or over it.
   // onSlip(gone): the loose letter lost most of its grip, or all of it.
   constructor({ onLight, onLeave, onBang, onSlip }) {
     this.root = document.querySelector('#splash');
@@ -99,13 +102,13 @@ export class Splash {
     const pause = (ms) => new Promise((done) => setTimeout(done, ms));
     await Promise.all([this.onLight(), ...[...this.root.querySelectorAll('.logo > *')].flatMap((w) => w.getAnimations()).filter((a) => a.animationName === 'slam').map((a) => a.finished.catch(() => {}))]);       // cut short if the player is already off to the menu
     await pause(HUSH);
-    for (const [n, { at: near, down, size }] of BANGS.entries()) {
+    for (const [n, { at: i, down, size, over = false }] of BANGS.entries()) {
       if (!this.open) return;
-      const box = letters[near][1].getBoundingClientRect();
-      this.onBang(box.left + box.width / 2, box.top + box.height * (0.5 + down), size, n + 1);
-      // The letters on either side of the bang jump, and come down crooked.
-      for (const i of [near - 1, near]) {
-        if (i === this.loose) { this.swing(letters[i]); continue; }
+      const box = letters[i][1].getBoundingClientRect();
+      this.onBang(box.left + box.width / 2, box.top + box.height * (0.5 + down), size, n + 1, over);
+      // The letter jumps, and comes down crooked.
+      if (i === this.loose) this.swing(letters[i]);
+      else {
         const frames = [{ transform: 'none' }, { ...pose(i, 1.9, 0.19), offset: 0.24 }, { ...pose(i, 0.3, -0.02), offset: 0.52 }, { ...pose(i, 1.3), offset: 0.74 }, pose(i)];
         for (const b of letters[i]) b.animate(frames, { duration: 760, easing: 'ease-out', fill: 'forwards' });
       }

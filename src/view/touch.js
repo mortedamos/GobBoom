@@ -129,15 +129,17 @@ export class Touch {
   // Dim whatever can't be used just now.
   sync(world) {
     if (!this.on) return;
-    if (this.world !== world || world.phase !== 'play') {
+    const title = document.body.classList.contains('splash');      // no controls to fit between yet
+    if (this.world !== world || world.phase !== 'play' || this.title !== title) {
       this.world = world;
+      this.title = title;
       this.drop();
       // Phones start closer in; a pinch overrides that from then on.
       this.stage.close = this.chosen || (Math.min(innerWidth, innerHeight) < 600 ? 1.8 : 1.15);
       // Fit the field between the controls. On its side, the top corners are free.
       const y = (q, edge) => $(q).getBoundingClientRect()[edge] / innerHeight;
       const tall = innerHeight > innerWidth;
-      this.stage.frame = [tall ? y(document.body.dataset.mode !== 'practice' ? '#round' : '#score', 'bottom') : 0, y('#prompt', 'top')];
+      this.stage.frame = title ? null : [tall ? y(document.body.dataset.mode !== 'practice' ? '#round' : '#score', 'bottom') : 0, y('#prompt', 'top')];
     }
     const mine = world.myTurn;
     const { x, y } = world.goblin;

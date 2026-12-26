@@ -32,6 +32,7 @@ import { Picker } from './view/picker.js';
 import { Lobby } from './view/lobby.js';
 import { Mates } from './view/mates.js';
 import { seeded } from './net/relay.js';
+import { Front } from './view/front.js';
 import { Splash } from './view/splash.js';
 import { Credits } from './view/credits.js';
 import { Sound } from './view/sound.js';
@@ -96,25 +97,29 @@ const picker = new Picker(hud, (mode) => begin(mode), () => sound.select());
 const lobby = new Lobby(hud, picker, () => sound.select(), (game) => together(game), (name) => sound.setSong(name));
 
 new Credits(() => sound.select());
-// The title's own explosions, kept to the field so that nothing scorches thin air.
+// The title's own explosions. Those behind it are kept to the field, so that nothing scorches thin air.
+let front = null;        // draws the ones over it
 const splash = new Splash({
-  onLight: () => { sound.start(); return sound.ready(); },
+  onLight: () => { sound.start(); front = new Front(stage, $('#splash .front')); return Promise.all([sound.ready(), curtain.up]); },
   onLeave: () => { sound.start(); $('#start').hidden = false; },
   onSlip: (gone) => { if (gone) sound.tumble(); else sound.creak(); },
-  onBang: (px, py, size, n) => {
-    const spot = stage.pick((px / window.innerWidth) * 2 - 1, 1 - (py / window.innerHeight) * 2);
+  onBang: (px, py, size, n, over) => {
+    const on = [(px / window.innerWidth) * 2 - 1, 1 - (py / window.innerHeight) * 2];
+    const spot = stage.pick(...on);
+    if (over) { const at = stage.ground(...on); Object.assign(spot, { x: at.x + stage.half, y: at.z + stage.half }); }
     const inside = (v, most) => Math.max(0, Math.min(most - 1, v));
-    const x = inside(spot.x, world.w);
-    const y = inside(spot.y, world.h);
+    const x = over ? spot.x : inside(spot.x, world.w);
+    const y = over ? spot.y : inside(spot.y, world.h);
     const tiles = [];
     for (let j = -size; j <= size; j++) {
       for (let i = -size; i <= size; i++) {
         const dist = Math.abs(i) + Math.abs(j);
-        if (dist <= size && world.inBounds(x + i, y + j)) tiles.push({ x: x + i, y: y + j, dist });
+        if (dist <= size && (over || world.inBounds(x + i, y + j))) tiles.push({ x: x + i, y: y + j, dist });
       }
     }
-    fx.explosion({ tiles, tint: pick([0xffa63d, 0xff7a1e, 0xffd23e]), x: stage.x(x), z: stage.x(y), reach: size, count: 5 });
-    fx.flash(stage.x(x), 0.9, stage.x(y), 3 + size);
+    const to = over ? front.fx : fx;
+    to.explosion({ tiles, tint: pick([0xffa63d, 0xff7a1e, 0xffd23e]), x: stage.x(x), z: stage.x(y), reach: size, count: 5 });
+    to.flash(stage.x(x), 0.9, stage.x(y), 3 + size);
     sound.boom('barrel', n, tiles.length);
     haptics.blast(tiles.length, 3, n);
     stage.shake(0.2 + size * 0.12);
@@ -827,7 +832,24 @@ function tickClock(dt) {
 }
 // Closes on the goblin as it runs out of one area, opens on it in the next.
 const iris = $('#iris');
-function showIris() {
+// The title comes up on black. Once the field behind it is built and has been drawn a few
+// times, so that it runs smoothly, a circle opens on it.
+const TUNNEL = 1.1;      // seconds
+const curtain = { t: 0, frames: 0 };
+curtain.up = new Promise((done) => { curtain.done = done; });
+function raise(real) {
+  if (++curtain.frames < 4) return;
+  curtain.t = splash.calm.matches ? TUNNEL : curtain.t + real;
+  const k = Math.min(1, curtain.t / TUNNEL);
+  const size = k ** 2.2 * Math.hypot(innerWidth, innerHeight) * 1.05;
+  Object.assign(iris.style, { width: `${size}px`, height: `${size}px` });
+  if (k < 1) return;
+  iris.hidden = true;
+  iris.classList.remove('black', 'shut');
+  curtain.done();
+}
+function showIris(real) {
+  if (iris.classList.contains('black')) { raise(real); return; }
   const s = world.scene;
   const k = !s ? 1 : s.step === 'enter' ? s.t / 0.55 : world.lastArea ? 1 : (s.left - 0.03) / 0.3;
   iris.hidden = k >= 1;
@@ -890,9 +912,11 @@ function step(real, seen = true) {
   if (!touch.on) stage.close += (closeness - stage.close) * (1 - Math.exp(-real * 10));
   stage.updateCamera(real, goblin.pos, cursor && look, chain);
   touch.sync(world);
-  showIris();
+  showIris(real);
   hud.update(real, world, touch);
   sound.setFizz(world.bombs.filter((b) => b.state === 'armed' && b.fuse !== null).length);
+  if (front && !splash.open) { front.dispose(); front = null; }
+  if (front && seen) front.draw(dt);
   if (seen) stage.renderer.render(stage.scene, stage.camera);
 }
 step(0);

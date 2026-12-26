@@ -8,6 +8,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>GobBoom!</title>
+  <style>html { background: #000; }</style>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💣</text></svg>">
 </head>
 <body data-mode="menu" class="splash">
@@ -25,7 +26,7 @@
     <div id="round"><b></b><span></span><ul id="bars" data-here="" hidden></ul></div>
     <div id="tally"><b id="score">0</b><span id="best"></span></div>
   </header>
-  <div id="iris" hidden></div>
+  <div id="iris" class="black shut"></div>
   <div id="ouch"></div>
   <div id="banner"></div>
   <div id="chain" aria-live="off"></div>
@@ -51,6 +52,7 @@
   <div id="splash">
     <div class="peek" aria-hidden="true"></div>
     <h2 class="logo" aria-label="GobBoom!"><span>Gob</span><i>Boom!</i></h2>
+    <canvas class="front" aria-hidden="true"></canvas>
     <button><span class="bykeys">Press any key</span><span class="bytouch">Tap to start</span></button>
     <small class="owner">© 2026 ArxNWorks</small><small class="build"></small>
   </div>
