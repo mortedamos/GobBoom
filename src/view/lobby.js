@@ -30,8 +30,9 @@ const NO = {
 export class Lobby {
   // picker: knows which goblin was played last. onClick: a sound for buttons.
   // onStart({ start, seat, send }): everyone is in. Returns what to call with all that follows.
-  constructor(hud, picker, onClick, onStart) {
-    Object.assign(this, { hud, picker, onStart, play: null, link: null, pane: null, joining: null, timer: 0, looks: 0 });
+  // onSong(name): what to play in here, and on the way out.
+  constructor(hud, picker, onClick, onStart, onSong) {
+    Object.assign(this, { hud, picker, onStart, onSong, play: null, link: null, pane: null, joining: null, timer: 0, looks: 0 });
     $('#multi').hidden = !RELAY;
     if (!RELAY) return;
     $('#myname').value = hud.load(NAME) || '';
@@ -65,6 +66,7 @@ export class Lobby {
   open(words) {
     $('#start').hidden = true;
     $('#lobby').hidden = false;
+    this.onSong('lobby');
     $('#mygoblin').value = this.picker.chosen;
     this.show('list', words);
   }
@@ -76,6 +78,7 @@ export class Lobby {
     clearTimeout(this.timer);
     $('#lobby').hidden = true;
     $('#start').hidden = false;
+    this.onSong('title');
   }
   hangUp() { this.link?.leave(); this.link = this.play = null; this.busy(false); }
 

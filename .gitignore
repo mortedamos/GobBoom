@@ -4,5 +4,8 @@ dist/
 # Unused music sketches, kept locally
 audio/*motif*
 
+# Suno prompts, kept locally
+MUSIC_PROMPTS.md
+
 # Raw Gemini pictures
 art/working/

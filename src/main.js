@@ -93,7 +93,7 @@ const hud = new Hud(stage, modelIcons({ ...sold, ...drinkMakers, coins: makeCoin
 
 const picker = new Picker(hud, (mode) => begin(mode), () => sound.select());
 
-const lobby = new Lobby(hud, picker, () => sound.select(), (game) => together(game));
+const lobby = new Lobby(hud, picker, () => sound.select(), (game) => together(game), (name) => sound.setSong(name));
 
 new Credits(() => sound.select());
 // The title's own explosions, kept to the field so that nothing scorches thin air.
