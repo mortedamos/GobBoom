@@ -181,7 +181,8 @@ export class Sound {
 
   // Plays a recording; false if none has loaded, so the caller can fall back.
   // length: seconds before it fades out.
-  clip(kind, gain, rate = 1, length = 0) {
+  // length: seconds before it fades, or 0 for all of it. whole: a busy moment can't cut it short.
+  clip(kind, gain, rate = 1, length = 0, whole = false) {
     if (!this.ctx) return true;
     const list = this.clips[kind];
     if (!list?.length) return false;
@@ -197,6 +198,7 @@ export class Sound {
     src.start(now, start);
     const voice = { src, g };
     if (length) { g.gain.setTargetAtTime(0, now + length, 0.12); src.stop(now + length + 0.7); }
+    if (whole) return voice;
     this.ringing.push(voice);
     src.onended = () => { this.ringing = this.ringing.filter((v) => v !== voice); };
     if (this.ringing.length > MAX_BOOMS) {
@@ -337,7 +339,12 @@ export class Sound {
   }
   patter() { this.hiss('bandpass', 700, 400, 0.07, 0.04, { q: 2 }); }
   hiccup() { this.tone('sine', 330, 880, 0.22, 0.07); this.tone('square', 700, 260, 0.05, 0.06, { delay: 0.07 }); }
-  party() { this.clip('party', 0.3, 1, 2.6); [0, 2, 4, 5, 7].forEach((s, i) => this.tone('sawtooth', note(s + 5), note(s + 5), 0.09, i === 4 ? 0.8 : 0.16, { delay: 0.5 + i * 0.11, attack: 0.01, echo: true })); }
+  party() {
+    // Heard right to the end, unless it is starting again.
+    if (this.cheer?.src) { this.cheer.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1); this.cheer.src.stop(this.ctx.currentTime + 0.6); }
+    this.cheer = this.clip('party', 0.3, 1, 0, true);
+    [0, 2, 4, 5, 7].forEach((s, i) => this.tone('sawtooth', note(s + 5), note(s + 5), 0.09, i === 4 ? 0.8 : 0.16, { delay: 0.5 + i * 0.11, attack: 0.01, echo: true }));
+  }
   victory() { [[262, 0], [330, 0.14], [392, 0.28], [523, 0.42]].forEach(([f, d]) => this.tone('sawtooth', f, f, 0.12, d > 0.4 ? 0.8 : 0.14, { delay: d, attack: 0.01, echo: true })); }
   buy() { if (this.clip('buy', 0.35, 1, 1)) return; this.tone('square', 990, 990, 0.06, 0.07); this.tone('square', 1320, 1320, 0.06, 0.25, { delay: 0.08 }); }
   crackle() { this.clip('bonfire', 0.4, 1, 1.4); }
