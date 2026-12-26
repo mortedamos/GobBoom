@@ -29,7 +29,7 @@ const PLAIN = {
 export const SPELL_WAIT = 8;    // turns between casting one and getting the next
 export const POWERS = {
   sheep: { name: 'Polymorph', blurb: 'Enemy to sheep \u00b7 4 tiles', ask: 'Pick an enemy to turn into a sheep', none: 'No enemy close enough to polymorph', tint: 0x6fd6c8, range: 4, turns: 4, backfire: 1 / 8 },
-  fireball: { name: 'Fireball', blurb: '3\u00d73 \u00b7 instant', ask: 'Pick where the fireball lands', none: 'Nowhere to aim', tint: 0xff7a1e, range: 5 },
+  fireball: { name: 'Fireball', blurb: '3\u00d73 \u00b7 2 turns', ask: 'Pick where the fireball will land', none: 'Nowhere to aim', tint: 0xff7a1e, range: 5 },
   teleport: { name: 'Teleport', blurb: 'Up to 6 tiles', ask: 'Pick a tile to teleport to', none: 'Nowhere to teleport to', tint: 0xb07cf0, range: 6 },
 };
 // An enemy wizard can spend its turn undoing a polymorph this close to it.

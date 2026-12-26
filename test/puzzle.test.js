@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { makePuzzle } from '../src/sim/puzzle.js';
-import { EXPLOSIVES, PUZZLE, TERRAINS } from '../src/data/tuning.js';
+import { EXPLOSIVES, PUZZLE, TERRAINS, THROWABLE } from '../src/data/tuning.js';
 import { of, randomizer, settle, turn } from './play.js';
 
 const puzzle = (rows, supply, more = {}) => new World({ terrain: 'meadow', rows, supply, ...more }, { mode: 'puzzle' });
@@ -170,4 +170,24 @@ test('trying again brings back the obstacles, the bombs and the old score', () =
   settle2(w);
   follow(w, w.drawn.solution);
   assert.equal(w.phase, 'ending');
+});
+
+test('the number shown on an obstacle is how many bombs it really takes', () => {
+  const huts = { 1: [1, 1], 2: [2, 1], 4: [2, 2], 6: [3, 2] };
+  const things = [['T'], ['C'], ['W'], ...Object.values(huts).map((size) => ['.', size])];
+  for (const [letter, size] of things) for (const type of THROWABLE) {
+    const rows = ['.........', '.........', `....${letter}....`, '.........', '.........', 'G.......C'];
+    const w = new World({ terrain: 'meadow', rows, supply: { [type]: 9 }, ...(size && { huts: [{ x: 4, y: 2, w: size[0], h: size[1] }] }) }, { mode: 'puzzle' });
+    const thing = w.obstacleAt(4, 2);
+    const count = w.countFor(type, thing);
+    if (!EXPLOSIVES[type].power) { assert.equal(count, 0); continue; }
+    let used = 0;
+    while (w.obstacleAt(4, 2) === thing && used < 9) {
+      assert.equal(w.countFor(type, thing), count - used, `${type} on ${thing.type} ${size || ''} after ${used}`);
+      w.detonate({ id: 900 + used++, type, x: 3, y: 2, dir: [1, 0], chain: null, own: true, by: w.me });
+      settle(w);
+      for (let i = 0; i < 4 && w.fires.length; i++) turn(w);
+    }
+    assert.equal(used, count, `${type} on ${thing.type} ${size || ''}`);
+  }
 });

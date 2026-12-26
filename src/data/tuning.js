@@ -58,9 +58,10 @@ export const EXPLOSIVES = {
     fuse: null, tint: 0xe04a22, native: true,
   },
 };
-// Grizzleghast's spell: it drops out of the sky, like an enemy wizard's.
+// Grizzleghast's spell: it hangs in the sky for a while, then drops, like an enemy wizard's.
+// kindles: the chance that each tile it hits burns, for this many turns.
 Object.assign(EXPLOSIVES, {
-  fireball: { name: 'Fireball', shape: 'area', reach: 1, power: 1, fuse: null, tint: 0xff7a1e, spell: true },
+  fireball: { name: 'Fireball', shape: 'area', reach: 1, power: 1, fuse: 2, tint: 0xff7a1e, spell: true, kindles: { chance: 0.4, turns: 2 } },
 });
 export const THROWABLE = ['gob', 'cross', 'rocket', 'barrel', 'fire', 'firework'];
 

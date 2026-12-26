@@ -1,5 +1,5 @@
 // The games being played through the relay: who sits where, and what they did in
-// what order. No networking here, and no rules of GobBoom! either. Every player's
+// what order. No networking here, and no rules of Gob-Boom! either. Every player's
 // own copy of the game plays the same numbered actions from the same seed.
 //
 // A line is one player's connection: { address, send(message), close() }.

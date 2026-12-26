@@ -335,7 +335,7 @@ Description: The robe came from a taller wizard. So did the spell.
 
 Talents:
 - Every 8 turns, a surprise spell: Polymorph, Fireball or Teleport
-- Polymorph makes an enemy a sheep for 4 turns, Fireball burns 3×3 tiles at once, and Teleport goes up to 6 tiles
+- Polymorph makes an enemy a sheep for 4 turns, Fireball lands on 3×3 tiles after 2 turns and may leave fire, and Teleport goes up to 6 tiles
 
 Start of a level:
 - I have read a book! Most of it!

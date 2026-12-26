@@ -1,4 +1,4 @@
-# GobBoom! design
+# Gob-Boom! design
 
 *Draft 7, 25 December 2026: eight goblins to choose from, seven terrains, a puzzle mode, rivers, traps, sheds and treasure chests. Steps 1 to 3 of the build order are playable. All numbers are starting points to tune by playing.*
 
@@ -184,7 +184,7 @@ After picking Clear 'Em Out or Last Goblin Standing, the player chooses a goblin
 
 - **Spells** sit at the end of the hotbar (F on the keyboard). Casting one uses up neither the turn's throw nor its move. Each new area starts with a new one ready.
   - **Polymorph:** turns an enemy within 4 tiles into a sheep for 4 turns, or in Vs. a rival for a few.
-  - **Fireball:** hits 3×3 tiles within 5 tiles at once, over any obstacle, as hard as a Gob Bomb. It counts as his own bomb, so it can start a chain and can hurt him.
+  - **Fireball:** hits 3×3 tiles within 5 tiles, over any obstacle, as hard as a Gob Bomb. It hangs in the sky first, with its tiles marked, and lands at the end of the next turn, like a Gob Bomb's fuse. Nothing can nudge it or set it off early. Each tile it hits has a 40% chance to burn for 2 turns, except walls. It counts as his own bomb, so it can start a chain and can hurt him.
   - **Teleport:** to any free tile within 6, whatever is in between. Never onto a trap.
 - **Sheep** wander, can't attack and pay as usual when blown up. The spell ends when its time is up or when the sheep survives a blast. An enemy wizard within 6 tiles of a sheep has a 50% chance on its turn to counterspell instead of attacking. Titans can't be polymorphed.
 - **"His own bombs"** means bombs the goblin threw. Powder kegs on the map get no glitter or fire.
@@ -207,6 +207,7 @@ Both modes are a series of rounds with a shop between them. Losing all hearts en
   - The generator then plays its own answer by the real rules, and throws the puzzle away if that fails. So every puzzle can be solved, though often in more than one way.
   - On top of the bombs its answer needs, each puzzle gives spares for mistakes: 3 in puzzles 1 to 3, 4 in puzzles 4 to 8 while new bombs are joining, then 3. At least half are Gob Bombs.
   - About 1 obstacle in 4 hides another bomb of a kind in the kit, at most 4 in a puzzle. From puzzle 9 it is about 1 in 7, at most 3. It drops when the obstacle is destroyed and waits there until the goblin walks over it. Being out of bombs doesn't lose while one can still be reached. The hiding places are part of the puzzle, so trying again finds them in the same spots.
+  - Aiming shows how many of the chosen bomb each obstacle in the blast would take, as it is now: a skull for one, or else the number. It assumes that every one of them reaches it, and counts the flames a Firepot leaves.
   - Bombs don't come back and nothing regrows. There's no turn limit.
   - Running out of bombs loses, and so does one hit from your own blast. **Try again** resets the same puzzle and the score you came in with.
   - Chains score as usual, and the best five runs are kept. Only solved puzzles count.

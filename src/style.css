@@ -414,7 +414,7 @@ body:not(.touch) :is(#pad, #more, .full, .bytouch), body[data-mode=menu] :is(#pa
 #splash { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; overflow: hidden; cursor: pointer; }
 #splash::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, rgb(42 27 46 / .1) 20%, rgb(42 27 46 / .62)); transition: opacity .8s; }
 #iris.black.shut ~ #splash::before { opacity: 0; }
-#splash .logo { --big: min(19.4vw, 44vh); position: relative; display: flex; font-size: var(--big); -webkit-text-stroke-width: .17em; transform: rotate(-4deg); filter: drop-shadow(0 .05em 0 rgb(29 20 34 / .55)); }
+#splash .logo { --big: min(17.3vw, 44vh); position: relative; display: flex; font-size: var(--big); -webkit-text-stroke-width: .17em; transform: rotate(-4deg); filter: drop-shadow(0 .05em 0 rgb(29 20 34 / .55)); }
 #splash .logo > * { animation: slam .5s cubic-bezier(.3, 1.6, .5, 1) backwards, bob 3.4s ease-in-out .5s infinite; }
 #splash .front { z-index: 1; pointer-events: none; }
 #splash .logo i { animation-delay: .28s, 1s; }

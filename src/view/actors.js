@@ -8,10 +8,11 @@ import { furniture } from './tavern.js';
 import { flashMat, toonMat } from './toon.js';
 import { PITCH, YAW } from './stage.js';
 
+const HOVER = [0, 2.6, 3.8];          // how high a fireball waits, by turns left
 const backOut = (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 
 const numerals = {};
-function numeral(n) {
+export function numeral(n) {
   if (numerals[n]) return numerals[n];
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -168,11 +169,19 @@ export class Actors {
       const k = Math.min(1, v.age / 0.45);          // tossed into place
       v.root.position.set(X(t.fromX + (t.x - t.fromX) * k), Math.sin(k * Math.PI) * 1.4, X(t.fromY + (t.y - t.fromY) * k));
     }
+    // Hanging in the sky until it is time to drop, lower on the last turn.
+    for (const f of world.falling) {
+      seen.add(f.id);
+      const v = this.views.get(f.id) || this.add(f.id, () => new THREE.Group(), 'fireball');
+      v.root.position.set(X(f.x), 0, X(f.y));
+      const want = HOVER[Math.min(2, Math.max(1, f.fuse))];
+      v.up = v.up === undefined ? want + 1.5 : v.up + (want - v.up) * (1 - Math.exp(-dt * 5));
+      this.blaze(X(f.x), v.up + Math.sin(time * 3 + f.id) * 0.08, X(f.y), dt);
+      this.badge(v, f.fuse);
+    }
     for (const b of world.bombs) {
       if (b.type === 'fireball') {
-        const up = 0.4 + Math.max(0, b.timer / FALL_TIME) * 8;
-        this.fx.puff(X(b.x), up, X(b.y), 0, 1.5, 0, 0.5, 0.16, Math.random() < 0.4 ? 0xffd34d : 0xff7a1e);
-        this.fx.bit(this.fx.sparks, X(b.x), up + 0.3, X(b.y), 1.2, 2, 0.1, 0.4, 0xffc14d);
+        this.blaze(X(b.x), 0.4 + Math.max(0, b.timer / FALL_TIME) * (HOVER[1] - 0.4), X(b.y), dt, 2);
         continue;
       }
       seen.add(b.id);
@@ -226,6 +235,12 @@ export class Actors {
   }
 
   // Pop in when new, wobble when hit.
+  // A ball of fire in the air.
+  blaze(x, y, z, dt, rush = 1) {
+    if (Math.random() < dt * 45 * rush) this.fx.puff(x, y, z, 0, 1.3, 0, 0.42, 0.24, Math.random() < 0.4 ? 0xffd34d : 0xff7a1e);
+    if (Math.random() < dt * 14 * rush) this.fx.bit(this.fx.sparks, x, y + 0.2, z, 1, 1.6, 0.09, 0.45, 0xffc14d);
+  }
+
   pose(v, dt, scale = 1) {
     v.age += dt;
     v.wobble += dt;

@@ -19,11 +19,11 @@ const GAP = 150;                       // and from one bang to the next
 // Each letter has its own bang: how far below its middle (of the letter's height), the size
 // of it in tiles, and whether it goes off in front of the letter instead of behind.
 const BANGS = [
-  { at: 1, down: 0.55, size: 2 }, { at: 5, down: 0.15, size: 1, over: true }, { at: 3, down: -0.5, size: 1 }, { at: 0, down: 0.2, size: 1, over: true },
-  { at: 7, down: -0.1, size: 2 }, { at: 4, down: 0.55, size: 2 }, { at: 2, down: 0.1, size: 1, over: true }, { at: 6, down: 0.2, size: 1, over: true },
+  { at: 1, down: 0.55, size: 2 }, { at: 6, down: 0.15, size: 1, over: true }, { at: 4, down: -0.5, size: 1 }, { at: 0, down: 0.2, size: 1, over: true },
+  { at: 8, down: -0.1, size: 2 }, { at: 5, down: 0.55, size: 2 }, { at: 2, down: 0.1, size: 1, over: true }, { at: 7, down: 0.2, size: 1, over: true }, { at: 3, down: 0.1, size: 1 },
 ];
 // How each letter of the name ends up: degrees of turn, then right and down in ems.
-const LOOSE = [[-15, -0.05, 0.05], [14, 0, -0.08], [-12, -0.02, 0.07], [11, 0.01, -0.05], [-19, 0, 0.08], [17, 0, -0.08], [15, 0.01, 0.01], [20, 0.02, -0.05]];
+const LOOSE = [[-15, -0.05, 0.05], [14, 0, -0.08], [-12, -0.02, 0.07], [24, 0, -0.04], [11, 0.01, -0.05], [-19, 0, 0.08], [17, 0, -0.08], [15, 0.01, 0.01], [20, 0.02, -0.05]];
 // One of them, a different one each time, is left hanging by a top corner. The bang throws it
 // up, and from there it swings like a pendulum, less and less: only ever the one push.
 const SWING = {
@@ -70,7 +70,7 @@ export class Splash {
     this.falls = Math.random() < FALLS;
     // It hangs from the corner that is already the higher of the two.
     const [rim, face] = this.letters[this.loose];
-    for (const b of [rim, face]) b.style.transformOrigin = `${LOOSE[this.loose][0] > 0 ? 10 : 90}% ${/[a-z]/.test(b.textContent) && b.textContent !== 'b' ? 38 : 20}%`;
+    for (const b of [rim, face]) b.style.transformOrigin = `${LOOSE[this.loose][0] > 0 ? 10 : 90}% ${b.textContent === '-' ? 55 : /[a-z]/.test(b.textContent) && b.textContent !== 'b' ? 38 : 20}%`;
     if (this.calm.matches) this.letters.forEach((pair, i) => pair.forEach((b) => Object.assign(b.style, pose(i))));
   }
 

@@ -271,29 +271,51 @@ test('a spell is ready again in each new area', () => {
   assert.ok(POWERS[w.spell]);
 });
 
-test('a fireball hits 3 by 3 tiles at once, over obstacles, and sets off bombs', () => {
-  const { w, list: [knight, dwarf] } = caster('fireball', ['G.T......', '..T......', '..T......', '.........', '.........'], [['knight', 4, 1], ['dwarf', 7, 1]]);
-  knight.health = dwarf.health = 1;
-  w.bombs.push({ id: 900, type: 'gob', x: 5, y: 1, state: 'armed', timer: Infinity, fuse: 2, chain: null, own: true, by: w.me });
-  Object.assign(dwarf, { x: 6, y: 1 });
+test('a fireball gives two turns\u2019 warning, then hits 3 by 3 tiles over obstacles and sets off bombs', () => {
+  const { w, dice } = caster('fireball', ['G.T......', '..T......', '..T......', '.........', '.........']);
+  dice.roll = 0.9;                                       // no fire
   assert.equal(w.blast('power', 4, 1).length, 9);
   assert.ok(!w.throwNow('power', 8, 4), 'out of range');
   assert.ok(w.throwNow('power', 4, 1));
-  assert.ok(!w.myTurn, 'still falling');
-  const e = settle(w);
+  assert.ok(w.myTurn && w.throws === 1 && w.moves === 1, 'casting is free');
+  assert.equal(of(turn(w), 'explode').length, 0, 'one turn to go');
+  assert.ok(w.foes.doom().has('5,1') && !w.foes.doom().has('6,1'));
+  const knight = w.foes.spawn('knight', 4, 1);
+  knight.health = 1;
+  w.foes.set(knight, 'stunned', 9);
+  w.bombs.push({ id: 900, type: 'gob', x: 5, y: 1, state: 'armed', timer: Infinity, fuse: 5, chain: null, own: true, by: w.me });
+  const e = turn(w);
   assert.deepEqual(of(e, 'explode').map((x) => x.bomb.type), ['fireball', 'gob']);
   assert.equal(of(e, 'chainEnd').length, 1);
   assert.equal(w.foes.list.length, 0);
   assert.equal(w.hearts, HEARTS);
-  assert.ok(w.myTurn && w.throws === 1 && w.moves === 1, 'casting is free');
-  assert.equal(w.bombs.length, 0);
+  assert.deepEqual([w.bombs.length, w.falling.length, w.fires.length], [0, 0, 0]);
 });
 
-test('a fireball too close burns whoever called it', () => {
-  const { w } = caster('fireball', OPEN);
+test('each tile a fireball hits may burn for two turns, but never a wall', () => {
+  const { w, dice } = caster('fireball', ['G........', '.........', '....W....', '.........', '.........']);
+  w.throwNow('power', 4, 2);
+  turn(w);
+  dice.roll = 0.3;
+  turn(w);
+  assert.equal(w.fires.length, 8);
+  turn(w);
+  assert.equal(w.fires.length, 8);
+  turn(w);
+  assert.equal(w.fires.length, 0);
+});
+
+test('a fireball burns whoever called it, if they hang about', () => {
+  const { w, dice } = caster('fireball', OPEN);
+  dice.roll = 0.9;
   w.throwNow('power', 1, 0);
-  settle(w);
+  turns(w, 2);
   assert.equal(w.hearts, HEARTS - 1);
+  w.charging = 0;
+  w.spell = 'fireball';
+  w.throwNow('power', 4, 2);
+  w.layOut();
+  assert.equal(w.falling.length, 0, 'left behind with the old area');
 });
 
 test('teleporting goes to any free tile within 6, and picks up what is there', () => {

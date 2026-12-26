@@ -15,7 +15,7 @@ const about = ({ mode, friendly }) => (mode === 'versus' ? MODES.versus : `${MOD
 const PROPER = /^[\p{L}\p{M}\p{N} _.'!?-]+$/u;           // as in server/rooms.js
 const NO = {
   bad: 'Something in there isn’t allowed.',
-  build: 'That game is on another version of GobBoom! Reload the page and try again.',
+  build: 'That game is on another version of Gob-Boom! Reload the page and try again.',
   busy: 'The server is full of games. Try again later.',
   full: 'That game is full.',
   missing: 'That game has gone.',
@@ -108,7 +108,7 @@ export class Lobby {
     try {
       const games = await listGames();
       html = games.map((g) => `<button type="button" data-game="${safe(g.name)}" ${g.fits ? '' : 'disabled'}>
-        <strong>${safe(g.name)}</strong><span>${g.players}/${g.seats}</span><small>${g.fits ? about(g) : 'Another version of GobBoom!'}</small></button>`).join('')
+        <strong>${safe(g.name)}</strong><span>${g.players}/${g.seats}</span><small>${g.fits ? about(g) : 'Another version of Gob-Boom!'}</small></button>`).join('')
         || '<p>No games yet. Start one!</p>';
       if (look === this.looks) this.shown = true;
     } catch {

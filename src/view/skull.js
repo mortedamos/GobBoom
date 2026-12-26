@@ -15,7 +15,7 @@ const BILLOWS = [
 const LAYERS = 2;                      // shaded smoke, drawn curls
 const CURLS = 0.6;                     // how strongly the curls show
 
-function skullTexture() {
+export function skullTexture() {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const g = c.getContext('2d');

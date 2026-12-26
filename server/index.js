@@ -36,7 +36,7 @@ export async function startRelay({ port = 5185, host = '127.0.0.1', origins = OR
       return;
     }
     res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
-    res.end('GobBoom! relay\n');
+    res.end('Gob-Boom! relay\n');
   });
   const wss = new WebSocketServer({
     server: http,
@@ -117,5 +117,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     port: PORT ? Number(PORT) : undefined, host, proxied: PROXIED === '1',
     origins: from ? from.split(',').map((o) => o.trim()).filter(Boolean) : undefined,
   }).catch((e) => { console.error(`The relay couldn't start: ${e.message}`); process.exit(1); });
-  console.log(`GobBoom! relay listening on ws://${host}:${relay.port}`);
+  console.log(`Gob-Boom! relay listening on ws://${host}:${relay.port}`);
 }

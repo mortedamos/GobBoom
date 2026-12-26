@@ -599,12 +599,12 @@ export class Enemies {
     const danger = new Set(this.threats().filter((t) => t.now).flatMap((t) => t.tiles).map((t) => `${t.x},${t.y}`));
     for (const f of w.fires) danger.add(`${f.x},${f.y}`);
     // Everything that goes off next turn, and all that it sets off.
-    const all = [...w.bombs, ...extra];
+    const all = [...w.bombs, ...w.falling, ...extra];
     const booms = all.filter((b) => b.fuse !== null && b.fuse <= 1);
     for (const b of booms) {
       for (const t of w.blastOf(b)) {
         if (dazzles || T.EXPLOSIVES[b.type].power) danger.add(`${t.x},${t.y}`);
-        for (const o of all) if (o.x === t.x && o.y === t.y && !booms.includes(o)) booms.push(o);
+        for (const o of all) if (o.state !== 'falling' && o.x === t.x && o.y === t.y && !booms.includes(o)) booms.push(o);
       }
     }
     return danger;

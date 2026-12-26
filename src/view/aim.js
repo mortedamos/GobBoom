@@ -1,6 +1,9 @@
 // Shows where the next throw will land and exactly what it will cover.
 import * as THREE from 'three';
 import { EXPLOSIVES } from '../data/tuning.js';
+import { numeral } from './actors.js';
+import { middle } from './huts.js';
+import { skullTexture } from './skull.js';
 
 const MAX = 400;
 
@@ -56,12 +59,33 @@ export class AimView {
       front.add(m);
     }
     stage.scene.add(this.dots, this.spot, this.steps, this.arrow, this.stop);
+    this.tallies = [];            // Puzzle: the number of bombs that each obstacle would take
+    this.skull = skullTexture();
     this.o = new THREE.Object3D();
     this.c = new THREE.Color();
     this.tmp = new THREE.Color();
   }
 
   setPen(color) { this.range.material.color.set(color); this.edges.material.color.set(color); this.steps.material.color.set(color); this.dots.material.color.set(color); }
+
+  // On everything this throw would hit: a skull if one is enough, or else how many it takes.
+  tally(world, shot, tiles, time) {
+    const hit = world.puzzle && shot && shot.type !== 'power' ? [...new Set(tiles.map((t) => t.obstacle).filter(Boolean))] : [];
+    let n = 0;
+    for (const o of hit) {
+      const count = world.countFor(shot.type, o);
+      if (!count) continue;
+      const s = this.tallies[n] ||= new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true }));
+      if (!s.parent) { s.renderOrder = 9; this.stage.scene.add(s); }
+      const at = o.type === 'hut' ? middle(o) : o;
+      s.position.set(this.stage.x(at.x), o.type === 'hut' ? 1 : 0.8, this.stage.x(at.y));
+      s.scale.setScalar((count === 1 ? 0.78 : 0.72) * (1 + Math.sin(time * 6) * 0.04));
+      s.material.map = count === 1 ? this.skull : numeral(count);
+      s.visible = true;
+      n++;
+    }
+    for (const s of this.tallies.slice(n)) s.visible = false;
+  }
 
   put(mesh, i, x, y, height, color, size = 1) {
     this.o.position.set(this.stage.x(x), height, this.stage.x(y));
@@ -113,12 +137,12 @@ export class AimView {
     // Zones: anything with a burning fuse, and whatever this throw would set off.
     // One tint per tile, so overlapping zones don't pile up into mud.
     const zone = new Map();
-    for (const o of world.bombs) {
+    for (const o of [...world.bombs, ...world.falling]) {
       // One about to be knocked on is shown going off where it will end up.
       if (push?.bomb === o && push.sinks) continue;
       const b = push?.bomb === o ? { ...o, x: push.x, y: push.y } : o;
       const lit = b.fuse !== null;
-      if (b.state !== 'armed' || !(lit || (world.selected !== 'power' || world.spell === 'fireball') && tiles.some((t) => t.x === b.x && t.y === b.y))) continue;
+      if (!['armed', 'falling'].includes(b.state) || !(lit || (world.selected !== 'power' || world.spell === 'fireball') && tiles.some((t) => t.x === b.x && t.y === b.y))) continue;
       for (const t of world.blastOf(b)) {
         const now = b.fuse === 1;
         const at = `${t.x},${t.y}`;
@@ -162,5 +186,6 @@ export class AimView {
     }
     this.done(this.tiles, n);
     this.done(this.dots, dots);
+    this.tally(world, shot, tiles, time);
   }
 }

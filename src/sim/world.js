@@ -1,4 +1,4 @@
-// The rules of GobBoom!, with no graphics or sound. The view reads the state
+// The rules of Gob-Boom!, with no graphics or sound. The view reads the state
 // below and drains `events` after each update.
 import * as T from '../data/tuning.js';
 import { GOBLINS, POWERS, SPELL_WAIT } from '../data/goblins.js';
@@ -169,6 +169,7 @@ export class World {
     for (const h of this.drawn.huts || []) this.build(h);
     this.pendingThrow = this.queued = null;
     this.fires = [];         // burning tiles: { x, y, left }
+    this.falling = [];       // fireballs on their way down
     const spots = this.versus ? this.corners(start) : this.spotsBy(start);
     this.each((p) => {
       this.recharging = [];
@@ -980,6 +981,15 @@ export class World {
     return tiles;
   }
 
+  // How many of these it would take to destroy an obstacle, as it is now, if each one reaches it.
+  // 0 if they never would. Flames go on hitting whatever they are left on, but walls don't burn.
+  countFor(type, obstacle) {
+    const { power, burns = 0 } = EXPLOSIVES[type];
+    if (!power) return 0;
+    const flames = burns && obstacle.type !== 'wall' ? (burns + this.knack.burns) * FLAMES.power : 0;
+    return Math.ceil(obstacle.toughness / (power + flames));
+  }
+
   // ---- abilities with a button ----
   get power() { return POWERS[this.spell] || null; }
   drawSpell() {
@@ -1023,11 +1033,15 @@ export class World {
     return true;
   }
 
-  // A fireball is a bomb of the goblin's own that is already going off, so it can start a chain.
+  // Everyone gets a turn's notice of a fireball.
   callDown({ x, y }) {
-    const bomb = { id: this.nextId++, type: 'fireball', x, y, fuse: null, own: true, by: this.me };
-    this.bombs.push(bomb);
-    this.setOff(bomb, this.newChain(this.me), T.FALL_TIME);
+    this.falling.push({ id: this.nextId++, type: 'fireball', x, y, state: 'falling', fuse: EXPLOSIVES.fireball.fuse, own: true, by: this.me });
+  }
+  // From here on it is a bomb that is already going off, so it can start a chain.
+  comeDown(ball) {
+    this.falling = this.falling.filter((f) => f !== ball);
+    this.bombs.push(ball);
+    this.setOff(ball, this.newChain(ball.by), T.FALL_TIME);
   }
 
   whisk({ x, y }) {
@@ -1246,6 +1260,10 @@ export class World {
     const { burns } = EXPLOSIVES[bomb.type];
     const fire = burns ? burns + (bomb.own ? this.thrower(bomb).knack.burns : bomb.foe ? GOBLINS[bomb.foe.who].knack.burns - 2 : 0) : this.embers(bomb) ? 1 : 0;
     if (fire) for (const t of tiles) if (this.obstacleAt(t.x, t.y)?.type !== 'wall') this.light(t.x, t.y, fire, bomb.own ? this.thrower(bomb) : null);
+    const { kindles } = EXPLOSIVES[bomb.type];
+    if (kindles) for (const t of tiles) {
+      if (this.random() < kindles.chance && this.obstacleAt(t.x, t.y)?.type !== 'wall') this.light(t.x, t.y, kindles.turns, this.thrower(bomb));
+    }
     const { knack } = this.thrower(bomb);
     if (bomb.own && knack.glitter) {
       const glitter = this.sprinkle(bomb, tiles);
@@ -1695,10 +1713,12 @@ export class World {
     }
     if (this.flying) return;
     if (this.stage === 'hop') {
-      for (const b of this.bombs) if (b.fuse !== null) b.fuse--;
+      for (const b of [...this.bombs, ...this.falling]) if (b.fuse !== null) b.fuse--;
       this.stage = 'bombs';
       this.burn();
     } else if (this.stage === 'bombs') {
+      const ball = this.falling.find((f) => f.fuse <= 0);
+      if (ball) { this.comeDown(ball); return; }
       // One at a time, so an earlier blast can pull a later one into its chain.
       const due = this.bombs.find((b) => b.fuse !== null && b.fuse <= 0);
       if (due) { this.detonate(due); return; }

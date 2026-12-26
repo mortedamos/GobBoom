@@ -1,4 +1,4 @@
-; GOBBOOM! - the credits shown by Credits on the main menu.
+; GOB-BOOM! - the credits shown by Credits on the main menu.
 ;
 ; This is a plain text file: edit it freely and save.
 ;   # TITLE         a gold heading
@@ -9,7 +9,7 @@
 ;   ; a note        lines that start with a semicolon are NOT shown
 ; The full record of sources and licences is in CREDITS.md.
 
-# GOBBOOM!
+# GOB-BOOM!
 A game by Shawn Nicolen
 
 ; To thank your playtesters, take the semicolons off the next lines and fill in the names:
@@ -63,7 +63,7 @@ https://threejs.org/
 ---
 
 # COPYRIGHT
-GobBoom! © 2026 ArxNWorks
+Gob-Boom! © 2026 ArxNWorks
 The characters, writing, code and artwork made for this game belong to ArxNWorks. All rights reserved.
 
 Other fonts, sounds and code libraries belong to their creators and remain under their own licences, listed above.

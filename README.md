@@ -1,4 +1,4 @@
-# GobBoom!
+# Gob-Boom!
 
 You are a goblin with too many explosives. See [DESIGN.md](DESIGN.md) for the full plan.
 

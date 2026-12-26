@@ -1,6 +1,6 @@
 # Credits
 
-GobBoom! © 2026 ArxNWorks; see [LICENSE](LICENSE). The game's Credits screen shows [credits.txt](credits.txt), the short version. This file is the full record.
+Gob-Boom! © 2026 ArxNWorks; see [LICENSE](LICENSE). The game's Credits screen shows [credits.txt](credits.txt), the short version. This file is the full record.
 
 - From Kingdom Marches by Shawn Nicolen: character art (`public/art/`, made with Google Gemini).
 - The eight playable goblins, the sheep and the chicken (`public/art/goblin_*.png`, `down_*.png`, `peek_*.webp`, `laurel_wing.png`, `sheep.png`): made for this game with Google Gemini, using the Kingdom Marches art pipeline. Prompts are in `art/prompts/`.
