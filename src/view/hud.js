@@ -1,5 +1,5 @@
 import { DRINKS, EXPLOSIVES, HEARTS, PARTY, THROWABLE, VERSUS } from '../data/tuning.js';
-import { POWERS } from '../data/goblins.js';
+import { POWERS, SPELL_WAIT } from '../data/goblins.js';
 import { WORDS, nickname } from './words.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -18,6 +18,11 @@ const css = (tint) => `#${tint.toString(16).padStart(6, '0')}`;
 const POWER_ART = {
   sheep: '<svg viewBox="0 0 48 48"><g stroke="#2a1b2e" stroke-width="2.4" stroke-linejoin="round"><path fill="#4a4252" d="M17 33h4v9h-4zM28 33h4v9h-4z"/><path fill="#fff6df" d="M12 32a7 7 0 0 1-2-13 7 7 0 0 1 10-6 8 8 0 0 1 13 1 7 7 0 0 1 5 11 6 6 0 0 1-6 9 7 7 0 0 1-9 1 7 7 0 0 1-11-3z"/><path fill="#4a4252" d="M34 16c5-2 10 1 10 6 0 4-3 7-6 7s-6-5-4-13z"/></g><circle cx="39.5" cy="21" r="1.7" fill="#fff6df"/></svg>',
 };
+POWER_ART.fireball = '<svg viewBox="0 0 48 48"><g stroke="#2a1b2e" stroke-width="2.4" stroke-linejoin="round"><path fill="#ff7a1e" d="M41 5c-2 6-1 9-1 14 0 13-7 23-18 23C13 42 7 36 7 28c0-9 7-14 14-15-1 2-1 4 0 5 4-8 11-12 20-13z"/><path fill="#ffd34d" d="M31 20c0 2 1 4 0 8-1 6-5 9-10 9s-8-3-8-8 4-8 8-8c0 2 0 3 1 4 3-3 5-4 9-5z"/></g></svg>';
+POWER_ART.teleport = '<svg viewBox="0 0 48 48"><g fill="none" stroke-linecap="round"><path stroke="#2a1b2e" stroke-width="9" d="M24 25c2-4 8-1 7 4-1 7-12 9-17 2-6-9 2-21 13-20 12 1 18 13 13 24"/><path stroke="#b07cf0" stroke-width="4.6" d="M24 25c2-4 8-1 7 4-1 7-12 9-17 2-6-9 2-21 13-20 12 1 18 13 13 24"/></g><path fill="#ffe07a" stroke="#2a1b2e" stroke-width="2" stroke-linejoin="round" d="M10 4l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg>';
+POWER_ART.mystery = '<svg viewBox="0 0 48 48"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="#2a1b2e" stroke-width="12" d="M15 16c0-13 19-12 19 0 0 8-10 7-10 15M24 41v.1"/><path stroke="#c9a6ff" stroke-width="6.5" d="M15 16c0-13 19-12 19 0 0 8-10 7-10 15M24 41v.1"/></g></svg>';
+// Until the wait is over, nobody knows which spell comes next.
+const MYSTERY = { name: 'Next spell', blurb: 'A surprise', tint: 0xc9a6ff };
 const HURRY = 7;      // seconds left when an idle player is warned
 
 export class Hud {
@@ -109,7 +114,7 @@ export class Hud {
     const pick = touch.on && world.throws && armed && !chilled && !sheep;      // touch: first a bomb, then a tile
     const aiming = world.selected === 'power' && !world.charging && (!touch.on || touch.holding);
     const idle = world.versus && this.clock > 0 && this.clock <= HURRY && !world.local.acted;
-    const prompt = this.offline || !world.myTurn ? this.holdUp(world) : idle ? `Hurry! Move, throw or stay put, or lose ${VERSUS.idle} hearts` : aiming ? (world.powerTargets().length ? world.power.ask : world.knack.power === 'sheep' ? 'No enemy close enough to polymorph' : 'No bombs of yours to set off') : pick && touch.holding ? 'Tap a marked tile to throw' : pick ? `Pick a bomb, or ${held ? 'stay put' : step}`
+    const prompt = this.offline || !world.myTurn ? this.holdUp(world) : idle ? `Hurry! Move, throw or stay put, or lose ${VERSUS.idle} hearts` : aiming ? (world.powerTargets().length ? world.power.ask : world.power.none) : pick && touch.holding ? 'Tap a marked tile to throw' : pick ? `Pick a bomb, or ${held ? 'stay put' : step}`
       : held ? `Snared! ${world.throws ? 'Throw if you like, then stay' : 'Stay'} put this turn`
       : sheep ? `Baa! Sheep can\u2019t throw: ${step}, or stay put` : chilled ? `${dazed ? 'Glitter in your eyes' : 'Frozen hands'}! No throwing: ${step}, or stay put` : world.throws && !armed ? `Nothing ready to throw: ${step}, or stay put`
       : world.puzzle && world.round === 1 && world.unlocked.every((id) => world.ammo[id] === world.capacity(id)) ? 'Destroy everything, but stay out of your own blasts'
@@ -117,7 +122,7 @@ export class Hud {
       : world.throws > 1 ? `Throw up to ${world.throws} bombs, then ${step}`
         : world.throws ? `Throw a bomb if you like, then ${step}` : `Now ${step}, or stay put`;
     // Small screens have no names under the explosives, so name the one in hand.
-    const hand = EXPLOSIVES[world.selected] || world.power;
+    const hand = EXPLOSIVES[world.selected] || world.power || MYSTERY;
     const name = !touch.on ? '' : touch.holding ? `${hand.name} \u00b7 ${hand.blurb}` : 'Your turn';
     if (name !== this.hand) { this.hand = name; $('#prompt em').textContent = name; }
     if (this.clock !== this.ticked) {
@@ -148,13 +153,14 @@ export class Hud {
 
   updatePower(world, touch) {
     const { b, wait, name, note } = this.power;
-    const { power, charging } = world;
-    if (b.hidden !== !power) { b.hidden = !power; document.body.classList.toggle('haspower', !!power); }
-    if (!power) return;
+    const { charging, knack: { spells } } = world;
+    if (b.hidden !== !spells) { b.hidden = !spells; document.body.classList.toggle('haspower', !!spells); }
+    if (!spells) return;
+    const power = world.power || MYSTERY;
     if (name.textContent !== power.name) {
       name.textContent = power.name;
       b.style.setProperty('--tint', css(power.tint));
-      for (const s of b.querySelectorAll('svg')) s.classList.toggle('shown', POWERS[s.dataset.power] === power);
+      for (const s of b.querySelectorAll('svg')) s.classList.toggle('shown', (POWERS[s.dataset.power] || MYSTERY) === power);
     }
     const words = charging ? `Back in ${charging} turn${charging > 1 ? 's' : ''}` : power.blurb;
     if (note.textContent !== words) note.textContent = words;
@@ -163,7 +169,7 @@ export class Hud {
     b.classList.toggle('on', world.selected === 'power' && (!touch.on || touch.holding));
     b.classList.toggle('empty', !!charging);
     b.classList.toggle('spent', world.myTurn && !charging && !world.powerTargets().length);
-    wait.style.transform = `scaleY(${charging / power.every})`;
+    wait.style.transform = `scaleY(${charging / SPELL_WAIT})`;
   }
 
   // ---- what the goblin has to say ----

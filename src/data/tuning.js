@@ -58,6 +58,10 @@ export const EXPLOSIVES = {
     fuse: null, tint: 0xe04a22, native: true,
   },
 };
+// Grizzleghast's spell: it drops out of the sky, like an enemy wizard's.
+Object.assign(EXPLOSIVES, {
+  fireball: { name: 'Fireball', shape: 'area', reach: 1, power: 1, fuse: null, tint: 0xff7a1e, spell: true },
+});
 export const THROWABLE = ['gob', 'cross', 'rocket', 'barrel', 'fire', 'firework'];
 
 // regrow: turns until it grows back

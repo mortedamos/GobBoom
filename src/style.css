@@ -207,7 +207,7 @@ kbd { font: inherit; display: inline-block; min-width: 1.7em; padding: 1px 6px; 
 #speech::after { content: ''; position: absolute; left: calc(50% + var(--tail, 0px)); top: calc(100% - 1px); translate: -50% 0; border: 8px solid transparent; border-top: 10px solid var(--text); border-bottom: 0; }
 #speech.show { visibility: visible; animation: pop .22s cubic-bezier(.2, 1.8, .4, 1); }
 .slot svg { display: none; position: relative; width: 66px; height: 66px; padding: 5px; } .slot svg.shown { display: block; }
-.slot.empty svg { opacity: .35; }
+.slot.empty svg { opacity: .35; } .slot.empty svg[data-power=mystery] { opacity: .85; }
 #pick .card { width: min(720px, 94vw); padding: 20px 28px 24px; animation: open .2s ease-out; }
 #pick h2 { font: 400 38px/1.1 var(--title); text-align: center; color: var(--goblin); }
 #goblins { border: 0; padding: 0; margin: 14px 0 12px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px; }
@@ -280,6 +280,7 @@ body:not(.touch) :is(#pad, #more, .full, .bytouch), body[data-mode=menu] :is(#pa
 .touch .slot :is(img, svg) { width: 100%; height: auto; max-width: 60px; padding: 0; }
 .touch .slot .ammo { font-size: 16px; right: 5px; top: 1px; }
 .touch .slot[data-next]:not([data-next=""])::after { content: attr(data-next); position: absolute; inset: 0; display: grid; place-items: center; font: 400 24px var(--title); color: var(--gold); text-shadow: 0 0 4px #000, 0 0 4px #000; }
+.touch .slot.power[data-next]::after { place-items: end; padding: 0 5px 1px; font-size: 18px; }
 /* Everything above the row of explosives. */
 .touch { --above: calc(var(--low) + var(--slot) + 14px); }
 #pad { position: fixed; right: var(--right); bottom: var(--above); display: grid; grid-template-columns: var(--key) var(--key); gap: 5px; }

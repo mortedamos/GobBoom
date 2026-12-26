@@ -3,7 +3,7 @@
 const FACTS = { name: 'name', 'short name': 'short', title: 'role', description: 'line' };
 export const OCCASIONS = {
   'start of a level': 'start', 'big chain': 'chain', hurt: 'hurt', won: 'won', kaput: 'kaput',
-  drink: 'drink', 'talent works': 'knack', 'spell backfires': 'backfire', 'spell countered': 'countered',
+  drink: 'drink', 'talent works': 'knack', fireball: 'fireball', teleport: 'teleport', 'spell backfires': 'backfire', 'spell countered': 'countered',
 };
 
 // { goblins: { id: { name, short, role, line, talents, says } }, gods, problems }

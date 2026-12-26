@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { World } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
-import { GOBLINS, PLAYABLE, POWERS } from '../src/data/goblins.js';
+import { GOBLINS, PLAYABLE, POWERS, SPELL_WAIT } from '../src/data/goblins.js';
 import { readScript } from '../src/data/script.js';
 import { DRINKS, ENEMIES, GOLD_CHANCE, GOLD_DROUGHT, HEARTS } from '../src/data/tuning.js';
 import { hush, of, randomizer, settle, turn, turns } from './play.js';
@@ -17,6 +17,7 @@ const fight = (goblin, map, foes = [], roll = 0.5) => {
   w.drain();
   return { w, list, dice };
 };
+const caster = (spell, ...rest) => { const f = fight('grizzleghast', ...rest); f.w.spell = spell; return f; };
 const boom = (w, type, x, y, own = true) => w.detonate({ id: 0, type, x, y, chain: null, own, by: own ? w.me : undefined });
 const OPEN = ['G........', '.........', '.........', '.........', '.........'];
 
@@ -197,7 +198,7 @@ test('enemies beaten by bombs Pilcrow nudged drop more, and only those', () => {
 });
 
 test('a sheep is harmless for four turns, then itself again', () => {
-  const { w, list: [dwarf] } = fight('grizzleghast', OPEN, [['dwarf', 3, 0]]);
+  const { w, list: [dwarf] } = caster('sheep', OPEN, [['dwarf', 3, 0]]);
   turn(w);
   assert.equal(dwarf.state, 'windup');
   assert.ok(w.throwNow('power', 3, 0));
@@ -214,7 +215,7 @@ test('a sheep is harmless for four turns, then itself again', () => {
 });
 
 test('a blast a sheep survives breaks the spell, and one it does not pays as usual', () => {
-  const { w, list: [dwarf, archer] } = fight('grizzleghast', OPEN, [['dwarf', 3, 0], ['archer', 3, 2]]);
+  const { w, list: [dwarf, archer] } = caster('sheep', OPEN, [['dwarf', 3, 0], ['archer', 3, 2]]);
   for (const e of [dwarf, archer]) w.foes.polymorph(e, POWERS.sheep);
   boom(w, 'gob', 3, 1);
   assert.deepEqual([dwarf.sheep, dwarf.health, dwarf.state], [0, 1, 'stunned']);
@@ -223,7 +224,7 @@ test('a blast a sheep survives breaks the spell, and one it does not pays as usu
 });
 
 test('titans, sheep and enemies too far away cannot be polymorphed, and it can backfire', () => {
-  const { w, list, dice } = fight('grizzleghast', OPEN, [['titan', 2, 0], ['dwarf', 8, 4], ['archer', 3, 2]], 0);
+  const { w, list, dice } = caster('sheep', OPEN, [['titan', 2, 0], ['dwarf', 8, 4], ['archer', 3, 2]], 0);
   assert.deepEqual(w.powerTargets(), [list[2]]);
   w.throwNow('power', 3, 2);
   assert.equal(list[2].form, 'chicken');
@@ -234,7 +235,7 @@ test('titans, sheep and enemies too far away cannot be polymorphed, and it can b
 
 test('a wizard sometimes gives up its turn to turn a friend back', () => {
   for (const [roll, saved] of [[0.4, true], [0.6, false]]) {
-    const { w, list: [dwarf, wizard] } = fight('grizzleghast', OPEN, [['dwarf', 4, 0], ['wizard', 6, 3]], roll);
+    const { w, list: [dwarf, wizard] } = caster('sheep', OPEN, [['dwarf', 4, 0], ['wizard', 6, 3]], roll);
     w.throwNow('power', 4, 0);
     const e = turn(w);
     assert.equal(of(e, 'restored').some((r) => r.by === wizard), saved);
@@ -243,12 +244,70 @@ test('a wizard sometimes gives up its turn to turn a friend back', () => {
   }
 });
 
-test('abilities are ready again in each new area', () => {
-  const { w } = fight('grizzleghast', OPEN, [['archer', 3, 0]]);
+test('the next spell is a surprise until the wait is over, and is kept until it is cast', () => {
+  const { spells } = GOBLINS.grizzleghast.knack;
+  assert.deepEqual(spells, ['sheep', 'fireball', 'teleport']);
+  for (const [i, next] of spells.entries()) {
+    const { w, dice } = caster('teleport', OPEN);
+    dice.roll = (i + 0.5) / 3;
+    assert.ok(w.throwNow('power', 1, 0));
+    assert.deepEqual([w.charging, w.spell, w.power], [SPELL_WAIT, null, null]);
+    settle(w);
+    const e = turns(w, SPELL_WAIT - 1);
+    assert.deepEqual([w.spell, of(e, 'spellReady').length, w.powerTargets().length], [null, 0, 0]);
+    assert.ok(!w.throwNow('power', 3, 0));
+    e.push(...turn(w));
+    assert.deepEqual(of(e, 'spellReady').map((r) => r.spell), [next]);
+    turns(w, 3);
+    assert.equal(w.spell, next);
+  }
+});
+
+test('a spell is ready again in each new area', () => {
+  const { w } = caster('teleport', OPEN);
   w.throwNow('power', 3, 0);
-  assert.equal(w.charging, POWERS.sheep.every);
   w.layOut();
   assert.equal(w.charging, 0);
+  assert.ok(POWERS[w.spell]);
+});
+
+test('a fireball hits 3 by 3 tiles at once, over obstacles, and sets off bombs', () => {
+  const { w, list: [knight, dwarf] } = caster('fireball', ['G.T......', '..T......', '..T......', '.........', '.........'], [['knight', 4, 1], ['dwarf', 7, 1]]);
+  knight.health = dwarf.health = 1;
+  w.bombs.push({ id: 900, type: 'gob', x: 5, y: 1, state: 'armed', timer: Infinity, fuse: 2, chain: null, own: true, by: w.me });
+  Object.assign(dwarf, { x: 6, y: 1 });
+  assert.equal(w.blast('power', 4, 1).length, 9);
+  assert.ok(!w.throwNow('power', 8, 4), 'out of range');
+  assert.ok(w.throwNow('power', 4, 1));
+  assert.ok(!w.myTurn, 'still falling');
+  const e = settle(w);
+  assert.deepEqual(of(e, 'explode').map((x) => x.bomb.type), ['fireball', 'gob']);
+  assert.equal(of(e, 'chainEnd').length, 1);
+  assert.equal(w.foes.list.length, 0);
+  assert.equal(w.hearts, HEARTS);
+  assert.ok(w.myTurn && w.throws === 1 && w.moves === 1, 'casting is free');
+  assert.equal(w.bombs.length, 0);
+});
+
+test('a fireball too close burns whoever called it', () => {
+  const { w } = caster('fireball', OPEN);
+  w.throwNow('power', 1, 0);
+  settle(w);
+  assert.equal(w.hearts, HEARTS - 1);
+});
+
+test('teleporting goes to any free tile within 6, and picks up what is there', () => {
+  const { w, list: [knight] } = caster('teleport', ['G.T......', '..T......', '..T......', '.........', '.........'], [['knight', 4, 1]]);
+  w.traps.push({ id: 901, type: 'jaws', x: 3, y: 1, fromX: 3, fromY: 1 });
+  w.coins.push({ id: 902, x: 5, y: 1, amount: 7, left: 9, ready: true });
+  const spots = w.powerTargets().map((t) => `${t.x},${t.y}`);
+  for (const no of ['0,0', '2,1', '3,1', `${knight.x},${knight.y}`, '7,0']) assert.ok(!spots.includes(no), no);
+  assert.ok(w.throwNow('power', 5, 1));
+  assert.deepEqual([w.goblin.x, w.goblin.y], [5, 1]);
+  const e = settle(w);
+  assert.equal(of(e, 'whisk').length, 1);
+  assert.equal(w.coins.length, 0);
+  assert.ok(w.myTurn && w.throws === 1 && w.moves === 1);
 });
 
 test('hundreds of turns of mayhem as every goblin never break the rules', () => {
@@ -259,7 +318,7 @@ test('hundreds of turns of mayhem as every goblin never break the rules', () => 
     for (let i = 0; i < 260; i++) {
       if (w.over) { w.over = false; w.hearts = HEARTS; }
       if (w.phase === 'shop') { w.gold += 60; for (const o of w.offers) w.buy(o.id); w.nextRound(); settle(w); continue; }
-      const [target] = w.powerTargets();
+      const near = w.powerTargets(), target = near[pick(near.length || 1)];
       if (target && w.throwNow('power', target.x, target.y)) { used++; settle(w); }
       if (w.myTurn) { w.throwNow(w.unlocked[pick(w.unlocked.length)], pick(w.w), pick(w.h)); settle(w); }
       if (w.phase !== 'shop' && !w.over) turn(w, [[1, 0], [-1, 0], [0, 1], [0, -1], null][pick(5)]);

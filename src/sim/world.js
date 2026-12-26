@@ -1,7 +1,7 @@
 // The rules of GobBoom!, with no graphics or sound. The view reads the state
 // below and drains `events` after each update.
 import * as T from '../data/tuning.js';
-import { GOBLINS } from '../data/goblins.js';
+import { GOBLINS, POWERS, SPELL_WAIT } from '../data/goblins.js';
 import { BOSSES, HEX, RUSH } from '../data/bosses.js';
 import { Enemies } from './enemies.js';
 import { Player, OWN } from './player.js';
@@ -173,6 +173,7 @@ export class World {
     this.each((p) => {
       this.recharging = [];
       this.charging = 0;
+      this.drawSpell();
       this.trow = null;      // { x, y, path, t, coin } while Trow Tonic lasts
       if (this.puzzle) this.unlocked = T.THROWABLE.filter((id) => this.drawn.supply[id]);
       this.ammo = Object.fromEntries(this.unlocked.map((id) => [id, this.capacity(id)]));
@@ -952,7 +953,10 @@ export class World {
 
   // Every tile a blast covers, and what it does to obstacles in the way.
   blast(type, x, y, dir, foe = null, by = this.me) {
-    if (type === 'power') return [{ x, y, dist: 0 }];
+    if (type === 'power') {
+      if (this.spell !== 'fireball') return [{ x, y, dist: 0 }];
+      type = 'fireball';
+    }
     const def = EXPLOSIVES[type];
     const reach = this.reachOf(type, foe, by);
     const tiles = [];
@@ -977,14 +981,28 @@ export class World {
   }
 
   // ---- abilities with a button ----
-  // What the ability could be used on just now.
+  get power() { return POWERS[this.spell] || null; }
+  drawSpell() {
+    const { spells } = this.knack;
+    this.spell = spells && spells[Math.floor(this.random() * spells.length)];
+  }
+
+  // What the spell could be used on just now.
   powerTargets() {
     const g = this.goblin;
-    if (this.knack.power === 'sheep' && this.versus) {
+    if (this.spell === 'fireball' || this.spell === 'teleport') {
+      const tiles = [];
+      for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
+        if ((x === g.x && y === g.y) || dist(x - g.x, y - g.y) > this.power.range) continue;
+        if (this.spell === 'fireball' || (this.canEnter(x, y) && !this.someoneAt(x, y) && !this.trapAt(x, y))) tiles.push({ x, y });
+      }
+      return tiles;
+    }
+    if (this.spell === 'sheep' && this.versus) {
       return this.living.filter((p) => p !== this.me && !p.goblin.sheep && dist(p.goblin.x - g.x, p.goblin.y - g.y) <= this.power.range)
         .map((rival) => ({ rival, x: rival.goblin.x, y: rival.goblin.y }));
     }
-    if (this.knack.power === 'sheep') return this.foes.list.filter((e) => this.foes.canPolymorph(e) && dist(e.x - g.x, e.y - g.y) <= this.power.range);
+    if (this.spell === 'sheep') return this.foes.list.filter((e) => this.foes.canPolymorph(e) && dist(e.x - g.x, e.y - g.y) <= this.power.range);
     return [];
   }
 
@@ -992,13 +1010,31 @@ export class World {
     const shot = this.readyToThrow('power') && this.aim('power', x, y);
     if (!shot) return false;
     const target = this.powerTargets().find((t) => t.x === shot.x && t.y === shot.y);
-    this.charging = this.power.every;
+    const { spell, power } = this;
+    this.charging = SPELL_WAIT;
+    this.spell = null;
     this.me.acted = true;
     this.selected = 'gob';
-    this.emit('power', { kind: this.knack.power, target });
-    if (target.rival) this.bewitch(target.rival);
-    else this.foes.polymorph(target, this.power);
+    this.emit('power', { kind: spell, target });
+    if (spell === 'fireball') this.callDown(target);
+    else if (spell === 'teleport') this.whisk(target);
+    else if (target.rival) this.bewitch(target.rival);
+    else this.foes.polymorph(target, power);
     return true;
+  }
+
+  // A fireball is a bomb of the goblin's own that is already going off, so it can start a chain.
+  callDown({ x, y }) {
+    const bomb = { id: this.nextId++, type: 'fireball', x, y, fuse: null, own: true, by: this.me };
+    this.bombs.push(bomb);
+    this.setOff(bomb, this.newChain(this.me), T.FALL_TIME);
+  }
+
+  whisk({ x, y }) {
+    const g = this.goblin;
+    const from = { x: g.x, y: g.y };
+    Object.assign(g, { x, y, fromX: x, fromY: y, mode: 'idle', t: 0 });
+    this.emit('whisk', { from, x, y });
   }
 
   // Vs.: the same spell a boss would cast. Sheep can't throw.
@@ -1033,7 +1069,7 @@ export class World {
   // Vs.: this player's time is up.
   expire() { if (this.myTurn) this.tell({ kind: 'late', at: this.step }); }
   // What there is to pick from, in hotbar order.
-  get kit() { return this.power ? [...this.unlocked, 'power'] : this.unlocked; }
+  get kit() { return this.knack.spells ? [...this.unlocked, 'power'] : this.unlocked; }
   select(type) { if (this.kit.includes(type)) this.selected = type; }
   requestThrow(x, y) {
     if (this.coop) {
@@ -1702,7 +1738,7 @@ export class World {
     this.bottles = this.bottles.filter(lasts);
     this.each(() => {
       this.recharge();
-      if (this.charging) this.charging--;
+      if (this.charging && !--this.charging) { this.drawSpell(); this.emit('spellReady', { spell: this.spell }); }
       if (this.goblin.sheep && !--this.goblin.sheep) this.emit('unwoolled');
     });
     for (const o of [...this.obstacles.values()]) if (o.type === 'spikes' && --o.left <= 0) this.melt(o);

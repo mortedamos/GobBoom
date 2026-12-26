@@ -228,6 +228,7 @@ test('Plumbbob only shrugs off his own blasts', () => {
 
 test('Grizzleghast turns a rival into a sheep, who can\u2019t throw', () => {
   const { w, a, b, act } = vs('grizzleghast', 'gobb');
+  a.spell = 'sheep';
   assert.equal(w.as(a, () => w.powerTargets()).length, 0, 'too far off');
   b.place(3, 1);
   act(a, { kind: 'throw', type: 'power', x: 3, y: 1 });

@@ -286,7 +286,7 @@ export class Sound {
     const step = Math.min(count - 1, 19);
     const heavy = type === 'barrel' || type === 'keg';
     this.tone('sine', 170 + step * 4, 34, 0.8 * big, 0.35 + size * 0.4);          // thump you feel
-    if (!this.clip(type === 'fire' ? 'fireball' : heavy ? 'big' : 'small', 1.1 * big, 1.15 - size * 0.35)) {
+    if (!this.clip(type === 'fire' || type === 'fireball' ? 'fireball' : heavy ? 'big' : 'small', 1.1 * big, 1.15 - size * 0.35)) {
       this.hiss('highpass', 1800, 900, 0.5 * big, 0.06);
       this.hiss('lowpass', 2600, 90, 0.95 * big, 0.65, { echo: true });
     }

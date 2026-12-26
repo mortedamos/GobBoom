@@ -22,12 +22,15 @@ const PLAIN = {
   gobRange: 0,                  // extra tiles for Gob Bombs
   throwRange: 0,                // and for everything else, Skewer Rockets included
   tracker: 0,                   // enemies beaten by bombs it nudged: extra chance of a drink, and share of extra gold
-  power: null,                  // something to use: see POWERS
+  spells: null,                 // to cast with a button of their own, one at a time: see POWERS
 };
 
-// Abilities with a button of their own. every: turns between uses.
+// Spells. Which one comes next is a surprise: it is drawn when the wait is over, and kept until it is cast.
+export const SPELL_WAIT = 8;    // turns between casting one and getting the next
 export const POWERS = {
-  sheep: { name: 'Polymorph', blurb: 'Enemy to sheep \u00b7 4 tiles', ask: 'Pick an enemy to turn into a sheep', tint: 0x6fd6c8, every: 8, range: 4, turns: 4, backfire: 1 / 8 },
+  sheep: { name: 'Polymorph', blurb: 'Enemy to sheep \u00b7 4 tiles', ask: 'Pick an enemy to turn into a sheep', none: 'No enemy close enough to polymorph', tint: 0x6fd6c8, range: 4, turns: 4, backfire: 1 / 8 },
+  fireball: { name: 'Fireball', blurb: '3\u00d73 \u00b7 instant', ask: 'Pick where the fireball lands', none: 'Nowhere to aim', tint: 0xff7a1e, range: 5 },
+  teleport: { name: 'Teleport', blurb: 'Up to 6 tiles', ask: 'Pick a tile to teleport to', none: 'Nowhere to teleport to', tint: 0xb07cf0, range: 6 },
 };
 // An enemy wizard can spend its turn undoing a polymorph this close to it.
 export const COUNTERSPELL = { chance: 0.5, range: 6 };
@@ -77,7 +80,7 @@ export const GOBLINS = {
   grizzleghast: {
     tint: 0x6fd6c8, size: 1.18, pose: 1,
     hands: [[0.16, 0.59], [0.18, 0.24], [0.79, 0.45]], cheer: 3,
-    knack: { power: 'sheep' },
+    knack: { spells: ['sheep', 'fireball', 'teleport'] },
   },
   // Puzzles only. Nothing special, and proud of it.
   gobb: {

@@ -1,7 +1,7 @@
 // One player: a goblin and everything that belongs to it. The field, the enemies and
 // the score are everyone's, and live in world.js.
 import * as T from '../data/tuning.js';
-import { GOBLINS, POWERS } from '../data/goblins.js';
+import { GOBLINS } from '../data/goblins.js';
 
 export class Player {
   constructor({ seat = 0, name = '', goblin }) {
@@ -9,8 +9,8 @@ export class Player {
     this.name = name;
     this.who = goblin;
     this.knack = GOBLINS[goblin].knack;
-    this.power = POWERS[this.knack.power] || null;     // an ability with a button
-    this.charging = 0;       // turns until it can be used again
+    this.spell = null;       // ready to cast: a key of POWERS
+    this.charging = 0;       // turns until the next one turns up
     this.blessed = false;    // the Bishop's gods are paying attention
     this.heartbroken = false;
     this.hearts = T.HEARTS;
@@ -48,5 +48,5 @@ export class Player {
 }
 
 // What World hands on to whichever player is `me`.
-export const OWN = ['who', 'knack', 'power', 'charging', 'blessed', 'heartbroken', 'hearts', 'gold', 'selected', 'throws', 'moves',
+export const OWN = ['who', 'knack', 'spell', 'charging', 'blessed', 'heartbroken', 'hearts', 'gold', 'selected', 'throws', 'moves',
   'unlocked', 'bought', 'offers', 'ammo', 'recharging', 'drinks', 'trow', 'goblin'];

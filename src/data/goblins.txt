@@ -17,6 +17,8 @@
 #   Kaput              losing the last heart
 #   Drink              picking up a drink
 #   Talent works       when the goblin's own talent does something
+#   Fireball           Grizzleghast only, casting one
+#   Teleport           Grizzleghast only, casting it
 #   Spell backfires    Grizzleghast only
 #   Spell countered    Grizzleghast only
 #
@@ -332,8 +334,8 @@ Title: Self-taught wizard
 Description: The robe came from a taller wizard. So did the spell.
 
 Talents:
-- Polymorph: every 8 turns, turn an enemy within 4 tiles into a sheep for 4 turns. Not Titans
-- A blast it survives breaks the spell, and enemy wizards may counter it
+- Every 8 turns, a surprise spell: Polymorph, Fireball or Teleport
+- Polymorph makes an enemy a sheep for 4 turns, Fireball burns 3×3 tiles at once, and Teleport goes up to 6 tiles
 
 Start of a level:
 - I have read a book! Most of it!
@@ -362,6 +364,16 @@ Talent works:
 - Baa-bracadabra!
 - Wool you look at that!
 - Shear genius!
+
+Fireball:
+- I didn’t ask how big the room was!
+- Mind your eyebrows!
+- Fire! The good kind!
+
+Teleport:
+- Now you see me… now I’m here!
+- Did all of me arrive?
+- Meant to do that!
 
 Spell backfires:
 - That’s… not a sheep.

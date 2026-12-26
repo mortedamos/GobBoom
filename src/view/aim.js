@@ -1,7 +1,6 @@
 // Shows where the next throw will land and exactly what it will cover.
 import * as THREE from 'three';
 import { EXPLOSIVES } from '../data/tuning.js';
-import { POWERS } from '../data/goblins.js';
 
 const MAX = 400;
 
@@ -119,7 +118,7 @@ export class AimView {
       if (push?.bomb === o && push.sinks) continue;
       const b = push?.bomb === o ? { ...o, x: push.x, y: push.y } : o;
       const lit = b.fuse !== null;
-      if (b.state !== 'armed' || !(lit || world.selected !== 'power' && tiles.some((t) => t.x === b.x && t.y === b.y))) continue;
+      if (b.state !== 'armed' || !(lit || (world.selected !== 'power' || world.spell === 'fireball') && tiles.some((t) => t.x === b.x && t.y === b.y))) continue;
       for (const t of world.blastOf(b)) {
         const now = b.fuse === 1;
         const at = `${t.x},${t.y}`;
@@ -144,7 +143,7 @@ export class AimView {
     let dots = 0;
     this.spot.visible = !!shot;
     if (shot) {
-      const { tint, shape } = EXPLOSIVES[shot.type] || POWERS[world.knack.power];
+      const { tint, shape } = EXPLOSIVES[shot.type] || world.power;
       const ready = world.readyToThrow(shot.type);
       for (const t of tiles) this.put(this.tiles, n++, t.x, t.y, 0.03, t.obstacle && !t.breaks ? 0x6b6478 : tint);
       this.tiles.material.opacity = (ready ? 0.7 : 0.3) + Math.sin(time * 7) * 0.08;

@@ -1,6 +1,6 @@
 // Keeps one model on screen for every obstacle, dummy and explosive.
 import * as THREE from 'three';
-import { CHAIN_DELAY, EXPLOSIVES, FLIGHT_TIME } from '../data/tuning.js';
+import { CHAIN_DELAY, EXPLOSIVES, FALL_TIME, FLIGHT_TIME } from '../data/tuning.js';
 import { makeCoins, makeDrink, makeExplosive, makeTarget, makeTrap, obstacleModels } from './models.js';
 import { Wreckage, hides, hutModel, makeChest, makeOpenChest, middle } from './huts.js';
 import { rigging } from './ship.js';
@@ -169,6 +169,12 @@ export class Actors {
       v.root.position.set(X(t.fromX + (t.x - t.fromX) * k), Math.sin(k * Math.PI) * 1.4, X(t.fromY + (t.y - t.fromY) * k));
     }
     for (const b of world.bombs) {
+      if (b.type === 'fireball') {
+        const up = 0.4 + Math.max(0, b.timer / FALL_TIME) * 8;
+        this.fx.puff(X(b.x), up, X(b.y), 0, 1.5, 0, 0.5, 0.16, Math.random() < 0.4 ? 0xffd34d : 0xff7a1e);
+        this.fx.bit(this.fx.sparks, X(b.x), up + 0.3, X(b.y), 1.2, 2, 0.1, 0.4, 0xffc14d);
+        continue;
+      }
       seen.add(b.id);
       const v = this.views.get(b.id) || this.add(b.id, makeExplosive[b.type], 'bomb');
       const def = EXPLOSIVES[b.type];

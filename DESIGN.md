@@ -179,10 +179,13 @@ After picking Clear 'Em Out or Last Goblin Standing, the player chooses a goblin
 | **Professor Plumbbob** | His bombs have a 25% chance to leave fire for a turn. Firepots burn for 4 turns, not 3 | 50% chance that his own blasts don't hurt him when they catch him. Everyone else's always do |
 | **Spooncroft** | A chain of 4 or more blasts takes a turn off the wait for all his explosives | After he is hurt, his next chain that scores starts at ×2 |
 | **Rahrah** | 4 drinks at once, not 3 | Drinks last 18 turns, and the chance of one dropping is 35%, not 25% |
-| **Grizzleghast** | Polymorph: every 8 turns, turns an enemy within 4 tiles into a sheep for 4 turns | 1 spell in 8 makes a chicken, which never stands still |
+| **Grizzleghast** | Every 8 turns, a surprise spell: Polymorph, Fireball or Teleport, each as likely as the others. The button shows a question mark until the wait is over. He keeps the spell until he casts it | 1 Polymorph in 8 makes a chicken, which never stands still |
 | **Gobb** | None. Puzzles only | |
 
-- **Buttons:** Polymorph sits at the end of the hotbar (F on the keyboard). Using it doesn't use up the turn's throw. It is ready again in each new area.
+- **Spells** sit at the end of the hotbar (F on the keyboard). Casting one uses up neither the turn's throw nor its move. Each new area starts with a new one ready.
+  - **Polymorph:** turns an enemy within 4 tiles into a sheep for 4 turns, or in Vs. a rival for a few.
+  - **Fireball:** hits 3×3 tiles within 5 tiles at once, over any obstacle, as hard as a Gob Bomb. It counts as his own bomb, so it can start a chain and can hurt him.
+  - **Teleport:** to any free tile within 6, whatever is in between. Never onto a trap.
 - **Sheep** wander, can't attack and pay as usual when blown up. The spell ends when its time is up or when the sheep survives a blast. An enemy wizard within 6 tiles of a sheep has a 50% chance on its turn to counterspell instead of attacking. Titans can't be polymorphed.
 - **"His own bombs"** means bombs the goblin threw. Powder kegs on the map get no glitter or fire.
 - **Trimmings,** in `src/view/flair.js` and only for show: Laurel hovers just off the ground with her wings beating, landing on tiptoe for a few seconds now and then, and glitter always twinkles around her and trails behind, Plumbbob's hair smokes (more so after a blast catches him), and Grizzleghast gives off blue arcane power for a few seconds now and then, and whenever he casts Polymorph. Mumbleypeg shakes loose a few coins at every hop, more the richer she is; they can't be picked up. Rahrah jitters and steams from the ears, more with every drink she has going. Now and then an eye or a tooth glints under Pilcrow's hood.

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { World } from './sim/world.js';
 import { makeField, tour } from './data/fields.js';
 import { makePuzzle } from './sim/puzzle.js';
-import { GOBLINS, PLAYABLE } from './data/goblins.js';
+import { GOBLINS, PLAYABLE, POWERS } from './data/goblins.js';
 import { DRINKS, ENEMIES, EXPLOSIVES, FALL_TIME, SPREAD_DELAY, TRAPS, VERSUS } from './data/tuning.js';
 import { Stage } from './view/stage.js';
 import { Effects } from './view/fx.js';
@@ -201,7 +201,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     if (!e.repeat) world.stay();
   } else if (/^Digit[1-6]$/.test(e.code) && world.unlocked[e.code[5] - 1]) choose(world.unlocked[e.code[5] - 1]);
-  else if (e.code === 'KeyF' && world.power && !e.repeat) choose(world.selected === 'power' ? 'gob' : 'power');
+  else if (e.code === 'KeyF' && world.knack.spells && !e.repeat) choose(world.selected === 'power' ? 'gob' : 'power');
   else if (e.code === 'KeyM') toggleMute();
 });
 const canvas = $('#game');
@@ -705,19 +705,27 @@ const react = {
   tracked({ x, y }) { hud.floater('Good hunting!', stage.x(x), 1.9, stage.x(y), 0x8fe08a, 1); say('knack', { chance: 0.35 }); },
   shrug() { hud.floater('Didn\u2019t feel a thing!', goblin.pos.x, 1.4, goblin.pos.z, 0xff9a3c, 0.9); goblin.laugh(); sound.laugh(); say('knack'); },
   ballad() { carried().sing(2.5); sound.sparkle(); hud.floater('Power ballad!', goblin.pos.x, 1.7, goblin.pos.z, 0x9fb4ff, 1.1); say('knack', { pressing: true }); },
-  power() {
+  power({ kind }) {
     goblin.onThrow();
     haptics.buzz(20);
     sound.cast();
     carried().surge(2.5);
+    if (kind !== 'sheep') say(kind, { pressing: true });
   },
+  whisk({ from, x, y }) {
+    fx.poof(stage.x(from.x), stage.x(from.y), 0xb07cf0, 14);
+    fx.poof(stage.x(x), stage.x(y), 0xb07cf0, 14);
+    fx.ring(stage.x(x), stage.x(y), 1.1, 0xd8b8ff, 0.5);
+    sound.blink();
+  },
+  spellReady({ spell }) { sound.sparkle(); hud.floater(`${POWERS[spell].name}!`, goblin.pos.x, 1.6, goblin.pos.z, POWERS[spell].tint, 1); },
   polymorphed({ enemy }) {
     const [x, z] = [stage.x(enemy.x), stage.x(enemy.y)];
     fx.poof(x, z, 0x6fd6c8, 12);
     const wrong = enemy.form === 'chicken';
     if (wrong) sound.cluck(); else sound.baa();
     hud.floater(wrong ? 'Bawk?!' : 'Baa!', x, 1.6, z, 0xfff6df, 1.2);
-    if (!world.power || world.knack.power !== 'sheep') return;          // the boss did it to himself
+    if (!world.knack.spells) return;          // the boss did it to himself
     say(wrong ? 'backfire' : 'knack', { pressing: true });
   },
   restored({ enemy, by }) {
@@ -809,7 +817,7 @@ const dirge = () => { if (world.knack.ballad) sound.ballad(); else sound.kaput()
 const carried = () => mates.list.find((m) => m.goblin === goblin)?.flair || flair;
 // What happens to one goblin, or is done by it. Everything else happens to everyone.
 const PERSONAL = new Set(['hop', 'bump', 'landed', 'throw', 'noThrow', 'fling', 'hurt', 'patter', 'drink', 'woreOff', 'heal', 'unwoolled', 'goblinDazed',
-  'shrug', 'stuck', 'pilfer', 'hex', 'power', 'polymorphed', 'ballad', 'plunder', 'tracked', 'fetched', 'trapSprung', 'chainEnd', 'found', 'downed', 'revived', 'left', 'bought', 'ready', 'late']);
+  'shrug', 'stuck', 'pilfer', 'hex', 'power', 'whisk', 'spellReady', 'polymorphed', 'ballad', 'plunder', 'tracked', 'fetched', 'trapSprung', 'chainEnd', 'found', 'downed', 'revived', 'left', 'bought', 'ready', 'late']);
 function happen(e) {
   const mate = world.coop && PERSONAL.has(e.type) && e.seat !== world.local.seat && mates.of(e.seat);
   if (!mate) { react[e.type]?.(e); return; }
