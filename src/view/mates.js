@@ -2,7 +2,10 @@
 import { GOBLINS } from '../data/goblins.js';
 import { HEARTS } from '../data/tuning.js';
 
-const TINTS = [0x6fc3ff, 0xff8fb8, 0x9dff8a];
+// One for each seat, so that everyone sees the same player in the same colour.
+export const SEATS = [0xffa84f, 0x5fb8ff, 0xff7fc0, 0xb7f04a];
+// The colour a player's goblin is tinted, or null if nobody else picked the same one.
+export const hueOf = (whos, who, seat) => (whos.filter((w) => w === who).length > 1 ? SEATS[seat] : null);
 const EDGE = 12;             // pixels a name keeps from the side of the screen
 
 export class Mates {
@@ -11,6 +14,8 @@ export class Mates {
     Object.assign(this, { stage, make, pool: [], list: [], away: new Set() });
     this.names = document.querySelector('#names');
   }
+
+  hue(world, player) { return world.coop ? hueOf(world.players.map((p) => p.who), player.who, player.seat) : null; }
 
   // Everyone but the player here. Alone, that is nobody.
   set(world) {
@@ -25,10 +30,10 @@ export class Mates {
       }
       const m = this.pool[i];
       m.player = player;
-      m.goblin.tint = TINTS[i];
-      m.goblin.become(GOBLINS[player.who]);
+      m.goblin.tint = SEATS[player.seat];
+      m.goblin.become(GOBLINS[player.who], this.hue(world, player));
       m.goblin.deadT = null;
-      m.tag.style.setProperty('--tint', `#${TINTS[i].toString(16)}`);
+      m.tag.style.setProperty('--tint', `#${SEATS[player.seat].toString(16)}`);
       m.tag.firstChild.textContent = player.name;
       this.show(m, true);
       return m;

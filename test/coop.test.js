@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { World, DIRS } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
 import { HEARTS, REVIVED } from '../src/data/tuning.js';
+import { SEATS, hueOf } from '../src/view/mates.js';
 import { randomizer, of, hush } from './play.js';
 
 const GOBS = ['gobb', 'plumbbob', 'mumbleypeg', 'spooncroft', 'laurel', 'pilcrow', 'grizzleghast', 'rahrah', 'stabscotch'];
@@ -20,6 +21,14 @@ function pair({ friendly = false, who = ['gobb', 'gobb'] } = {}) {
   const bomb = (p, x, y, type = 'gob') => w.bombs.push({ id: w.nextId++, type, x, y, state: 'armed', timer: Infinity, fuse: 1, chain: null, own: true, by: p });
   return { w, a, b, run, act, bomb };
 }
+
+test('players who pick the same goblin are tinted apart, and nobody else is', () => {
+  const whos = ['laurel', 'pilcrow', 'laurel', 'laurel'];
+  const hues = whos.map((who, seat) => hueOf(whos, who, seat));
+  assert.equal(hues[1], null);
+  assert.deepEqual([hues[0], hues[2], hues[3]], [SEATS[0], SEATS[2], SEATS[3]]);
+  assert.equal(new Set(SEATS).size, 4);
+});
 
 test('the turn goes on once everyone has moved or stayed', () => {
   const { w, a, b, act } = pair();

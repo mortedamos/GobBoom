@@ -3,6 +3,7 @@
 import { rude } from '../../server/profanity.js';
 import { PLAYABLE } from '../data/goblins.js';
 import { Link, RELAY, listGames } from '../net/relay.js';
+import { hueOf } from './mates.js';
 import { WORDS } from './words.js';
 
 const $ = (s) => document.querySelector(s);
@@ -200,7 +201,10 @@ export class Lobby {
     $('#crew').innerHTML = [0, 1, 2, 3].map((seat) => {
       const p = players.find((q) => q.seat === seat);
       if (!p) return '<div class="free"><i></i><strong>Free</strong><small></small></div>';
-      const art = PLAYABLE.includes(p.goblin) ? `style="background-image:url(${import.meta.env.BASE_URL}art/goblin_${p.goblin}.png)"` : '';
+      const url = `url(${import.meta.env.BASE_URL}art/goblin_${p.goblin}.png)`;
+      const hue = hueOf(players.map((q) => q.goblin), p.goblin, seat);
+      const dye = hue === null ? '' : `;--dye:#${hue.toString(16)};mask-image:${url}" class="dyed`;
+      const art = PLAYABLE.includes(p.goblin) ? `style="background-image:${url}${dye}"` : '';
       const how = !p.here ? 'Away' : p.ready ? 'Ready' : seat === host ? 'Host' : 'Not ready';
       return `<div class="${p.ready ? 'set' : ''}"><i ${art}></i><strong>${safe(p.name)}</strong><small>${how}</small></div>`;
     }).join('');

@@ -298,7 +298,7 @@ function enter(next) {
   const { mode } = world;
   mates.set(world);
   lag = 0;
-  goblin.become(GOBLINS[world.who]);
+  goblin.become(GOBLINS[world.who], mates.hue(world, world.local));
   if (world.knack.ballad) sound.readySolo();
   hud.hush();
   quiet = 0;

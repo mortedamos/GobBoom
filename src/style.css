@@ -464,6 +464,7 @@ body:not(.touch) :is(#pad, #more, .full, .bytouch), body[data-mode=menu] :is(#pa
 #crew { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
 #crew div { min-width: 0; padding: 6px 6px 10px; text-align: center; background: var(--raised); border: 3px solid transparent; border-radius: 12px; } #crew .set { border-color: var(--goblin); } #crew .free { opacity: .45; }
 #crew i { display: block; aspect-ratio: 1; background: 0 0 / 400% 100% no-repeat; }
+#crew .dyed { isolation: isolate; mask: 0 0 / 400% 100% no-repeat; } #crew .dyed::after { content: ''; display: block; height: 100%; background: var(--dye); mix-blend-mode: color; opacity: .45; }
 #crew strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #crew small { display: block; min-height: 1.4em; font-size: 14px; color: var(--dim); } #crew .set small { color: var(--goblin); }
 @media (max-width: 560px) { #lobby .card { padding: 14px 14px 16px; } #lobby h2 { font-size: 28px; } #crew { grid-template-columns: 1fr 1fr; } #crew i { width: 96px; margin: auto; } .fields :is(input, select) { font-size: 16px; } .fields fieldset span { font-size: 15px; } }
 @media (max-height: 520px) { #lobby .card { padding: 8px 18px 12px; } #lobby h2 { margin-bottom: 6px; font-size: 24px; } #games { height: 96px; } #games p { padding: 24px 10px; } #crew i { height: 64px; width: 64px; margin: auto; } }

@@ -62,6 +62,7 @@ const REST = [6, 11];                  // seconds of standing about between anti
 const WING = { size: 0.58, root: [0.05, 0.77], droop: 0.42 };     // of her picture, where it joins on in its own, and its tilt outward
 const HOVER = { height: 0.17, bob: 0.035, fly: [11, 20], rest: [2, 3.5] };     // the last two in seconds
 const between = ([a, b]) => a + Math.random() * (b - a);
+const DYE = 0.45;                      // how strongly players with the same goblin are tinted; also in style.css
 const SAT = 0.9;                       // the size of the picture in tears
 const SLEEPY = 75;                     // seconds of nothing before it nods off
 
@@ -90,6 +91,7 @@ export class GoblinView {
     this.crying = false;
     this.big = 1;
     this.tint = 0xe0bc6a;    // of the ring at its feet
+    this.dyes = new Map();
     this.hands = HANDS;
     const geo = new THREE.PlaneGeometry(SIZE, SIZE / Math.cos(PITCH));
     const mat = new THREE.MeshBasicMaterial({ map: this.map, transparent: true, alphaTest: 0.35 });
@@ -105,7 +107,7 @@ export class GoblinView {
     this.spin = new THREE.Group();
     this.spin.add(this.sprite, this.ghost);
     // Laurel's wings, joined on behind her so that they can beat.
-    const wingMap = new THREE.CanvasTexture(brighten(wing, 1.08));
+    const wingMap = this.wingMap = new THREE.CanvasTexture(brighten(wing, 1.08));
     wingMap.colorSpace = THREE.SRGBColorSpace;
     this.wingMat = new THREE.MeshBasicMaterial({ map: wingMap, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide });
     const [wx, wy] = WING.root;
@@ -162,15 +164,40 @@ export class GoblinView {
     this.pos = new THREE.Vector3();
   }
 
-  // Someone else's turn to play.
-  become({ id, size, hands, cheer, wings, jitters }) {
+  // The same picture washed in a colour, light where it was light and dark where it was dark.
+  dyed(map, hue) {
+    const kept = this.dyes.get(map)?.[hue];
+    if (kept) return kept;
+    const { width, height } = map.image;
+    const c = Object.assign(document.createElement('canvas'), { width, height });
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(map.image, 0, 0);
+    const d = g.getImageData(0, 0, width, height);
+    const to = [hue >> 16, (hue >> 8) & 255, hue & 255];
+    const light = ([r, gr, b]) => r * 0.3 + gr * 0.59 + b * 0.11;
+    for (let i = 0; i < d.data.length; i += 4) {
+      const k = light(d.data.subarray(i, i + 3)) / light(to);
+      for (let j = 0; j < 3; j++) d.data[i + j] += (Math.min(255, to[j] * k) - d.data[i + j]) * DYE;
+    }
+    g.putImageData(d, 0, 0);
+    const made = new THREE.CanvasTexture(c);
+    made.colorSpace = THREE.SRGBColorSpace;
+    made.repeat.copy(map.repeat);
+    this.dyes.set(map, { ...this.dyes.get(map), [hue]: made });
+    return made;
+  }
+
+  // Someone else's turn to play. hue: a wash of colour, to tell it from another just like it.
+  become({ id, size, hands, cheer, wings, jitters }, hue = null) {
+    const own = (map) => (hue === null ? map : this.dyed(map, hue));
+    this.wingMat.map = own(this.wingMap);
     this.jitters = !!jitters;
     this.wingAt = wings || null;
     this.hover = 0;
     this.aloft = true;
     this.aloftT = between(HOVER.fly);
-    this.map = this.sprite.material.map = this.ghost.material.map = this.maps[id];
-    this.down = this.downs[id];
+    this.map = this.sprite.material.map = this.ghost.material.map = own(this.maps[id]);
+    this.down = own(this.downs[id]);
     this.big = size;
     this.idle = 0;
     this.antic = null;
@@ -357,9 +384,7 @@ export class GoblinView {
     const beat = this.helloT / HELLO.each;
     const flash = beat < HELLO.flashes ? 1 - (beat % 1) : 0;
     const glow = soot + (flash > 0.5 ? (this.calm ? 0.8 : 3) : 0);
-    this.mat.color.setRGB(glow, glow, glow);
-    this.ghost.material.color.setRGB(glow, glow, glow);
-    this.wingMat.color.setRGB(glow, glow, glow);
+    for (const m of [this.mat, this.ghost.material, this.wingMat]) m.color.setRGB(glow, glow, glow);
     if (this.wingAt) {
       const [x, y] = this.crying ? this.wingAt[4] : this.wingAt[frame];
       for (const w of this.wings) { w.position.set((x - 0.5) * size, (1 - y - FOOT) * h - mid, -0.04); w.visible = this.sprite.visible && !woolly; }
