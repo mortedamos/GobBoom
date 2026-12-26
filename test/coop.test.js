@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, DIRS } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
-import { HEARTS, REVIVED } from '../src/data/tuning.js';
+import { HEARTS, REVIVED, VERSUS } from '../src/data/tuning.js';
 import { SEATS, hueOf } from '../src/view/mates.js';
 import { randomizer, of, hush } from './play.js';
 
@@ -10,8 +10,8 @@ const GOBS = ['gobb', 'plumbbob', 'mumbleypeg', 'spooncroft', 'laurel', 'pilcrow
 const crewOf = (...who) => who.map((goblin, seat) => ({ seat, name: `P${seat}`, goblin }));
 
 // Two goblins alone on a bare field, whose actions come straight back to them.
-function pair({ friendly = false, who = ['gobb', 'gobb'] } = {}) {
-  const w = new World(Array(9).fill('.........').map((row, y) => (y === 4 ? '....G....' : row)), { mode: 'clear', random: randomizer(5).random, crew: crewOf(...who), friendly });
+function pair({ friendly = false, who = ['gobb', 'gobb'], mode = 'clear' } = {}) {
+  const w = new World(Array(9).fill('.........').map((row, y) => (y === 4 ? '....G....' : row)), { mode, random: randomizer(5).random, crew: crewOf(...who), friendly });
   hush(w);
   w.send = (act) => w.hear({ t: 'act', seat: w.local.seat, act: JSON.parse(JSON.stringify(act)) });
   const [a, b] = w.players;
@@ -153,6 +153,92 @@ test('the next round waits until everyone is ready', () => {
   assert.equal(w.phase, 'play');
 });
 
+// ---- Vs. ----
+const vs = (...who) => pair({ mode: 'versus', who: who.length ? who : undefined });
+const stayAll = ({ act, w }) => { for (const p of w.living) act(p, { kind: 'move', dir: null }); };
+const floor = (w, p) => w.as(p, () => { p.goblin.safe = false; p.hearts = 1; p.blessed = false; w.hurt(1, { x: p.goblin.x + 1, y: p.goblin.y }, 0); });
+
+test('rivals start far apart, with nobody else about', () => {
+  for (let seed = 1; seed < 60; seed++) {
+    const w = new World(makeField, { mode: 'versus', random: randomizer(seed).random, crew: crewOf('gobb', 'gobb', 'gobb', 'gobb') });
+    assert.equal(w.foes.list.length, 0);
+    const at = w.players.map((p) => p.goblin);
+    for (const a of at) for (const b of at) if (a !== b) assert.ok(Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= 4, `seed ${seed}`);
+    for (const g of at) assert.ok(w.canEnter(g.x, g.y) && DIRS.some(([i, j]) => w.canEnter(g.x + i, g.y + j)), `seed ${seed} is boxed in`);
+  }
+});
+
+test('the last one standing wins the round, and enough of them win the match', () => {
+  const { w, a, b, act, run } = vs();
+  for (let n = 1; n <= VERSUS.wins; n++) {
+    assert.equal(w.round, n);
+    assert.equal(b.hearts, HEARTS);
+    floor(w, b);
+    const events = run(1500);
+    assert.equal(of(events, 'bout')[0].winner, a);
+    assert.equal(a.wins, n);
+    if (n === VERSUS.wins) break;
+    assert.equal(w.phase, 'shop');
+    assert.ok(b.gold > a.gold, 'something for the loser');
+    act(a, { kind: 'next' });
+    act(b, { kind: 'next' });
+  }
+  assert.ok(w.over && w.champion === a);
+  assert.ok(!w.as(a, () => w.dead) && w.as(b, () => w.dead));
+});
+
+test('nobody wins a round that knocks everyone out', () => {
+  const { w, a, b, run } = vs();
+  floor(w, a);
+  floor(w, b);
+  assert.equal(of(run(1500), 'bout')[0].winner, null);
+  assert.deepEqual([a.wins, b.wins, w.phase, w.over], [0, 0, 'shop', false]);
+});
+
+test('stout only helps against your own bombs in Vs.', () => {
+  const g = vs();
+  g.b.drinks.stout = 9;
+  g.bomb(g.b, 6, 7);
+  stayAll(g);
+  assert.equal(g.b.hearts, HEARTS);
+  g.bomb(g.a, g.b.goblin.x - 1, g.b.goblin.y);
+  stayAll(g);
+  assert.equal(g.b.hearts, HEARTS - 1);
+});
+
+test('Grizzleghast turns a rival into a sheep, who can\u2019t throw', () => {
+  const { w, a, b, act } = vs('grizzleghast', 'gobb');
+  assert.equal(w.as(a, () => w.powerTargets()).length, 0, 'too far off');
+  b.place(3, 1);
+  act(a, { kind: 'throw', type: 'power', x: 3, y: 1 });
+  assert.ok(b.goblin.sheep > 0 && !w.as(b, () => w.readyToThrow('gob')));
+  assert.ok(a.charging > 0);
+});
+
+test('fireworks dazzle rivals, but not whoever threw them', () => {
+  const g = vs();
+  g.b.place(2, 1);
+  g.bomb(g.a, 2, 2, 'firework');
+  stayAll(g);
+  assert.ok(g.b.goblin.chilled && g.b.throws === 0);
+  assert.ok(!g.a.goblin.chilled);
+});
+
+test('a round that drags on ends in sudden death', () => {
+  const g = vs();
+  const events = [];
+  for (let i = 0; i < 80 && g.w.phase === 'play'; i++) { for (const p of g.w.living) events.push(...g.act(p, { kind: 'move', dir: null })); }
+  assert.equal(of(events, 'sudden').length, 1);
+  assert.ok(of(events, 'bout').length);
+});
+
+test('whoever stays when all the others have left wins', () => {
+  const { w, a, run } = vs();
+  w.hear({ t: 'gone', seat: 1 });
+  run();
+  assert.ok(w.over && w.champion === a);
+});
+
 // ---- all the copies ----
 const LOCAL = new Set(['source', 'events', 'hurry', 't', 'wait', 'timer', 'endTimer', 'inbox', 'sent', 'local', 'me', 'selected', 'acting', 'still']);
 const stateOf = (w) => {
@@ -166,7 +252,7 @@ const stateOf = (w) => {
 
 // Every player has a copy of their own, and hears of things whenever the network feels like it.
 // Returns what each copy looked like before every action.
-export function party(seed, { mode = 'clear', turns = 60, tamper = null } = {}) {
+export function party(seed, { mode = 'clear', turns = 60, ticks = 60_000, tamper = null } = {}) {
   const { random, pick } = randomizer(seed);
   const size = 2 + (seed % 3);
   const crew = crewOf(...Array.from({ length: size }, () => GOBS[pick(GOBS.length)]));
@@ -198,7 +284,7 @@ export function party(seed, { mode = 'clear', turns = 60, tamper = null } = {}) 
     }
     w.press(random() < 0.15 ? null : DIRS[pick(4)]);
   };
-  for (let tick = 0; tick < 60_000 && copies[0].w.step < turns && !copies.every((c) => c.w.over); tick++) {
+  for (let tick = 0; tick < ticks && copies[0].w.step < turns && !copies.every((c) => c.w.over); tick++) {
     for (const c of copies) {
       if (c.heard < log.length && random() < 0.25) c.w.hear(structuredClone(log[c.heard++]));
       c.w.update(1 / 60);
@@ -224,6 +310,18 @@ test('every copy stays the same, whoever is playing at it and however late thing
     for (const k of p.kinds) kinds.add(k);
   }
   for (const k of ['move', 'throw', 'gone']) assert.ok(kinds.has(k), k);
+});
+
+test('copies of a match stay the same too, to the end', () => {
+  let ended = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const p = party(seed, { mode: 'versus', turns: 2000, ticks: 400_000 });
+    assert.equal(same(p), null, `seed ${seed}`);
+    assert.ok(p.copies.every((c) => c.w.over), `seed ${seed} never ended: turn ${p.copies[0].w.step}, ${p.copies[0].w.phase}`);
+    if (p.copies[0].w.champion.wins === VERSUS.wins) ended++;
+    assert.equal(new Set(p.copies.map((c) => c.w.champion.seat)).size, 1);
+  }
+  assert.ok(ended > 6);
 });
 
 test('that would notice a copy going astray', () => {

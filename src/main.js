@@ -5,7 +5,7 @@ import { World } from './sim/world.js';
 import { makeField, tour } from './data/fields.js';
 import { makePuzzle } from './sim/puzzle.js';
 import { GOBLINS, PLAYABLE } from './data/goblins.js';
-import { DRINKS, ENEMIES, EXPLOSIVES, FALL_TIME, SPREAD_DELAY, TRAPS } from './data/tuning.js';
+import { DRINKS, ENEMIES, EXPLOSIVES, FALL_TIME, SPREAD_DELAY, TRAPS, VERSUS } from './data/tuning.js';
 import { Stage } from './view/stage.js';
 import { Effects } from './view/fx.js';
 import { Actors } from './view/actors.js';
@@ -278,7 +278,7 @@ function begin(mode) {
 // Everyone has pressed Start. Returns what to do with each message from the relay.
 function together({ start: { seed, mode, friendly, terrain, players }, seat, send }) {
   const crew = players.map((p) => ({ ...p, goblin: Object.hasOwn(GOBLINS, p.goblin) ? p.goblin : 'gobb' }));
-  const kind = mode === 'cooprush' ? 'rush' : 'clear';
+  const kind = { cooprush: 'rush', versus: 'versus' }[mode] || 'clear';
   const source = kind === 'rush' ? tour(terrain || null) : (random, last, now, through) => makeField(random, last, now || terrain || null, through);
   const w = new World(source, { mode: kind, random: seeded(seed), crew, local: seat, friendly });
   w.send = send;
@@ -495,13 +495,27 @@ const react = {
   downed() { sound.kaput(); hud.announce(goblin === mine ? 'Knocked out!' : `${world.me.name} is down!`); },
   revived() { fx.ring(goblin.pos.x, goblin.pos.z, 1.4, 0xa8e05a, 0.7); sound.regrow(); },
   left() { hud.announce(`${world.me.name} has left`); if (world.phase === 'shop') world.as(world.local, () => hud.updateShop(world)); },
+  bout({ winner }) {
+    hud.announce(!winner ? 'Nobody left standing!' : winner === world.local ? 'You win the round!' : `${winner.name} wins the round!`);
+    if (winner !== world.local) return;
+    sound.victory();
+    goblin.laugh();
+    wait(0.6, () => say('won', { pressing: true }));
+  },
+  sudden() { hud.announce('Sudden death!'); sound.horn(); },
+  match({ winner }) {
+    const ended = world;
+    $('#shop').hidden = true;
+    if (winner === world.local) { sound.victory(); goblin.laugh(); } else sound.kaput();
+    wait(2, () => { if (world === ended) hud.gameOver(ended, runBest); });
+  },
   bought() { if (goblin === mine) { sound.buy(); hud.updateShop(world); } },
   ready() { world.as(world.local, () => hud.updateShop(world)); },
   round({ round }) {
     if (world.coop) { $('#shop').hidden = true; document.activeElement?.blur(); sound.setSong(world.terrain); }
     fx.cleanGround();
     if (round > 1) dress();
-    if (world.mode !== 'rush' && (round > 1 || world.mode === 'survival')) { hud.announce(`Round ${round}`); sound.horn(); }
+    if (world.mode !== 'rush' && (round > 1 || world.mode === 'survival' || world.versus)) { hud.announce(`Round ${round}`); sound.horn(); }
     wait(1.2, () => say('start'));
   },
   puzzle({ number }) {
@@ -795,6 +809,22 @@ function happen(e) {
 // Copies of a shared game must all take the same steps, however fast this screen is.
 const TICK = 1 / 60;
 let lag = 0;
+// In Vs. nobody can keep the others waiting for ever, or hang back to see what they do.
+// When it runs out, the goblin stays put, turns things down, or is done shopping.
+let clock = null;            // { at, left }: what for, and the seconds left
+function tickClock(dt) {
+  const w = world;
+  const rivals = w.crew.filter((p) => p !== w.local);
+  const at = !w.versus || w.over ? null : w.waiting ? w.mine && `asked ${w.questions}`
+    : w.phase === 'shop' ? !w.local.ready && rivals.some((p) => p.ready) && `shop ${w.round}`
+      : w.myTurn && rivals.some((p) => p.done) && `turn ${w.step}`;
+  if (!at) clock = null;
+  else if (clock?.at !== at) clock = { at, left: w.phase === 'shop' ? VERSUS.shop : VERSUS.clock };
+  else if ((clock.left -= dt) <= 0) {
+    if (w.offer) w.answer(false); else if (w.loot) w.leaveChest(); else if (w.phase === 'shop') w.nextRound(); else w.stay();
+  }
+  hud.clock = clock ? Math.max(1, Math.ceil(clock.left)) : 0;
+}
 // Closes on the goblin as it runs out of one area, opens on it in the next.
 const iris = $('#iris');
 function showIris() {
@@ -806,7 +836,7 @@ function showIris() {
   const size = Math.max(0, k) ** 1.6 * Math.hypot(innerWidth, innerHeight) * 2;
   Object.assign(iris.style, { left: `${x}px`, top: `${y}px`, width: `${size}px`, height: `${size}px` });
 }
-function step(real) {
+function step(real, seen = true) {
   sinceFreeze += real;
   let speed = 1;
   if (slow > 0) { slow -= real; speed = 0.35; }
@@ -818,6 +848,7 @@ function step(real) {
   cursor = !playing || world.over || world.phase === 'shop' ? null : touch.on ? touch.aimed : look && stage.pick(...look);
   if (playing && world.coop) for (lag += dt; lag >= TICK; lag -= TICK) world.update(TICK);
   else if (playing) world.update(dt);
+  if (playing) tickClock(real);
   stage.follow = world.phase === 'leaving';
   if (playing && world.goblin !== greeted.goblin) {
     greeted = { goblin: world.goblin, turn: world.turn };
@@ -862,7 +893,7 @@ function step(real) {
   showIris();
   hud.update(real, world, touch);
   sound.setFizz(world.bombs.filter((b) => b.state === 'armed' && b.fuse !== null).length);
-  stage.renderer.render(stage.scene, stage.camera);
+  if (seen) stage.renderer.render(stage.scene, stage.camera);
 }
 step(0);
 actors.skipIntro();
@@ -872,6 +903,15 @@ stage.renderer.setAnimationLoop((now) => {
   step(Math.min(0.05, Math.max(0, (now - last) / 1000)));
   last = now;
 });
+// Browsers stop drawing a page nobody can see, sometimes without calling it hidden, and
+// slow its timers right down. A shared game has to carry on, so a worker keeps the time.
+const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 250)'], { type: 'text/javascript' })));
+ticker.onmessage = () => {
+  const now = performance.now();
+  if (now - last < 400 || !playing || !world.coop) return;
+  for (let left = Math.min(2, (now - last) / 1000); left > 0.01; left -= 0.05) step(Math.min(0.05, left), false);
+  last = now;
+};
 
 if (import.meta.env.DEV) {
   window.gob = { actors, mates, lobby, haptics, get world() { return world; }, step, stage, fx, sound, foes, wildlife, dress, begin, picker, splash, goblin, hud, say, stop: () => stage.renderer.setAnimationLoop(null) };

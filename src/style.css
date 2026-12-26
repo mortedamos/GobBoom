@@ -65,6 +65,8 @@ body:not([data-mode=fight]) :is(#hearts, #gold, #drinks), body:not([data-mode=fi
 #prompt { position: fixed; bottom: 158px; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 12px; padding: 5px 6px 5px 14px; white-space: nowrap;
   background: var(--panel); border-radius: 10px; transition: opacity .15s; }
 #prompt.busy { opacity: .35; }
+#clock { min-width: 1.4em; text-align: center; font: 400 18px/1 var(--title); color: var(--gold); } #clock:empty { display: none; }
+#tally[hidden], #wept[hidden] { display: none; }
 #prompt:not(.busy) #stay:disabled { display: none; }
 #prompt button { padding: 5px 9px; font-size: 14px; background: var(--raised); border-radius: 7px; }
 #prompt button:hover { background: var(--lift); }

@@ -152,7 +152,7 @@ export class Lobby {
     if (vs && !box.disabled) this.wanted = box.checked;
     if (vs) box.checked = true; else if (box.disabled) box.checked = this.wanted;
     box.disabled = vs;
-    $('#firenote').textContent = vs ? 'Always on in Vs.' : box.checked ? 'Your bombs, and whatever they set off, hurt your team' : 'Your bombs can’t hurt your team';
+    $('#firenote').textContent = vs ? 'Always on in Vs. Last goblin standing wins the round, first to two wins the match' : box.checked ? 'Your bombs, and whatever they set off, hurt your team' : 'Your bombs can’t hurt your team';
   }
   make() {
     const game = $('#newname').value.trim();

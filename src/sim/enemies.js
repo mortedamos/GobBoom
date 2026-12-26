@@ -36,6 +36,7 @@ export class Enemies {
   // The first enemies are already on the field when a round begins.
   startRound(round) {
     this.reset(round);
+    if (this.world.versus) return;
     if (this.world.mode === 'rush') this.wavesThisRound = 0;      // nobody but bosses
     if (this.inWaves) this.startWave();
     else for (let i = 0; i < T.SURVIVAL.start(round); i++) this.arrive(this.randomType(round));
@@ -140,7 +141,7 @@ export class Enemies {
 
   endTurn() {
     const w = this.world;
-    if (!w.fight || this.quiet) return;
+    if (!w.fight || this.quiet || w.versus) return;
     this.elapsed++;
     if (this.inWaves) { this.nextWave(); return; }
     if (--this.turnsLeft <= 0) { w.endRound(); return; }

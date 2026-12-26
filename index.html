@@ -29,7 +29,7 @@
   <div id="ouch"></div>
   <div id="banner"></div>
   <div id="chain" aria-live="off"></div>
-  <div id="prompt"><em></em><span></span><button id="stay">Stay put <kbd>Space</kbd></button></div>
+  <div id="prompt"><em></em><span></span><b id="clock"></b><button id="stay">Stay put <kbd>Space</kbd></button></div>
   <nav id="hotbar" aria-label="Explosives"></nav>
   <div id="pad" aria-label="Move">
     <button data-move="a" aria-label="Move up and left"><svg viewBox="0 0 24 24" style="rotate:-58deg"><path d="M12 3l8 9h-5v9H9v-9H4z"/></svg></button>
@@ -129,7 +129,7 @@
         <fieldset><legend>Game mode</legend>
           <label><input type="radio" name="mode" value="coop" checked><span>Co-op</span></label>
           <label><input type="radio" name="mode" value="cooprush"><span>Co-op Boss Rush</span></label>
-          <label><input type="radio" name="mode" value="versus" disabled><span>Vs. (soon)</span></label>
+          <label><input type="radio" name="mode" value="versus"><span>Vs.</span></label>
         </fieldset>
         <label class="switch"><span>Friendly fire</span><input id="friendly" type="checkbox" role="switch" aria-describedby="firenote"><small id="firenote"></small></label>
         <button class="main">Start<small>Opens the game for friends to join</small></button>

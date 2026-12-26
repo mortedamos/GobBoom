@@ -29,6 +29,7 @@ export class Player {
     this.done = false;       // has moved, and waits for the others
     this.down = false;       // knocked out until the fight is over
     this.gone = false;       // has left the game
+    this.wins = 0;           // rounds of Vs.
     this.ready = false;      // for the next round
     this.place(0, 0);
   }

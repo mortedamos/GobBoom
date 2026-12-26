@@ -2,7 +2,7 @@
 // below and drains `events` after each update.
 import * as T from '../data/tuning.js';
 import { GOBLINS } from '../data/goblins.js';
-import { BOSSES, RUSH } from '../data/bosses.js';
+import { BOSSES, HEX, RUSH } from '../data/bosses.js';
 import { Enemies } from './enemies.js';
 import { Player, OWN } from './player.js';
 
@@ -24,6 +24,7 @@ const ANSWERS = ['answer', 'take', 'takeAll', 'leaveChest'];
 export class World {
   // mode is 'practice' (dummies, no hearts lost), 'survival', 'clear', 'rush' (bosses only) or 'puzzle'
   // (no enemies, a few bombs, every obstacle to clear, and no second chances).
+  // 'versus' is for a crew only: no enemies but each other, and the last one standing wins the round.
   // goblin: who is playing, from goblins.js. Puzzles are always Gobb's.
   //
   // Playing together, there is a World on each player's computer, and all of them must
@@ -36,7 +37,9 @@ export class World {
     this.mode = mode;
     this.players = (crew || [{ seat: 0, goblin: mode === 'puzzle' ? 'gobb' : goblin }]).map((c) => new Player(c));
     this.coop = !!crew;
-    this.friendly = friendly;
+    this.versus = mode === 'versus';
+    this.champion = null;    // who won the match
+    this.friendly = friendly || this.versus;
     // Whose goblin, hearts, drinks and so on this.goblin, this.hearts... are: see as().
     [this.me] = this.players;
     this.local = this.players.find((p) => p.seat === local) || this.me;
@@ -166,7 +169,7 @@ export class World {
     for (const h of this.drawn.huts || []) this.build(h);
     this.pendingThrow = this.queued = null;
     this.fires = [];         // burning tiles: { x, y, left }
-    const spots = this.spotsBy(start);
+    const spots = this.versus ? this.corners(start) : this.spotsBy(start);
     this.each((p) => {
       this.recharging = [];
       this.charging = 0;
@@ -192,6 +195,26 @@ export class World {
       }
     }
     return spots;
+  }
+
+  // For rivals: as far from each other as the field allows, within reach of each other
+  // and not beside a keg. Who gets which is down to luck.
+  corners(start) {
+    const free = [start];
+    const seen = new Set([key(...start)]);
+    const ways = ([x, y]) => DIRS.map(([i, j]) => [x + i, y + j]).filter((at) => this.canEnter(...at));
+    for (const at of free) for (const next of ways(at)) {
+      if (seen.has(key(...next)) || this.bombAt(...next)) continue;
+      seen.add(key(...next));
+      free.push(next);
+    }
+    const good = free.filter(([x, y]) => !this.river.has(key(x, y)) && ways([x, y]).length > 1 && !this.bombs.some((b) => Math.abs(b.x - x) < 2 && Math.abs(b.y - y) < 2));
+    const from = good.length >= this.players.length ? good : free;
+    const apart = ([x, y], list) => Math.min(...list.map(([a, b]) => Math.abs(a - x) + Math.abs(b - y)));
+    const furthest = (list) => from.reduce((best, at) => (apart(at, list) > apart(best, list) ? at : best));
+    const spots = [furthest([start])];
+    while (spots.length < this.players.length) spots.push(furthest(spots));
+    return this.players.map(() => spots.splice(Math.floor(this.random() * spots.length), 1)[0]);
   }
 
   // ---- puzzles ----
@@ -247,7 +270,7 @@ export class World {
     this.emit('kaput');
   }
   // Blown up, not just out of bombs.
-  get dead() { return this.me.down || (this.over && this.failed !== 'empty'); }
+  get dead() { return this.me.down || (this.over && !this.versus && this.failed !== 'empty'); }
 
   // ---- rounds and the shop ----
   startRound() {
@@ -258,7 +281,9 @@ export class World {
       this.bought = [];
       this.blessed = this.knack.miracle;
       p.ready = false;
+      if (this.versus) this.hearts = T.HEARTS;
     });
+    this.bout = 0;           // turns of this round so far
     this.layOut();
     this.emit('round', { round: this.round });
     if (this.mode === 'rush' && this.round > 1) this.each(() => this.heal(RUSH.heal));
@@ -288,6 +313,40 @@ export class World {
     this.emit('roundWon', { round: this.round });
   }
 
+  // Vs.: at most one goblin is left. Nobody at all makes it a draw.
+  endBout() {
+    const winner = this.living[0] || null;
+    this.phase = 'ending';
+    this.lastArea = this.swept = true;
+    this.endTimer = T.ROUND_END;
+    this.coins = [];
+    this.bottles = [];
+    this.chests = [];
+    this.each((p) => { this.gold += T.VERSUS.gold + (p === winner ? 0 : T.VERSUS.consolation) + (this.knack.plunder ? T.VERSUS.plunder : 0); });
+    if (winner) winner.wins++;
+    this.emit('bout', { winner });
+    if (winner?.wins >= T.VERSUS.wins) this.crown(winner);
+  }
+  crown(winner) {
+    this.champion = winner;
+    this.over = true;
+    this.phase = 'done';
+    this.offer = this.loot = null;
+    this.emit('match', { winner });
+  }
+  // Long rounds are settled from above: more bombs every turn, close to whoever is left.
+  rain() {
+    const turns = ++this.bout - T.VERSUS.sudden;
+    if (turns <= 0 || this.living.length < 2) return;
+    if (turns === 1) this.emit('sudden');
+    for (let n = T.VERSUS.rain(turns); n > 0; n--) {
+      const spot = this.foes.randomSpot((x, y) => this.foes.gap(x, y) <= 2);
+      if (!spot) return;
+      const [x, y] = spot;
+      this.bombs.push({ id: this.nextId++, type: 'gob', x, y, fromX: x, fromY: y, state: 'flying', timer: T.FLIGHT_TIME, fuse: 1, chain: null, stray: true });
+    }
+  }
+
   // Whoever was knocked out is back on their feet once the fight is over.
   revive() {
     for (const p of this.crew.filter((q) => q.down)) {
@@ -295,7 +354,7 @@ export class World {
       const spot = this.canEnter(g.x, g.y) ? g : this.dryLand(g.x, g.y) || g;
       p.place(spot.x, spot.y);
       p.down = false;
-      p.hearts = T.REVIVED;
+      p.hearts = this.versus ? T.HEARTS : T.REVIVED;
       this.as(p, () => this.emit('revived'));
     }
   }
@@ -320,6 +379,7 @@ export class World {
       const b = this.bottles.shift();
       if (!b.asked) this.as(this.nearest(b), () => this.pickUp(b));
     } else if (this.swept && this.endTimer <= 0 && this.landed) {
+      this.revive();
       if (this.gate) this.leave(); else this.openShop();
     }
   }
@@ -478,7 +538,7 @@ export class World {
       const from = [...list];
       return Array.from({ length: Math.min(n, from.length) }, () => from.splice(Math.floor(this.random() * from.length), 1)[0]);
     };
-    const drinks = Object.keys(T.DRINKS);
+    const drinks = this.brews;
     const fresh = drinks.filter((id) => !this.drinking(id));
     const slots = T.SHOP_SLOTS.drinks + (this.knack.extraDrink ? 1 : 0);
     this.offers = [
@@ -532,8 +592,11 @@ export class World {
     if (plunder) this.emit('plunder', { x, y });
   }
 
+  // Every drink that is of any use.
+  get brews() { return Object.keys(T.DRINKS).filter((id) => !this.versus || !T.VERSUS.useless.includes(id)); }
+
   someDrink() {
-    const all = Object.keys(T.DRINKS);
+    const all = this.brews;
     const taken = (id) => this.drinking(id) || this.bottles.some((b) => b.type === id);
     const fresh = all.filter((id) => !taken(id));
     const from = fresh.length ? fresh : all;
@@ -889,6 +952,10 @@ export class World {
   // What the ability could be used on just now: enemies, or the goblin's own bombs.
   powerTargets() {
     const g = this.goblin;
+    if (this.knack.power === 'sheep' && this.versus) {
+      return this.living.filter((p) => p !== this.me && !p.goblin.sheep && dist(p.goblin.x - g.x, p.goblin.y - g.y) <= this.power.range)
+        .map((rival) => ({ rival, x: rival.goblin.x, y: rival.goblin.y }));
+    }
     if (this.knack.power === 'sheep') return this.foes.list.filter((e) => this.foes.canPolymorph(e) && dist(e.x - g.x, e.y - g.y) <= this.power.range);
     if (this.knack.power === 'remote') return this.bombs.filter((b) => b.own && b.state === 'armed' && this.thrower(b) === this.me);
     return [];
@@ -901,8 +968,30 @@ export class World {
     this.charging = this.power.every;
     this.selected = 'gob';
     this.emit('power', { kind: this.knack.power, target });
-    if (this.knack.power === 'sheep') this.foes.polymorph(target, this.power); else this.detonate(target);
+    if (target.rival) this.bewitch(target.rival);
+    else if (this.knack.power === 'sheep') this.foes.polymorph(target, this.power); else this.detonate(target);
     return true;
+  }
+
+  // Vs.: the same spell a boss would cast. Sheep can't throw.
+  bewitch(rival) {
+    const g = this.goblin;
+    const from = { x: g.x, y: g.y, who: this.who };
+    this.as(rival, () => {
+      this.goblin.sheep = HEX.turns;
+      this.throws = 0;
+      this.emit('hex', { enemy: from, at: { x: this.goblin.x, y: this.goblin.y }, kind: 'hit' });
+    });
+  }
+  // And glitter in a rival's eyes: no throwing next turn.
+  dazzleRivals(tiles, by, chance = 1) {
+    if (!this.versus) return;
+    for (const p of this.struck(tiles)) {
+      const g = p.goblin;
+      if (p === by || g.frosted || (chance < 1 && this.random() >= chance)) continue;
+      g.frosted = g.dazed = true;
+      this.as(p, () => this.emit('goblinDazed'));
+    }
   }
 
   // ---- player input ----
@@ -981,6 +1070,7 @@ export class World {
       this.leaveChest();
     }
     this.emit('left');
+    if (this.versus) { if (!this.over && this.crew.length === 1) this.crown(this.crew[0]); return; }
     if (!this.living.length && !this.over) { this.over = true; this.emit('kaput'); }
   }
 
@@ -1079,7 +1169,9 @@ export class World {
     if (fire) for (const t of tiles) if (this.obstacleAt(t.x, t.y)?.type !== 'wall') this.light(t.x, t.y, fire, bomb.own ? this.thrower(bomb) : null);
     const { knack } = this.thrower(bomb);
     if (bomb.own && knack.glitter) {
-      for (const { x, y } of this.sprinkle(bomb, tiles)) if (this.foes.at(x, y) && this.random() < knack.glitter) this.foes.dazzle(x, y, knack.dazeTurns);
+      const glitter = this.sprinkle(bomb, tiles);
+      this.dazzleRivals(glitter, this.thrower(bomb), knack.glitter);
+      for (const { x, y } of glitter) if (this.foes.at(x, y) && this.random() < knack.glitter) this.foes.dazzle(x, y, knack.dazeTurns);
     }
     if (bomb.foe) this.foes.mind.after(bomb, tiles);
     if (chain.pending === 0) this.finishChain(chain);
@@ -1226,7 +1318,10 @@ export class World {
       }
       this.emit(breaks ? 'obstacleBroken' : 'obstacleCracked', { obstacle, dist });
     }
-    if (def.dazzle) this.foes.dazzle(x, y, def.dazzle + (source.own ? this.thrower(source).knack.dazzle : 0));
+    if (def.dazzle) {
+      this.dazzleRivals([{ x, y }], this.thrower(source));
+      this.foes.dazzle(x, y, def.dazzle + (source.own ? this.thrower(source).knack.dazzle : 0));
+    }
     else this.foes.blasted(x, y, def.power, source, chain, def.steady);
     const target = def.power && this.targetAt(x, y);
     if (target) {
@@ -1246,7 +1341,7 @@ export class World {
     }
     if (!def.power) return;
     for (const p of this.struck([{ x, y }])) this.as(p, () => {
-      if (chain.flung.has(p) || this.spared(source, chain) || (!source.foe && this.drinking('stout'))) return;
+      if (chain.flung.has(p) || this.spared(source, chain) || (!source.foe && this.drinking('stout') && this.answersFor(source, chain))) return;
       // Shrugged off, the rest of the chain can't hurt it either. Fire still can.
       if (!def.steady && this.knack.shrug && !this.goblin.safe && this.phase === 'play' && !this.over && this.random() < this.knack.shrug) {
         chain.flung.add(p);
@@ -1260,6 +1355,9 @@ export class World {
     const mate = (p) => !!p && p !== this.me;
     return !this.friendly && !source.foe && (mate(source.by) || mate(chain.by));
   }
+
+  // Stout is proof against a goblin's own blasts, but not a rival's.
+  answersFor(source, chain) { return !this.versus || (source.by || chain.by) === this.me; }
 
   // Costs hearts and knocks the goblin away from the source.
   hurt(cost, source, tiles) {
@@ -1277,7 +1375,7 @@ export class World {
       this.me.down = true;
       this.emit('downed');
     }
-    if (!this.hearts && !(this.coop && this.living.length)) {
+    if (!this.hearts && !this.versus && !(this.coop && this.living.length)) {
       this.queued = this.pendingThrow = null;
       this.over = true;
       this.emit('kaput');
@@ -1341,7 +1439,7 @@ export class World {
     const amount = coin.amount * (this.drinking('gold') ? 2 : 1);
     this.gold += amount;
     // Nobody has to race a teammate for it: everyone gets as much.
-    for (const p of this.living) if (p !== this.me) p.gold += coin.amount * (p.drinks.gold > 0 ? 2 : 1);
+    if (!this.versus) for (const p of this.living) if (p !== this.me) p.gold += coin.amount * (p.drinks.gold > 0 ? 2 : 1);
     this.emit('coins', { coin, amount });
   }
 
@@ -1495,7 +1593,8 @@ export class World {
     if (q && this.stage !== 'plan' && (q.wait -= dt) <= 0) this.queued = null;
     if (!this.settled) return;
     if (this.stage === 'plan') {
-      if (this.decided) { if (this.obstacles.size) this.fail('empty'); else this.endArea(); }
+      if (this.versus && this.living.length < 2 && !this.flying) this.endBout();
+      else if (this.decided) { if (this.obstacles.size) this.fail('empty'); else this.endArea(); }
       else if (this.foes.cleared && !this.flying) this.endRound();
       else if (this.gate && this.foes.beaten && !this.flying) this.endArea();
       else if (q) this.act(q.dir);
@@ -1574,6 +1673,7 @@ export class World {
       if (r.open && !--r.open) this.emit('iceClosed', { x: r.x, y: r.y });
     }
     this.foes.endTurn();
+    if (this.versus) this.rain();
     if (this.phase === 'play') this.startTurn();
   }
 

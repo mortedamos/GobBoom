@@ -335,7 +335,7 @@ export class GoblinView {
     // The skull cloud blows away to show it sitting there in tears. Running out of bombs
     // in a puzzle is no better.
     if (!world.dead) this.deadT = null;
-    this.crying = this.deadT > HIDDEN || (world.over && !world.dead && g.mode === 'idle');
+    this.crying = this.deadT > HIDDEN || (world.over && !world.dead && !world.champion && g.mode === 'idle');
     this.ring.visible = !this.crying;
     const woolly = g.sheep > 0 && !world.over;
     this.wool.offset.x = g.mode === 'hop' && k < 1 ? 1 / 4 : 0;

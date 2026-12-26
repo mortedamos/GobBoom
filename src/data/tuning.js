@@ -121,6 +121,16 @@ export const KEG_REGROW = 5;
 export const HEARTS = 6;
 export const REVIVED = 2;            // hearts, for a teammate who was knocked out
 export const EXTRA = { enemies: 0.5, health: 0.6 };     // more of each for every goblin after the first
+// Vs.: every goblin for itself.
+export const VERSUS = {
+  wins: 2,                             // rounds, to win the match: best of three
+  gold: 40, consolation: 15,           // after each round, and extra for whoever didn't win it
+  plunder: 15,                         // extra for a goblin with a nose for gold, with nobody here to rob
+  sudden: 15,                          // turns until bombs start to fall from the sky
+  rain: (turns) => 1 + Math.ceil(turns / 2),     // of them, that many turns later
+  clock: 15, shop: 30,                 // seconds, once a rival is waiting for you
+  useless: ['gold', 'trow'],           // drinks, as nobody drops any coins
+};
 export const FIGHT_SLOWDOWN = 2.5;   // things grow back this much slower than in practice
 // The Gob Bomb is always there. The rest are unlocked for one round at a time.
 export const FIRST_ROUND = ['barrel'];

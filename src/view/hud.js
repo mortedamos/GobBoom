@@ -1,4 +1,4 @@
-import { DRINKS, EXPLOSIVES, HEARTS, PARTY, THROWABLE } from '../data/tuning.js';
+import { DRINKS, EXPLOSIVES, HEARTS, PARTY, THROWABLE, VERSUS } from '../data/tuning.js';
 import { GOBLINS, MISREAD, POWERS } from '../data/goblins.js';
 import { nickname } from './words.js';
 
@@ -10,6 +10,7 @@ export const MODES = {
   rush: { name: 'Boss Rush', best: 'gobboom.turns.rush' },
   puzzle: { name: 'Puzzle', best: 'gobboom.turns.puzzle' },
 };
+const safe = (words) => String(words).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const num = (v) => v.toLocaleString('en-US');
 const css = (tint) => `#${tint.toString(16).padStart(6, '0')}`;
 
@@ -117,6 +118,10 @@ export class Hud {
     const hand = EXPLOSIVES[world.selected] || world.power;
     const name = !touch.on ? '' : touch.holding ? `${hand.name} \u00b7 ${hand.blurb}` : 'Your turn';
     if (name !== this.hand) { this.hand = name; $('#prompt em').textContent = name; }
+    if (this.clock !== this.ticked) {
+      this.ticked = this.clock;
+      $('#clock').textContent = this.clock ? `${this.clock}` : '';
+    }
     if (prompt !== this.prompt) {
       this.prompt = prompt;
       if (prompt) $('#prompt span').textContent = prompt;
@@ -133,6 +138,7 @@ export class Hud {
     const names = (list) => new Intl.ListFormat('en', { type: 'conjunction' }).format(list.map((p) => p.name));
     if (this.offline) return 'Lost the connection. Getting back in…';
     if (world.waiting) return world.mine ? '' : `${world.asked.name} is making up their mind`;
+    if (local.down && world.versus) return 'Knocked out! You\u2019re back in the next round';
     if (local.down) return 'Knocked out! You\u2019ll be back up once this wave is over';
     const others = world.living.filter((p) => !p.done && p !== local);
     return local.done && world.stage === 'plan' && others.length ? `Waiting for ${names(others)}` : '';
@@ -202,6 +208,8 @@ export class Hud {
   setMode(mode, coop = false) {
     $('#reset').hidden = coop;
     this.offline = false;
+    this.clock = 0;          // seconds left to make a move, once others are waiting
+    $('#tally').hidden = mode === 'versus';
     this.lastLoot = this.lastOffer = undefined;
     document.body.dataset.mode = ['practice', 'puzzle'].includes(mode) ? mode : 'fight';
     $('#reset').textContent = mode === 'puzzle' ? 'Restart puzzle' : 'Restart';
@@ -224,6 +232,17 @@ export class Hud {
 
   // Round, clock or enemies left, and what the goblin is drinking.
   updateRound(world) {
+    if (world.versus) {
+      $('#round b').textContent = `Round ${world.round} \u00b7 First to ${VERSUS.wins}`;
+      // With more than two, the stars beside everyone's names say the rest.
+      const rivals = world.crew.filter((p) => p !== world.local);
+      $('#round span').textContent = rivals.length === 1 ? `You ${world.local.wins} \u00b7 ${rivals[0].name} ${rivals[0].wins}` : `Your wins: ${world.local.wins}`;
+      $('#round').classList.toggle('hurry', world.phase === 'play' && world.bout >= VERSUS.sudden);
+      $('#bars').hidden = true;
+      $('#bars').dataset.here = '';
+      this.updateDrinks(world);
+      return;
+    }
     const f = world.foes;
     const { bosses } = f;
     let status;
@@ -247,6 +266,9 @@ export class Hud {
     bosses.forEach((e, i) => bars.children[i].lastChild.style.setProperty('--left', Math.max(0, e.health / e.most)));
     $('#round span').textContent = status;
     $('#round').classList.toggle('hurry', world.mode === 'survival' && world.phase === 'play' && f.turnsLeft <= 3);
+    this.updateDrinks(world);
+  }
+  updateDrinks(world) {
     const key = JSON.stringify(world.drinks);
     if (key === this.lastDrinks) return;
     this.lastDrinks = key;
@@ -323,7 +345,7 @@ export class Hud {
 
   // ---- between rounds ----
   openShop(world) {
-    $('#shop h2').textContent = `${world.mode === 'rush' ? 'Fight' : 'Round'} ${world.round} won`;
+    $('#shop h2').textContent = `${world.mode === 'rush' ? 'Fight' : 'Round'} ${world.round} ${world.versus ? 'over' : 'won'}`;
     $('#bonus').textContent = world.quickBonus ? `Quick work: +${world.quickBonus} gold` : '';
     $('#goods').innerHTML = world.offers.map(({ kind, id, price, misread }) => {
       const drink = kind === 'drink';
@@ -389,10 +411,18 @@ export class Hud {
     $('#afresh').hidden = !puzzle;
     $('#again').hidden = world.coop;
     const record = list[0] === mine && mine.score > 0;
-    $('#result').innerHTML = `<b>${num(mine.score)}</b><span>${record ? 'New high score!' : MODES[world.mode].name}</span>
-      <table><thead><tr><th>${MODES[world.mode].name}</th><th>${puzzle ? 'Solved' : world.mode === 'rush' ? 'Fight' : 'Round'}</th><th>Chain</th>${puzzle ? '' : '<th>Goblin</th>'}</tr></thead><tbody>
-      ${list.map((s) => `<tr class="${s === mine ? 'mine' : ''}"><td>${num(Number(s.score) || 0)}</td><td>${Number(s.round) || 0}</td><td>×${Number(s.chain) || 0}</td>${puzzle ? '' : `<td>${(GOBLINS[s.goblin] || GOBLINS.gobb).name}</td>`}</tr>`).join('')}</tbody></table>`;
-    if (world.coop) $('#result').innerHTML = `<b>${num(world.score)}</b><span>Together, in ${world.mode === 'rush' ? 'fight' : 'round'} ${world.round}</span>`;
+    $('#wept').hidden = world.champion === world.local;
+    if (world.versus) {
+      const won = world.champion === world.local;
+      $('#over h2').textContent = won ? 'You win!' : `${world.champion.name} wins!`;
+      $('#why').textContent = world.crew.length < 2 ? 'Everyone else has left' : '';
+      $('#result').innerHTML = `<table><tbody>${[...world.players].sort((a, b) => b.wins - a.wins).map((p) => `<tr class="${p === world.local ? 'mine' : ''}"><td>${safe(p.name)}</td><td>${'★'.repeat(p.wins) || '–'}</td></tr>`).join('')}</tbody></table>`;
+    } else if (world.coop) $('#result').innerHTML = `<b>${num(world.score)}</b><span>Together, in ${world.mode === 'rush' ? 'fight' : 'round'} ${world.round}</span>`;
+    else {
+      $('#result').innerHTML = `<b>${num(mine.score)}</b><span>${record ? 'New high score!' : MODES[world.mode].name}</span>
+        <table><thead><tr><th>${MODES[world.mode].name}</th><th>${puzzle ? 'Solved' : world.mode === 'rush' ? 'Fight' : 'Round'}</th><th>Chain</th>${puzzle ? '' : '<th>Goblin</th>'}</tr></thead><tbody>
+        ${list.map((s) => `<tr class="${s === mine ? 'mine' : ''}"><td>${num(Number(s.score) || 0)}</td><td>${Number(s.round) || 0}</td><td>×${Number(s.chain) || 0}</td>${puzzle ? '' : `<td>${(GOBLINS[s.goblin] || GOBLINS.gobb).name}</td>`}</tr>`).join('')}</tbody></table>`;
+    }
     $('#over').hidden = false;
     $(world.coop ? '#quit' : '#again').focus();
   }

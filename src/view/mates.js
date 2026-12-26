@@ -34,7 +34,7 @@ export class Mates {
       m.goblin.become(GOBLINS[player.who], this.hue(world, player));
       m.goblin.deadT = null;
       m.tag.style.setProperty('--tint', `#${SEATS[player.seat].toString(16)}`);
-      m.tag.firstChild.textContent = player.name;
+      m.wins = null;
       this.show(m, true);
       return m;
     });
@@ -57,7 +57,9 @@ export class Mates {
         flair.update(dt, world, time);
         trow.sync(world, dt, time);
       });
+      const wins = player.wins ? ` ${'★'.repeat(player.wins)}` : '';
       const words = player.down ? 'Knocked out' : this.away.has(player.seat) ? 'Away' : `${'♥'.repeat(player.hearts)}${'♡'.repeat(Math.max(0, HEARTS - player.hearts))}${player.done ? ' ✓' : ''}`;
+      if (m.wins !== wins) { m.wins = wins; tag.firstChild.textContent = player.name + wins; }
       if (tag.lastChild.textContent !== words) tag.lastChild.textContent = words;
       const [x, y] = this.stage.toScreen(goblin.pos.x, goblin.pos.y + 1.2 * goblin.big, goblin.pos.z);
       const half = tag.offsetWidth / 2 + EDGE;
