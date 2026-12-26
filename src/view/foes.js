@@ -1,5 +1,6 @@
 // Painted enemies, posed in code: hopping, rearing, aiming, casting, reeling.
 import * as THREE from 'three';
+import { makeGlow, shine } from './flair.js';
 import { CHARGE_STEP, ENEMIES, FALL_TIME } from '../data/tuning.js';
 import { GOBLINS, PLAYABLE } from '../data/goblins.js';
 import { PITCH, YAW } from './stage.js';
@@ -111,15 +112,13 @@ export class EnemyViews {
     return v;
   }
 
-  // The Bishop's halo, for as long as his gods will save him, and Laurel's wings.
+  // The Bishop's glow, for as long as his gods will save him, and Laurel's wings.
   costume(v, e) {
     v.shadow.scale.setScalar(1.15);
     const { size } = LOOK[v.skin];
     if (e.who === 'stabscotch') {
-      v.halo = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.036, 8, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffdf6b }));
-      v.halo.rotation.z = -0.2;
-      v.halo.renderOrder = 4;
-      v.root.add(v.halo);
+      v.glow = makeGlow();
+      v.root.add(v.glow);
     }
     if (e.who !== 'laurel') return;
     if (!this.wingMat) {
@@ -142,9 +141,8 @@ export class EnemyViews {
   dressBoss(v, e, frame, size, dt, time) {
     const { x, z } = v.root.position;
     const spark = (color, rise, life, up = 0.3 + Math.random() * 1.2) => this.fx.bit(this.fx.sparks, x + (Math.random() - 0.5) * 0.9, up, z + (Math.random() - 0.5) * 0.4, 0.2, rise, 0.07, life, color);
-    if (v.halo) {
-      v.halo.visible = e.blessed && !e.sheep;
-      v.halo.position.set(0.03, size * 1.2 + Math.sin(time * 2) * 0.03, 0);
+    if (v.glow) {
+      shine(v.glow, e.blessed && !e.sheep ? 1 : 0, size, time);
     }
     if (v.wings) {
       const [wx, wy] = GOBLINS.laurel.wings[frame];
@@ -176,7 +174,7 @@ export class EnemyViews {
     v.sprite.material = new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.35 });
     v.sprite.geometry = new THREE.PlaneGeometry(size, h).translate(0, h / 2 - FOOT * h - 0.05, 0);
     v.behind.visible = false;
-    if (v.halo) v.halo.visible = false;
+    if (v.glow) v.glow.visible = false;
     if (v.wings) {
       const [wx, wy] = GOBLINS.laurel.wings[4];
       v.wings.forEach((w, i) => {

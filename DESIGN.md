@@ -189,7 +189,7 @@ After picking Clear 'Em Out or Last Goblin Standing, the player chooses a goblin
 - **Sheep** wander, can't attack and pay as usual when blown up. The spell ends when its time is up or when the sheep survives a blast. An enemy wizard within 6 tiles of a sheep has a 50% chance on its turn to counterspell instead of attacking. Titans can't be polymorphed.
 - **"His own bombs"** means bombs the goblin threw. Powder kegs on the map get no glitter or fire.
 - **Trimmings,** in `src/view/flair.js` and only for show: Laurel hovers just off the ground with her wings beating, landing on tiptoe for a few seconds now and then, and glitter always twinkles around her and trails behind, Plumbbob's hair smokes (more so after a blast catches him), and Grizzleghast gives off blue arcane power for a few seconds now and then, and whenever he casts Polymorph. Mumbleypeg shakes loose a few coins at every hop, more the richer she is; they can't be picked up. Rahrah jitters and steams from the ears, more with every drink she has going. Now and then an eye or a tooth glints under Pilcrow's hood.
-- **Trimmings that tell you something:** the Bishop's crooked halo is there while his gods can still save him this round, and bursts when one does. A raincloud follows Spooncroft while his next chain will start at ×2.
+- **Trimmings that tell you something:** the Bishop has a soft golden glow while his gods can still save him this round, and it bursts when one does. A raincloud follows Spooncroft while his next chain will start at ×2.
 - **Glitter bombs:** Laurel's blasts throw pink, purple and a little rainbow glitter high in the air (`src/view/confetti.js`). It flutters down over the tiles her glitter reaches and lies there for a second or two. Only for show.
 - **Spooncroft's lute solo** (`ballad.mp3`, 8 seconds) plays only when he dies, as a player or as a boss. The level's music drops to about a fifth beneath it, and a new game cuts it off. A power ballad during play has just a sparkle and floating notes.
 - **Defeat:** the skull cloud blows away to show the goblin sitting on the ground in tears, each in its own way, and the same picture is on the Kaput card. Gobb does it when a puzzle is lost, even just by running out of bombs.
@@ -221,7 +221,7 @@ Both modes are a series of rounds with a shop between them. Losing all hearts en
 | Boss | How it fights |
 |---|---|
 | Captain Mumbleypeg | Closes in and steals gold from 2 tiles away; beating her returns it double. Fires Skewer Rockets down a line |
-| Bishop Stabscotch | Calls down holy bolts on several tiles at once. Drinks to heal a heart, up to 3 times, and his gods save him once with 2 hearts. His halo shows whether they still will |
+| Bishop Stabscotch | Calls down holy bolts on several tiles at once. Drinks to heal a heart, up to 3 times, and his gods save him once with 2 hearts. His golden glow shows whether they still will |
 | Laurel Ipsum | Her glitter and Fireworks can cost you your next throw, never twice running. Her Fireworks cover 3×3, not 5×5, and one step always gets you clear. Flits away when you get close |
 | Ranger Pilcrow | Keeps his distance and throws further, like you do as him. Sets snares and jaws near you every 3 turns, leaves Big Barrels about, and nudges bombs toward you more than anyone |
 | Professor Plumbbob | Hardly dodges. Shrugs off a third of all blasts and all fire, leaves fires behind, and now and then throws two at once |

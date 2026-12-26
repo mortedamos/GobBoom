@@ -1,4 +1,4 @@
-// What each goblin carries about with it. Most is only for show, but the Bishop's halo
+// What each goblin carries about with it. Most is only for show, but the Bishop's glow
 // and Spooncroft's raincloud also say what they can do now.
 import * as THREE from 'three';
 import { PITCH, YAW } from './stage.js';
@@ -52,6 +52,28 @@ const noteTexture = (pair) => painted(96, (g) => {
   g.fillStyle = g.strokeStyle = '#ffffff'; g.lineWidth = 1; draw();
 });
 
+// A soft golden light to stand in front of, for the Bishop.
+export function makeGlow() {
+  const map = painted(128, (g) => {
+    const light = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [at, a] of [[0, 1], [0.35, 0.8], [0.6, 0.4], [0.82, 0.1], [1, 0]]) light.addColorStop(at, `rgba(255, 210, 84, ${a})`);
+    g.fillStyle = light;
+    g.fillRect(0, 0, 128, 128);
+  });
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false }));
+  glow.renderOrder = 1;                    // behind him
+  return glow;
+}
+// tall: his height in tiles. It breathes slowly, unless calm.
+export function shine(glow, much, tall, time, calm = false) {
+  const breath = calm ? 0 : Math.sin(time * 1.8);
+  glow.visible = much > 0;
+  glow.material.opacity = much * (0.62 + breath * 0.1);
+  const size = tall * (1 + breath * 0.025);
+  glow.scale.set(1.25 * size, (1.6 * size) / Math.cos(PITCH), 1);
+  glow.position.set(0, 0.55 * tall, -0.12);
+}
+
 const auraVertex = /* glsl */`
   varying vec2 vP;
   void main() { vP = position.xy * 2.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -97,10 +119,8 @@ export class Flair {
 
     const flat = new THREE.PlaneGeometry(1, 1);
     const paint = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, ...o });
-    // The Bishop's halo, a little crooked.
-    this.halo = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.026, 8, 32).rotateX(-Math.PI / 2), paint({ color: 0xffdf6b }));
-    this.halo.renderOrder = 4;
-    goblin.root.add(this.halo);
+    this.glow = makeGlow();                  // the Bishop's
+    goblin.root.add(this.glow);
     // Spooncroft's own weather.
     this.cloud = new THREE.Group();
     this.cloudMat = [1, 2.7, 4.4].map((seed) => paint({ map: smokeBall(seed), color: 0x8b90ad }));
@@ -129,7 +149,7 @@ export class Flair {
     this.next = SURGE.first;                 // seconds until the next surge
     this.surging = 0;                        // seconds left of this one
     this.uniforms.uPower.value = 0;
-    this.holy = 0;                           // how much of the halo there is
+    this.holy = 0;                           // how much of the glow there is
     this.gloom = 0;                          // and of the raincloud
     this.singing = 0;                        // seconds left of the ballad
     this.nextNote = 0;
@@ -144,7 +164,7 @@ export class Flair {
   // Whoever this was with has gone.
   hide() {
     this.reset(null);
-    for (const o of [this.glitter, this.aura, this.halo, this.cloud, this.gleam, ...this.notes.map((n) => n.m)]) o.visible = false;
+    for (const o of [this.glitter, this.aura, this.glow, this.cloud, this.gleam, ...this.notes.map((n) => n.m)]) o.visible = false;
   }
 
   // Casting a spell always brings it on.
@@ -179,21 +199,14 @@ export class Flair {
   // There while his gods are still paying attention, and gone with a pop once one has stepped in.
   bless(dt, on, here, time) {
     if (!on && here && this.holy > 0.6 && this.who === 'stabscotch') {
-      const [x, y, z] = this.at(0, 1.3);
+      const [x, y, z] = this.at(0, 0.7);
       for (let i = 0; i < 22; i++) this.fx.bit(this.fx.sparks, x, y, z, 2.2, 3.4, 0.09, 0.8, i % 3 ? 0xffdf6b : 0xffffff);
       this.fx.flash(x, y, z, 1.6);
       this.holy = 0;
     }
     this.holy = on ? Math.min(1, this.holy + dt * 2) : 0;
-    this.halo.visible = this.holy > 0;
-    if (!this.holy) return;
-    const { big, calm, asleep } = this.goblin;
-    // A loose connection somewhere.
-    const flicker = !calm && Math.sin(time * 1.7) + Math.sin(time * 4.3) > 1.25 && Math.sin(time * 47) > 0 ? 0.3 : 1;
-    this.halo.material.opacity = 0.95 * this.holy * flicker;
-    this.halo.position.set(asleep ? -0.42 : 0.03, (asleep ? 0.55 : 1.3) * big + Math.sin(time * 2) * 0.02, 0);
-    this.halo.rotation.set(0.1, 0, -0.22 + Math.sin(time * 1.3) * 0.05);
-    this.halo.scale.setScalar(big * this.holy);
+    shine(this.glow, this.holy, this.goblin.big, time, this.goblin.calm);
+    if (this.goblin.asleep) this.glow.position.y *= 0.45;
   }
 
   // His next chain starts higher for as long as it rains.
