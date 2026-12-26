@@ -304,7 +304,8 @@ function enter(next) {
   mates.set(world);
   lag = 0;
   goblin.become(GOBLINS[world.who], mates.hue(world, world.local));
-  if (world.knack.ballad) sound.readySolo();
+  sound.endSolo();
+  if (world.knack.ballad || world.crew?.some((p) => p.knack.ballad)) sound.readySolo();
   hud.hush();
   quiet = 0;
   dress();
@@ -488,7 +489,7 @@ const react = {
     const ended = world;
     say('kaput', { pressing: true });
     if (ended.dead) slow = 0.9;
-    sound.kaput();
+    if (ended.dead) dirge(); else sound.kaput();
     haptics.buzz(180, 70, 120, 70, 260);
     // Let the last chain finish paying, and the skull cloud blow away, before the results.
     const show = () => {
@@ -497,7 +498,7 @@ const react = {
     };
     wait(ended.dead ? 1.6 : 1, show);
   },
-  downed() { sound.kaput(); hud.announce(goblin === mine ? 'Knocked out!' : `${world.me.name} is down!`); },
+  downed() { dirge(); hud.announce(goblin === mine ? 'Knocked out!' : `${world.me.name} is down!`); },
   revived() { fx.ring(goblin.pos.x, goblin.pos.z, 1.4, 0xa8e05a, 0.7); sound.regrow(); },
   left() { hud.announce(`${world.me.name} has left`); if (world.phase === 'shop') world.as(world.local, () => hud.updateShop(world)); },
   bout({ winner }) {
@@ -545,7 +546,7 @@ const react = {
       heartbreak: () => float('With feeling!', 0x9fb4ff),
       communion: () => { sound.gulp(); float('+1 heart', 0xe58a9a); fx.poof(x, z, 0xb58cf0, 6); heckle(enemy, 'drink', { chance: 0.6 }); },
       experiment: () => { sound.laugh(); float('For science!', 0xff9a3c); },
-      ballad: () => { sound.ballad(); float('Power ballad!', 0x9fb4ff); heckle(enemy, 'knack', { pressing: true }); },
+      ballad: () => { sound.sparkle(); float('Power ballad!', 0x9fb4ff); heckle(enemy, 'knack', { pressing: true }); },
       guzzle: () => { sound.gulp(); float(DRINKS[drink].name, DRINKS[drink].tint); fx.poof(x, z, DRINKS[drink].tint, 7); heckle(enemy, 'drink', { chance: 0.5 }); },
       remote: () => { sound.click(); heckle(enemy, 'knack', { chance: 0.5 }); },
       dud: () => { sound.click(); float('Click. Click?', 0xe8504a); },
@@ -703,7 +704,7 @@ const react = {
   },
   plunder({ x, y }) { hud.floater('Plunder!', stage.x(x), 1.9, stage.x(y), 0xffd23e, 1.1); say('knack', { chance: 0.35 }); },
   shrug() { hud.floater('Didn\u2019t feel a thing!', goblin.pos.x, 1.4, goblin.pos.z, 0xff9a3c, 0.9); goblin.laugh(); sound.laugh(); say('knack'); },
-  ballad() { carried().sing(sound.ballad()); hud.floater('Power ballad!', goblin.pos.x, 1.7, goblin.pos.z, 0x9fb4ff, 1.1); say('knack', { pressing: true }); },
+  ballad() { carried().sing(2.5); sound.sparkle(); hud.floater('Power ballad!', goblin.pos.x, 1.7, goblin.pos.z, 0x9fb4ff, 1.1); say('knack', { pressing: true }); },
   power({ kind }) {
     goblin.onThrow();
     haptics.buzz(20);
@@ -740,6 +741,7 @@ const react = {
       if (!stage.calm) slow = 0.8;
     }
     foes.perish(enemy);
+    if (enemy.who === 'spooncroft') sound.ballad();
     sound.poof();
     if (enemy.type === 'ice' || enemy.type === 'flame') foes.auras.burst(enemy.type, stage.x(x), stage.x(y));
     fx.shatter(stage.x(x), stage.x(y), [0xffd23e, 0xffe98a, 0xb9c4dc], 14, 0);
@@ -794,6 +796,8 @@ const react = {
 };
 
 // The flair of whichever goblin it is.
+// Spooncroft saves his solo for his own death; everyone else gets the sad trumpet.
+const dirge = () => { if (world.knack.ballad) sound.ballad(); else sound.kaput(); };
 const carried = () => mates.list.find((m) => m.goblin === goblin)?.flair || flair;
 // What happens to one goblin, or is done by it. Everything else happens to everyone.
 const PERSONAL = new Set(['hop', 'bump', 'landed', 'throw', 'noThrow', 'fling', 'hurt', 'patter', 'drink', 'woreOff', 'heal', 'unwoolled', 'goblinDazed',

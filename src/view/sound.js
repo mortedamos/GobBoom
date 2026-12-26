@@ -123,8 +123,8 @@ export class Sound {
   // Until a boss has a tune of its own, the terrain's plays on.
   bossSong() { if (TRACKS.boss) this.setSong('boss'); }
 
-  // Spooncroft's ballad: fetched when he is chosen, and played over the hushed track.
-  // One at a time; another chain while he is singing lets him finish.
+  // Spooncroft's ballad: fetched when he is chosen, and played over the hushed track when he dies.
+  // One at a time.
   async readySolo() {
     if (!this.ctx || this.solo || !TRACKS.ballad) return;
     this.solo = {};
