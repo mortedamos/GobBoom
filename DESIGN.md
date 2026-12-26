@@ -197,8 +197,8 @@ Both modes are a series of rounds with a shop between them. Losing all hearts en
 - **Puzzle:** no enemies, no hearts and no shop. Each arena comes with a few bombs, and every obstacle has to go.
   - Puzzles never run out. Each is built around the blast shapes of the bombs it gives: crates along a cross, trees in a row for a rocket, thickets for a Firepot, walls round a barrel that something else must light.
   - The generator then plays its own answer by the real rules, and throws the puzzle away if that fails. So every puzzle can be solved, though often in more than one way.
-  - On top of the bombs its answer needs, each puzzle gives spares for mistakes: a Gob Bomb, and from puzzle 4 also a second of something in the kit.
-  - About 1 obstacle in 16 hides another bomb of a kind in the kit, at most 2 in a puzzle. It drops when the obstacle is destroyed and waits there until the goblin walks over it. Being out of bombs doesn't lose while one can still be reached. The hiding places are part of the puzzle, so trying again finds them in the same spots.
+  - On top of the bombs its answer needs, each puzzle gives spares for mistakes: 3 in puzzles 1 to 3, 4 in puzzles 4 to 8 while new bombs are joining, then 3. At least half are Gob Bombs.
+  - About 1 obstacle in 4 hides another bomb of a kind in the kit, at most 4 in a puzzle. From puzzle 9 it is about 1 in 7, at most 3. It drops when the obstacle is destroyed and waits there until the goblin walks over it. Being out of bombs doesn't lose while one can still be reached. The hiding places are part of the puzzle, so trying again finds them in the same spots.
   - Bombs don't come back and nothing regrows. There's no turn limit.
   - Running out of bombs loses, and so does one hit from your own blast. **Try again** resets the same puzzle and the score you came in with.
   - Chains score as usual, and the best five runs are kept. Only solved puzzles count.

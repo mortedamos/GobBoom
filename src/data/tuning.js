@@ -104,9 +104,10 @@ export const PUZZLE = {
   kinds: [{ id: 'gob', from: 1 }, { id: 'cross', from: 2 }, { id: 'rocket', from: 3 }, { id: 'barrel', from: 4 }, { id: 'fire', from: 6 }],
   kegs: 5,                                                       // powder kegs lying about, from this one on
   bombs: (level) => Math.min(8, 2 + Math.floor(level / 2)),
-  spare: (level) => (level < 4 ? 1 : 2),                         // bombs beyond what the answer needs
-  drop: 0.06,                                                    // chance that an obstacle hides another one
-  drops: 2,                                                      // and the most in one puzzle
+  // Bombs beyond what the answer needs: most generous while the kinds are new.
+  spare: (level) => (level < 4 ? 3 : level < 9 ? 4 : 3),
+  drop: (level) => (level < 9 ? 0.25 : 0.15),                    // chance that an obstacle hides another one
+  drops: (level) => (level < 9 ? 4 : 3),                         // and the most in one puzzle
   scenery: 3,                                                    // puzzles before the terrain changes
 };
 

@@ -52,17 +52,18 @@ test('every puzzle can be solved with the bombs it comes with, with a few to spa
     const events = follow(w, p.solution, 1 / [60, 30, 144][i % 3]);      // on any screen
     assert.equal(w.phase, 'ending', `${p.rows.join('\n')} at ${i % 3}`);
     assert.equal(w.obstacles.size, 0);
-    assert.equal(p.spare.length, level < 4 ? 1 : 2);
+    assert.equal(p.spare.length, PUZZLE.spare(level));
+    assert.ok(p.spare.length >= 3);
     const found = of(events, 'found').map((e) => e.find.type);
     for (const id of w.unlocked) assert.equal(w.ammo[id], [...p.spare, ...found].filter((s) => s === id).length);
-    assert.ok(p.drops.length <= PUZZLE.drops && p.drops.every((d) => p.supply[d.type] && 'CTW'.includes(p.rows[d.y][d.x])));
+    assert.ok(p.drops.length <= PUZZLE.drops(level) && p.drops.every((d) => p.supply[d.type] && 'CTW'.includes(p.rows[d.y][d.x])));
     hidden += p.drops.length;
     assert.equal(of(events, 'areaWon').length, 1);
     assert.ok(w.score > 0 && !w.over);
   }
   assert.deepEqual([...used].sort(), PUZZLE.kinds.map((k) => k.id).sort());
   assert.equal(seen.size, TERRAINS.length);
-  assert.ok(hidden > 60, `only ${hidden} bombs hidden`);
+  assert.ok(hidden > 300, `only ${hidden} bombs hidden`);
   console.log(`${hidden} bombs hidden in 160 puzzles, slowest puzzle ${slowest.toFixed(0)} ms`);
 });
 

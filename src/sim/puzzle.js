@@ -229,13 +229,13 @@ export function makePuzzle(random = Math.random, level = 1, last = null, wanted 
     const field = { terrain, rows: bare.map((r) => r.join('')), gate, entry, supply };
     const solution = solve(field, draft.groups);
     if (!solution) continue;
-    // A Gob Bomb first, then more of what the puzzle calls for.
-    const spare = Array.from({ length: PUZZLE.spare(level) }, (_, i) => (i ? pick(kinds) : 'gob'));
+    // Gob Bombs, which are always some use, in turn with whatever else the puzzle calls for.
+    const spare = Array.from({ length: PUZZLE.spare(level) }, (_, i) => (i % 2 ? pick(kinds) : 'gob'));
     for (const k of spare) supply[k] = (supply[k] || 0) + 1;
     // Drawn now rather than when they break, so that trying again is the same puzzle.
     const drops = [];
     for (const [at, c] of draft.cells) {
-      if (c === 'K' || drops.length >= PUZZLE.drops || random() >= PUZZLE.drop) continue;
+      if (c === 'K' || drops.length >= PUZZLE.drops(level) || random() >= PUZZLE.drop(level)) continue;
       const [x, y] = at.split(',').map(Number);
       drops.push({ x, y, type: pick(kinds) });
     }
