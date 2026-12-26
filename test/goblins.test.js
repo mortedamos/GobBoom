@@ -17,7 +17,7 @@ const fight = (goblin, map, foes = [], roll = 0.5) => {
   w.drain();
   return { w, list, dice };
 };
-const boom = (w, type, x, y, own = true) => w.detonate({ id: 0, type, x, y, chain: null, own });
+const boom = (w, type, x, y, own = true) => w.detonate({ id: 0, type, x, y, chain: null, own, by: own ? w.me : undefined });
 const OPEN = ['G........', '.........', '.........', '.........', '.........'];
 
 test('goblins.txt reads cleanly and covers every goblin', () => {
@@ -104,6 +104,12 @@ test('Plumbbob leaves fires that burn once, and may shrug off a whole chain', ()
   boom(w, 'gob', 4, 2);
   assert.equal(w.fires.length, 5);
   assert.ok(w.fires.every((f) => f.left === 1));
+  boom(w, 'gob', 0, 0, false);   // nobody's doing
+  assert.equal(w.hearts, HEARTS - 1);
+  w.hearts = HEARTS;
+  w.goblin.safe = false;
+  w.drain();
+  Object.assign(w.goblin, { x: 0, y: 0, fromX: 0, fromY: 0 });
   boom(w, 'gob', 0, 0);          // on his own feet
   assert.equal(w.hearts, HEARTS);
   assert.equal(of(w.drain(), 'shrug').length, 1);

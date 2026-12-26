@@ -148,13 +148,13 @@ test('Mr. Pilcrow warns you before he sets off a barrel', () => {
   assert.equal(of(turn(w), 'explode').length, 1);
 });
 
-test('Professor Plumbbob shrugs off half of what hits him, and all fire', () => {
+test('Professor Plumbbob shrugs off a third of what hits him, and all fire', () => {
   const { w, e, dice } = face('plumbbob', [6, 5]);
   const { health } = e;
   dice.roll = 0.2; boom(w, 6, 5);
   assert.equal(e.health, health);
   assert.ok(w.foes.mind.shrugs(e, true));
-  dice.roll = 0.9; boom(w, 6, 5);
+  dice.roll = 0.4; boom(w, 6, 5);
   assert.equal(e.health, health - 1);
 });
 

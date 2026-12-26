@@ -15,7 +15,7 @@ const PLAIN = {
   dazzle: 0,                    // extra turns from Fireworks
   embers: 0,                    // chance that its bombs leave a turn of fire
   burns: 0,                     // extra turns from Firepots
-  shrug: 0,                     // chance to ignore a chain that catches it
+  shrug: 0,                     // chance to ignore a chain of its own that catches it
   miracle: false,               // saved from the last heart, once a round
   ballad: 0,                    // a chain this long takes a turn off every wait
   heartbreak: false,            // the next chain after being hurt starts one step up

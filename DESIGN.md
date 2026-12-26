@@ -171,7 +171,7 @@ After picking Clear 'Em Out or Last Goblin Standing, the player chooses a goblin
 | **Bishop Stabscotch** | Any drink also restores a heart | Once a round, one of his 142 gods saves him from losing his last heart |
 | **Laurel Ipsum** | Her bombs throw glitter 1 tile past the blast. Each enemy it touches has a 25% chance to be dazed for 2 turns, even a Titan | Fireworks daze for 5 turns, not 4 |
 | **Mr. Pilcrow** | Remote: every 5 turns, sets off any one of his own bombs, even a Big Barrel | One more drink in the shop, with a slightly wrong description |
-| **Professor Plumbbob** | His bombs have a 25% chance to leave fire for a turn. Firepots burn for 4 turns, not 3 | 50% chance that a chain which catches him doesn't hurt him |
+| **Professor Plumbbob** | His bombs have a 25% chance to leave fire for a turn. Firepots burn for 4 turns, not 3 | 50% chance that his own blasts don't hurt him when they catch him. Everyone else's always do |
 | **Spooncroft** | A chain of 4 or more blasts takes a turn off the wait for all his explosives | After he is hurt, his next chain that scores starts at ×2 |
 | **Rahrah** | 4 drinks at once, not 3 | Drinks last 18 turns, and the chance of one dropping is 35%, not 25% |
 | **Grizzleghast** | Polymorph: every 8 turns, turns an enemy within 4 tiles into a sheep for 4 turns | 1 spell in 8 makes a chicken, which never stands still |
@@ -215,7 +215,7 @@ Both modes are a series of rounds with a shop between them. Losing all hearts en
 | Bishop Stabscotch | Calls down holy bolts on several tiles at once. Drinks to heal a heart, up to 3 times, and his gods save him once with 2 hearts. His halo shows whether they still will |
 | Laurel Ipsum | Her glitter and Fireworks can cost you your next throw, never twice running. Her Fireworks cover 3×3, not 5×5, and one step always gets you clear. Flits away when you get close |
 | Mr. Pilcrow | Leaves Big Barrels about, then sets them off by remote |
-| Professor Plumbbob | Hardly dodges. Shrugs off half of all blasts and all fire, leaves fires behind, and now and then throws two at once |
+| Professor Plumbbob | Hardly dodges. Shrugs off a third of all blasts and all fire, leaves fires behind, and now and then throws two at once |
 | Spooncroft | Throws two bombs after he is hurt. His ballad has him throw without a pause for 4 turns |
 | Rahrah | Drinks as she fights: two throws, bigger blasts, a heart, or moving as well as throwing. Drops an extra drink |
 | Grizzleghast | Marks your tile, and turns you into a sheep that can't throw for 2 turns if you stay on it. A knock breaks the spell. One cast in 6 turns him into a chicken |

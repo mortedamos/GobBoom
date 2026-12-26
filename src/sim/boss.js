@@ -2,7 +2,7 @@
 // do, and like every enemy it shows where it will strike a turn before it does.
 import * as T from '../data/tuning.js';
 import { GOBLINS } from '../data/goblins.js';
-import { BARRELS, BOSS, BOSSES, BOSS_HEALTH, BREW, COMMUNIONS, FILCH, FRENZY, HEX, MIRACLE, REACH, RUSH, SMITE } from '../data/bosses.js';
+import { BARRELS, BOSS, BOSSES, BOSS_HEALTH, BREW, COMMUNIONS, FILCH, FRENZY, HEX, MIRACLE, REACH, RUSH, SMITE, SHRUG } from '../data/bosses.js';
 import { dist } from './world.js';
 
 const { EXPLOSIVES } = T;
@@ -321,7 +321,7 @@ export class BossMind {
 
   // ---- being hit ----
   // True if it takes no harm at all.
-  shrugs(e, fire) { return e.who === 'plumbbob' && (fire || this.roll(GOBLINS.plumbbob.knack.shrug)); }
+  shrugs(e, fire) { return e.who === 'plumbbob' && (fire || this.roll(SHRUG)); }
 
   // Called with its health already down. Returns whether something has saved it.
   saved(e) {

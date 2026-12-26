@@ -38,6 +38,7 @@ export const BOSSES = {
 export const HEX = { turns: 3, backfire: 1 / 6, clucks: 2, range: 6 };   // Grizzleghast's sheep spell, on you or on himself
 export const SMITE = { bolts: 6, spread: 3 };          // tiles the Bishop's gods strike at once
 export const MIRACLE = 2;                              // hearts they give him back, once
+export const SHRUG = 1 / 3;                            // chance that a blast does nothing to Plumbbob
 export const FRENZY = 4;                               // turns Spooncroft throws without a pause
 export const BREW = { most: 4, turns: 12, kinds: ['punch', 'boom', 'mead', 'cider'] };     // Rahrah's
 export const REACH = 2;                                // tiles her hands stretch

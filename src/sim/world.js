@@ -1343,9 +1343,12 @@ export class World {
     if (!def.power) return;
     for (const p of this.struck([{ x, y }])) this.as(p, () => {
       if (chain.flung.has(p) || this.spared(source, chain) || (!source.foe && this.drinking('stout') && this.answersFor(source, chain))) return;
-      // Shrugged off, the rest of the chain can't hurt it either. Fire still can.
-      if (!def.steady && this.knack.shrug && !this.goblin.safe && this.phase === 'play' && !this.over && this.random() < this.knack.shrug) {
-        chain.flung.add(p);
+      // Its own doing, and shrugged off: the rest of the chain can't hurt it either, unless
+      // somebody else's bombs are in it. Fire still can.
+      const mine = !source.foe && (source.by || chain.by) === this.me;
+      if (mine && chain.shrugged?.has(p)) return;
+      if (mine && !def.steady && this.knack.shrug && !this.goblin.safe && this.phase === 'play' && !this.over && this.random() < this.knack.shrug) {
+        (chain.shrugged ||= new Set()).add(p);
         this.emit('shrug');
       } else if (this.hurt(1, source, def.steady ? 1 : T.FLING_TILES)) chain.flung.add(p);
     });

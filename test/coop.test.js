@@ -206,6 +206,26 @@ test('stout only helps against your own bombs in Vs.', () => {
   assert.equal(g.b.hearts, HEARTS - 1);
 });
 
+test('Plumbbob only shrugs off his own blasts', () => {
+  const g = vs('gobb', 'plumbbob');
+  g.w.random = () => 0;                          // he would shrug off anything he can
+  const near = () => [g.b.goblin.x, g.b.goblin.y - 1];
+  g.bomb(g.b, ...near());
+  stayAll(g);
+  assert.equal(g.b.hearts, HEARTS);
+  g.bomb(g.a, ...near());
+  stayAll(g);
+  assert.equal(g.b.hearts, HEARTS - 1, 'a rival\u2019s bomb hurts');
+  // Both at once: his own is shrugged off, the other still counts.
+  g.b.place(6, 6);
+  g.bomb(g.b, 6, 5);
+  g.bomb(g.a, 5, 6);
+  g.w.bombs.at(-1).fuse = 9;
+  g.bomb(g.b, 5, 5);
+  stayAll(g);
+  assert.equal(g.b.hearts, HEARTS - 2, 'even in a chain of his');
+});
+
 test('Grizzleghast turns a rival into a sheep, who can\u2019t throw', () => {
   const { w, a, b, act } = vs('grizzleghast', 'gobb');
   assert.equal(w.as(a, () => w.powerTargets()).length, 0, 'too far off');

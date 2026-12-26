@@ -202,7 +202,7 @@ Description: The others keep him in a straitjacket. Somebody undid the straps.
 
 Talents:
 - His bombs have a 25% chance to leave a turn of fire, and Firepots burn for a turn longer
-- 50% chance not to be hurt when a blast catches him
+- 50% chance not to be hurt when his own blasts catch him
 
 Start of a level:
 - Who undid my straps? Thank you!
