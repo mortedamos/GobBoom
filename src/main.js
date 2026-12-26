@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { World } from './sim/world.js';
 import { makeField, tour } from './data/fields.js';
 import { makePuzzle } from './sim/puzzle.js';
-import { GODS, GOBLINS, PLAYABLE, nickname } from './data/goblins.js';
+import { GOBLINS, PLAYABLE } from './data/goblins.js';
 import { DRINKS, ENEMIES, EXPLOSIVES, FALL_TIME, SPREAD_DELAY, TRAPS } from './data/tuning.js';
 import { Stage } from './view/stage.js';
 import { Effects } from './view/fx.js';
@@ -12,6 +12,7 @@ import { Actors } from './view/actors.js';
 import { AimView } from './view/aim.js';
 import { GoblinView } from './view/goblin.js';
 import { Flair } from './view/flair.js';
+import { Confetti } from './view/confetti.js';
 import { EnemyViews, SKINS } from './view/foes.js';
 import { LIFE } from './view/skull.js';
 import { RiverView } from './view/river.js';
@@ -26,6 +27,7 @@ import { setUpFullscreen } from './view/fullscreen.js';
 import { Haptics } from './view/haptics.js';
 import { Touch } from './view/touch.js';
 import { Hud } from './view/hud.js';
+import { lineFor, nickname } from './view/words.js';
 import { Picker } from './view/picker.js';
 import { Splash } from './view/splash.js';
 import { Credits } from './view/credits.js';
@@ -51,6 +53,7 @@ const goblin = new GoblinView(stage, { gobb: art.goblin, ...Object.fromEntries(P
   Object.fromEntries(['gobb', ...PLAYABLE].map((id) => [id, art[`down_${id}`]])), art.laurel_wing, art.sheep);
 goblin.onDead = (x, y, z, size) => { fx.skulls.burst(x, y, z, size); sound.poof(); };
 const flair = new Flair(stage, fx, goblin);
+const confetti = new Confetti(stage);
 const foes = new EnemyViews(stage, fx, Object.fromEntries([...SKINS, ...PLAYABLE.map((id) => `goblin_${id}`)].map((n) => [n, art[n]])),
   Object.fromEntries(PLAYABLE.map((id) => [id, art[`down_${id}`]])), art.laurel_wing);
 const river = new RiverView(stage);
@@ -63,6 +66,7 @@ function dress() {
   foes.dismiss();
   stage.build(world);
   gate.build(world);
+  confetti.clear();
   river.build(world);
   weather.set(world.terrain);
   wildlife.build(world);
@@ -123,18 +127,17 @@ function choose(id) {
   world.select(id);
 }
 // Something in character. pressing: worth interrupting itself for.
-function say(kind, { pressing = false, chance = 1, god } = {}) {
-  const lines = GOBLINS[world.who].says[kind];
-  if (!playing || !lines || (quiet > 0 && !pressing) || Math.random() > chance) return;
-  const line = lines[Math.floor(Math.random() * lines.length)];
-  hud.say(line.replace('{god}', god), () => [goblin.pos.x, goblin.pos.y + 1.25 * goblin.big, goblin.pos.z]);
+function say(kind, { pressing = false, chance = 1 } = {}) {
+  const line = lineFor(world.who, kind);
+  if (!playing || !line || (quiet > 0 && !pressing) || Math.random() > chance) return;
+  hud.say(line, () => [goblin.pos.x, goblin.pos.y + 1.25 * goblin.big, goblin.pos.z]);
   quiet = 5;
 }
 // The boss answers back. It waits its turn like anyone else.
-function heckle(enemy, kind, { pressing = false, chance = 1, god } = {}) {
-  const lines = GOBLINS[enemy.who].says[kind];
-  if (!playing || !lines || (quiet > 0 && !pressing) || Math.random() > chance) return;
-  hud.say(pick(lines).replace('{god}', god), () => {
+function heckle(enemy, kind, { pressing = false, chance = 1 } = {}) {
+  const line = lineFor(enemy.who, kind);
+  if (!playing || !line || (quiet > 0 && !pressing) || Math.random() > chance) return;
+  hud.say(line, () => {
     const p = world.foes.list.includes(enemy) ? world.foes.pos(enemy) : enemy;
     return [stage.x(p.x), 2 * GOBLINS[enemy.who].size, stage.x(p.y)];
   });
@@ -406,7 +409,7 @@ const react = {
       sound.choir();
       hud.announce('Divine intervention!');
       fx.ring(goblin.pos.x, goblin.pos.z, 1.6, 0xffe98a, 0.8);
-      say('knack', { pressing: true, god: GODS[Math.floor(Math.random() * GODS.length)] });
+      say('knack', { pressing: true });
     } else if (world.hearts) say('hurt', { chance: 0.6 });
     sound.hurt();
     haptics.buzz(90, 50, 60);
@@ -460,7 +463,7 @@ const react = {
       remote: () => { sound.click(); heckle(enemy, 'knack', { chance: 0.5 }); },
       dud: () => { sound.click(); float('Click. Click?', 0xe8504a); },
       shrug: () => { sound.laugh(); foes.wobble(enemy.id); float('Didn\u2019t feel a thing!', 0xff9a3c); heckle(enemy, 'knack', { chance: 0.4 }); },
-      miracle: () => { sound.choir(); hud.announce('Divine intervention!'); fx.ring(x, z, 2, 0xffe98a, 0.8); heckle(enemy, 'knack', { pressing: true, god: pick(GODS) }); },
+      miracle: () => { sound.choir(); hud.announce('Divine intervention!'); fx.ring(x, z, 2, 0xffe98a, 0.8); heckle(enemy, 'knack', { pressing: true }); },
     };
     done[kind]?.();
   },
@@ -510,6 +513,7 @@ const react = {
     if (!stage.calm) slow = 0.35;
     wildlife.spook(x, z, 9);
     hud.floater('Knock knock!', x, 2.2, z, 0xffd23e, 1.2);
+    if (world.who === 'laurel') confetti.burst(x, z, tiles);
     if (laughs) { wait(0.25, () => { goblin.laugh(); sound.laugh(); hud.floater('Heh heh heh!', goblin.pos.x, 1.7, goblin.pos.z, 0xa8e05a, 1); }); }
   },
   area() { fx.cleanGround(); dress(); sound.setSong(world.terrain); },
@@ -603,6 +607,7 @@ const react = {
   // ---- what each goblin can do ----
   glitter({ bomb, tiles }) {
     sound.sparkle();
+    confetti.burst(stage.x(bomb.x), stage.x(bomb.y), tiles);
     for (const t of tiles) for (let i = 0; i < 3; i++) {
       const [x, z] = [stage.x(t.x) + Math.random() - 0.5, stage.x(t.y) + Math.random() - 0.5];
       fx.bit(fx.sparks, x, 0.3 + Math.random() * 0.8, z, 1.2, 2.6, 0.13, 0.9, GLITTER[Math.floor(Math.random() * GLITTER.length)]);
@@ -757,6 +762,7 @@ function step(real) {
   wildlife.update(dt, time);
   aim.update(world, cursor, time, touch.on && touch.holding);
   fx.update(dt);
+  confetti.update(dt);
   gate.update(dt);
   stage.updateTufts(dt);
   const chain = Math.max(0, ...[...world.liveChains].map((c) => c.count));

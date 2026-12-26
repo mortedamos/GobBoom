@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { World } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
 import { GOBLINS, MISREAD, PLAYABLE, POWERS } from '../src/data/goblins.js';
+import { readScript } from '../src/data/script.js';
 import { DRINKS, ENEMIES, GOLD_CHANCE, GOLD_DROUGHT, HEARTS } from '../src/data/tuning.js';
 import { hush, of, randomizer, settle, turn, turns } from './play.js';
 
@@ -18,15 +20,21 @@ const fight = (goblin, map, foes = [], roll = 0.5) => {
 const boom = (w, type, x, y, own = true) => w.detonate({ id: 0, type, x, y, chain: null, own });
 const OPEN = ['G........', '.........', '.........', '.........', '.........'];
 
-test('everyone has a name, lines for every occasion and at most two talents', () => {
+test('goblins.txt reads cleanly and covers every goblin', () => {
+  const { goblins, gods, problems } = readScript(readFileSync(new URL('../src/data/goblins.txt', import.meta.url), 'utf8'));
+  assert.deepEqual(problems, []);
+  assert.deepEqual(Object.keys(goblins).sort(), Object.keys(GOBLINS).sort());
+  for (const id of PLAYABLE) for (const fact of ['name', 'short', 'role', 'line']) assert.ok(goblins[id][fact], `${id} ${fact}`);
+  assert.ok(gods.length);
   assert.equal(PLAYABLE.length, 8);
   assert.ok(!PLAYABLE.includes('gobb'));
-  for (const id of PLAYABLE) {
-    const g = GOBLINS[id];
-    assert.equal(g.talents.length, 2);
-    for (const kind of ['start', 'chain', 'hurt', 'won', 'kaput', 'knack']) assert.ok(g.says[kind]?.length, `${id} ${kind}`);
-  }
   assert.deepEqual(Object.keys(MISREAD), Object.keys(DRINKS));
+});
+
+test('a slip in the text file costs a line, not the game', () => {
+  const { goblins, problems } = readScript('- lost\r\n=== Gobb ===\r\nName: Gobb: the Second\r\nDescription: one\r\n  two\r\nHurt:\r\n- Ow: it <b>hurts</b>\r\nHrut:\r\n- never said\r\nWon:\r\n');
+  assert.deepEqual(goblins.gobb, { name: 'Gobb: the Second', short: 'Gobb: the Second', role: '', line: 'one two', talents: [], says: { hurt: ['Ow: it <b>hurts</b>'], won: [] } });
+  assert.equal(problems.length, 3);                  // the lost line, the misspelt heading and the line under it
 });
 
 test('puzzles are always Gobb\u2019s', () => {

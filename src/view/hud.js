@@ -1,5 +1,6 @@
 import { DRINKS, EXPLOSIVES, HEARTS, PARTY, THROWABLE } from '../data/tuning.js';
-import { GOBLINS, MISREAD, POWERS, nickname } from '../data/goblins.js';
+import { GOBLINS, MISREAD, POWERS } from '../data/goblins.js';
+import { nickname } from './words.js';
 
 const $ = (sel) => document.querySelector(sel);
 const PRAISE = [[25, 'GOBLIN APOCALYPSE!'], [18, 'UTTER MAYHEM!'], [12, 'KA-KA-KABOOM!'], [8, 'CATASTROPHIC!'], [5, 'GOB-SPLOSION!'], [3, 'Nice boom!']];

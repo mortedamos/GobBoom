@@ -31,6 +31,7 @@ Every push to `main` is tested, built and published to https://mortedamos.github
 
 - `src/data/tuning.js`: every number worth changing (fuses, warnings, reach, power, waits, prices, points)
 - `src/data/fields.js`: draws a new battlefield each round
+- `src/data/goblins.txt`: the goblins' names, descriptions, talents and everything they say, as plain text to edit
 - `src/data/bosses.js`: how each goblin fights as a boss
 - `src/data/meadow.js`: a hand-drawn field that the tests use
 - `src/sim/`: the rules, with no graphics (`world.js`, `enemies.js` for enemies and waves, and `boss.js` for bosses)

@@ -163,7 +163,7 @@ Each round picks one of seven terrains at random, or the start screen can fix on
 
 ## 8. The goblins
 
-After picking Clear 'Em Out or Last Goblin Standing, the player chooses a goblin. All eight are available from the start, and the last one picked is remembered. Everything about them is in `src/data/goblins.js`.
+After picking Clear 'Em Out or Last Goblin Standing, the player chooses a goblin. All eight are available from the start, and the last one picked is remembered. What they can do is in `src/data/goblins.js`; their names, descriptions and lines are in `src/data/goblins.txt`.
 
 | Goblin | Main talent | Second talent |
 |---|---|---|
@@ -182,6 +182,7 @@ After picking Clear 'Em Out or Last Goblin Standing, the player chooses a goblin
 - **"His own bombs"** means bombs the goblin threw. Powder kegs on the map get no glitter, fire or remote.
 - **Trimmings,** in `src/view/flair.js` and only for show: Laurel hovers just off the ground with her wings beating, landing on tiptoe for a few seconds now and then, and glitter always twinkles around her and trails behind, Plumbbob's hair smokes (more so after a blast catches him), and Grizzleghast gives off blue arcane power for a few seconds now and then, and whenever he casts Polymorph. Mumbleypeg shakes loose a few coins at every hop, more the richer she is; they can't be picked up. Rahrah jitters and steams from the ears, more with every drink she has going. Now and then Pilcrow's teeth gleam.
 - **Trimmings that tell you something:** the Bishop's crooked halo is there while his gods can still save him this round, and bursts when one does. A raincloud follows Spooncroft while his next chain will start at ×2. A red light blinks on every bomb Pilcrow's Remote could set off now.
+- **Glitter bombs:** Laurel's blasts throw pink, purple and a little rainbow glitter high in the air (`src/view/confetti.js`). It flutters down over the tiles her glitter reaches and lies there for a second or two. Only for show.
 - **The power ballad** is a real lute solo (`ballad.mp3`, 8 seconds). The level's music drops to about a fifth beneath it, and notes float up while it plays. Another long chain during the solo doesn't restart it.
 - **Defeat:** the skull cloud blows away to show the goblin sitting on the ground in tears, each in its own way, and the same picture is on the Kaput card. Gobb does it when a puzzle is lost, even just by running out of bombs.
 - **Catchphrases** appear in a speech bubble at the start of a round, after long chains, and on being hurt, winning, drinking, using a talent and going Kaput. They are text only. All goblins share the same yelps and laughs.

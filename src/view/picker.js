@@ -1,8 +1,10 @@
 // The screen for choosing a goblin, between picking a mode and playing it.
-import { GOBLINS, PLAYABLE, nickname } from '../data/goblins.js';
+import { GOBLINS, PLAYABLE } from '../data/goblins.js';
+import { WORDS, nickname } from './words.js';
 
 const $ = (s) => document.querySelector(s);
 const SAVED = 'gobboom.goblin';
+const safe = (words) => words.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const css = (tint) => `#${tint.toString(16).padStart(6, '0')}`;
 const art = (name) => `style="background-image:url(${import.meta.env.BASE_URL}art/${name}.png)"`;
 // Wings are a picture of their own, so that they can beat.
@@ -18,7 +20,7 @@ export class Picker {
     this.chosen = PLAYABLE.includes(last) ? last : PLAYABLE[0];
     this.mode = null;
     $('#goblins').innerHTML = PLAYABLE.map((id) => `<label style="--tint:${css(GOBLINS[id].tint)}">
-      <input type="radio" name="goblin" value="${id}" aria-label="${GOBLINS[id].name}"><span>${picture(id)}</span></label>`).join('');
+      <input type="radio" name="goblin" value="${id}" aria-label="${safe(WORDS[id].name)}"><span>${picture(id)}</span></label>`).join('');
     $('#goblins').addEventListener('change', (e) => { this.show(e.target.value); onChange(); });
     const play = () => {
       if (!this.mode) return;
@@ -52,10 +54,10 @@ export class Picker {
 
   show(id) {
     this.chosen = id;
-    const { name, role, line, talents, tint } = GOBLINS[id];
+    const { name, role, line, talents } = WORDS[id], { tint } = GOBLINS[id];
     $('#who').style.setProperty('--tint', css(tint));
-    $('#who').innerHTML = `${picture(id)}<div><h3>${name}</h3><em>${role}</em><p>${line}</p>
-      <ul>${talents.map((t) => `<li>${t}</li>`).join('')}</ul></div>`;
+    $('#who').innerHTML = `${picture(id)}<div><h3>${safe(name)}</h3><em>${safe(role)}</em><p>${safe(line)}</p>
+      <ul>${talents.map((t) => `<li>${safe(t)}</li>`).join('')}</ul></div>`;
     $('#pickgo').textContent = `Play as ${nickname(id)}`;
   }
 }

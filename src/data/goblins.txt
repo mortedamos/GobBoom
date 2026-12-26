@@ -1,0 +1,417 @@
+# GOBLIN TEXT
+#
+# Everything on the "Choose your goblin" screen, and everything the goblins say.
+# Edit it, save, and the game picks it up. Lines that start with # are notes and never shown.
+#
+# - Change, add or remove any line that starts with a dash. The game picks one at random.
+#   Remove them all, and the goblin stays quiet at that moment.
+# - Keep the === names === and the headings that end in a colon as they are.
+# - Speech bubbles are small, so lines under about 40 characters look best.
+# - Talents here are only words. Changing them doesn't change what a goblin can do.
+#
+# When each kind of line is said:
+#   Start of a level   as a level begins, and when the goblin turns up as a boss
+#   Big chain          after a chain of 4 or more, and now and then when a boss throws
+#   Hurt               losing a heart
+#   Won                the end of a round
+#   Kaput              losing the last heart
+#   Drink              picking up a drink
+#   Talent works       when the goblin's own talent does something
+#   Spell backfires    Grizzleghast only
+#   Spell countered    Grizzleghast only
+#
+# Any goblin can have any of the first six headings. {god} becomes a random name from the
+# list of gods at the end.
+
+
+=== mumbleypeg ===
+
+Name: Captain Mumbleypeg
+Short name: Mumbleypeg
+Title: Pirate captain
+Description: Courage bordering on foolishness, in a stolen coat two sizes too big.
+
+Talents:
+- Enemies beaten within 2 tiles of her drop double gold
+- Enemies drop gold more often
+
+Start of a level:
+- Avast, ye squishy lot!
+- All hands on boom!
+- The eye patch is DOWN.
+- Prepare to be boarded!
+
+Big chain:
+- Shiver me everything!
+- A broadside! A BROADSIDE!
+- That’ll buff out.
+
+Hurt:
+- Just a scratch! Two scratches!
+- Arr! My good leg!
+- This coat was STOLEN!
+
+Won:
+- To the victor, the pockets!
+- Strip the wreck!
+
+Kaput:
+- I go down with me ship…
+
+Talent works:
+- Mine! All mine!
+- Dead goblins tell no… ooh, shiny!
+- Plunder up close, crew!
+
+
+=== stabscotch ===
+
+Name: Bishop Stabscotch
+Short name: Stabscotch
+Title: Cleric of 142 gods
+Description: Or was it 157? He carries a holy symbol for each, and shouts for all of them.
+
+Talents:
+- Any drink also restores a heart
+- Once a round, one of his gods saves him from losing his last heart
+
+Start of a level:
+- Let us bray!
+- LISTEN UP OR BE DAMNED!
+- The gods are loud today.
+- Kneel! Or duck. Duck is better.
+
+Big chain:
+- Holy smoke!
+- AND LO, IT WENT BOOM!
+- The gods said more. MORE!
+
+Hurt:
+- Which of you gods did that?
+- I felt the spirit. In my spleen.
+- Ow! Praise be! Ow!
+
+Won:
+- Go in pieces.
+- Collection plate, please.
+
+Kaput:
+- I have… some questions… for all of you…
+
+Drink:
+- Communion!
+- Bless this beverage.
+- Holy spirits!
+
+Talent works:
+- Not today, says {god}!
+- Saved by {god}!
+- {god} owes me nothing now!
+
+
+=== laurel ===
+
+Name: Laurel Ipsum
+Short name: Laurel Ipsum
+Title: Fairy princess
+Description: Her wand ran out of magic years ago. The bombs did not.
+
+Talents:
+- Her bombs throw glitter 1 tile past the blast, with a 25% chance to daze each enemy it touches
+- Fireworks daze for a turn longer
+
+Start of a level:
+- Make a wish!
+- Once upon a BOOM…
+- Who wants to be pretty?
+- Bippity, boppity, BOMB!
+
+Big chain:
+- Sparkle, sparkle, SPLODE!
+- Happily ever AFTERMATH!
+- It’s so BEAUTIFUL!
+
+Hurt:
+- My TUTU!
+- Right. The boots are going on.
+- That was NOT in the story!
+
+Won:
+- And they all lived. Except them.
+- Curtsey!
+
+Kaput:
+- Tell my wings… I loved them…
+
+Talent works:
+- Glitter never comes out!
+- Ooh, you’re all shiny!
+- Fabulous, isn’t it?
+
+
+=== pilcrow ===
+
+Name: Mr. Pilcrow
+Short name: Pilcrow
+Title: International goblin of mystery
+Description: Suave, sophisticated, and slightly wrong about nearly everything.
+
+Talents:
+- Remote: every 5 turns, set off any one of his own bombs at once, even a Big Barrel
+- One more drink in the shop, not quite as described
+
+Start of a level:
+- Pilcrow. Mister Pilcrow.
+- Shaken. And on fire.
+- I expect you to dine.
+- Licence to spill.
+
+Big chain:
+- How explosively gauche.
+- He got the point. And the boom.
+- Impeccable thyme-ing.
+
+Hurt:
+- This suit is a rental!
+- Touché. Or is it cliché?
+- I meant to do that.
+
+Won:
+- Keep the change. All eight.
+- Bon appétit, as one says on leaving.
+
+Kaput:
+- I shall… dry another day…
+
+Drink:
+- A fine vintage. Tuesday.
+- Notes of oak. And toe.
+
+Talent works:
+- Do pardon the interruption.
+- Pay attention, zero zero.
+- Click. As the French say.
+
+
+=== plumbbob ===
+
+Name: Professor Plumbbob
+Short name: Plumbbob
+Title: Alchemist
+Description: The others keep him in a straitjacket. Somebody undid the straps.
+
+Talents:
+- His bombs have a 25% chance to leave a turn of fire, and Firepots burn for a turn longer
+- 50% chance not to be hurt when a blast catches him
+
+Start of a level:
+- Who undid my straps? Thank you!
+- For SCIENCE! And fire! Mostly fire!
+- Hypothesis: BOOM.
+
+Big chain:
+- Fire! Fire! FIIIIRE!
+- AH HA HA HA HAHAHA!
+- The numbers! They go UP!
+
+Hurt:
+- Interesting! Ow! INTERESTING!
+- Note: that was my foot.
+- Results: painful!
+
+Won:
+- Peer reviewed! No peers left!
+- Experiment concluded. AGAIN!
+
+Kaput:
+- Worth… it…
+
+Talent works:
+- It tickles!
+- Fireproof! Probably!
+- Mmm, toasty!
+
+
+=== spooncroft ===
+
+Name: Spooncroft
+Short name: Spooncroft
+Title: Melancholy bard
+Description: Every heart he loses becomes a song. He has a great many songs.
+
+Talents:
+- A chain of 4 or more takes a turn off the wait for all his explosives
+- After he is hurt, his next chain starts at ×2
+
+Start of a level:
+- This one’s about loss. Yours.
+- The night is dark. So is my coat.
+- I wrote you a dirge.
+
+Big chain:
+- And now, the chorus!
+- Finally, I feel something!
+- Encore! Alas, encore!
+
+Hurt:
+- Good. I needed a second verse.
+- Pain. My oldest bandmate.
+- Love hurts. So does that.
+
+Won:
+- The applause fades. As must we all.
+- No autographs. Fine, one.
+
+Kaput:
+- At last… a proper ending…
+
+Drink:
+- To absent friends.
+- It tastes of rain.
+
+Talent works:
+- A power ballad!
+- From the heart. What’s left of it.
+- This verse goes out to my hearts.
+
+
+=== rahrah ===
+
+Name: Rahrah
+Short name: Rahrah
+Title: The ultimate beverage goblin
+Description: One to sip, one to gulp, one to hold, and one just in case.
+
+Talents:
+- Can have 4 drinks working at once, not 3
+- Drinks last 18 turns, not 15, and enemies drop them more often
+
+Start of a level:
+- I’ve had NINE coffees!
+- Is anyone drinking that?
+- Let’s go let’s go LET’S GO!
+- Hydrate or DETONATE!
+
+Big chain:
+- WOOOOO! Refill!
+- I can hear COLOURS!
+- That one was CARBONATED!
+
+Hurt:
+- I nearly SPILLED!
+- Not the good mug!
+- Ow ow ow I’m FINE!
+
+Won:
+- Drinks! Drinks! DRINKS!
+- Next round’s on me!
+
+Kaput:
+- Last… call…
+
+Drink:
+- Ooh, what’s THIS one?
+- Down the hatch!
+- One for each hand! And foot!
+
+Talent works:
+- FULL BEVERAGE!
+- My blood type is MUG!
+
+
+=== grizzleghast ===
+
+Name: Grizzleghast
+Short name: Grizzleghast
+Title: Self-taught wizard
+Description: The robe came from a taller wizard. So did the spell.
+
+Talents:
+- Polymorph: every 8 turns, turn an enemy within 4 tiles into a sheep for 4 turns. Not Titans
+- A blast it survives breaks the spell, and enemy wizards may counter it
+
+Start of a level:
+- I have read a book! Most of it!
+- Behold! No, over here. Behold!
+- I put on my robe and… where’s my hat?
+
+Big chain:
+- AlakaBOOM!
+- I meant to cast that!
+- Page twelve! It WORKS!
+
+Hurt:
+- Tripped on my hem!
+- That’s not in the footnotes!
+- Anti-magic! Foul!
+
+Won:
+- Elementary evocation, really.
+- Class dismissed!
+
+Kaput:
+- Should have… read… chapter two…
+
+Talent works:
+- Ewe asked for it!
+- Baa-bracadabra!
+- Wool you look at that!
+- Shear genius!
+
+Spell backfires:
+- That’s… not a sheep.
+- Fowl magic!
+- Page thirteen is stuck to page twelve!
+
+Spell countered:
+- Hey! I was using that!
+- Cheat! CHEAT!
+
+
+=== gobb ===
+# Puzzles only, so never on the "Choose your goblin" screen.
+
+Name: Gobb
+Short name: Gobb
+Title: Puzzle goblin
+Description: Has a bomb. Has an idea. Has never had both work at once.
+
+Start of a level:
+- Hmm.
+- Gobb think.
+- Which bit go boom?
+
+Big chain:
+- Gobb smart!
+- All part of plan!
+
+Hurt:
+- Gobb not smart.
+
+Won:
+- Easy!
+- Next!
+
+Kaput:
+- Gobb try again…
+
+
+=== gods ===
+# A few of the Bishop's 142 gods. Or was it 157?
+
+- Grub, god of damp socks
+- Mother Splinter
+- Old Nobb the Unwashed
+- Skrit, god of small bites
+- Hurgle of the Last Sausage
+- Saint Wobble
+- Pox the Merciful
+- Blessed Uncle Gristle
+- Fnerk, lord of drawers
+- the Lesser Moth
+- the Greater Moth
+- Yib, goddess of near misses
+- Big Ong
+- Little Ong
+- Drabble, god of lost teeth
+- the Mushroom That Listens
