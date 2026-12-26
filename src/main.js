@@ -803,6 +803,8 @@ const react = {
   stuck() { sound.nope(); hud.floater('Snared!', goblin.pos.x, 1.3, goblin.pos.z, 0xffb45e, 0.9); },
   bridgeShaken({ x, y }) { river.shake(x, y); sound.creak(); fx.shatter(stage.x(x), stage.x(y), [0x9a7046, 0x6e4f33], 4, 0); },
   bridgeBroken({ x, y }) { haptics.buzz(120, 30, 60); sound.smash(); sound.splash(); fx.shatter(stage.x(x), stage.x(y), [0x9a7046, 0x87603b, 0x6e4f33], 20, 0); fx.splash(stage.x(x), stage.x(y), false, 8); },
+  parcel({ drink, x, y }) { sound.select(); hud.floater(`${DRINKS[drink].name} incoming!`, stage.x(x), 1.1, stage.x(y), DRINKS[drink].tint, 0.95); },
+  delivered({ drink, x, y }) { wait(0.3, () => { sound.thud(); fx.dust(stage.x(x), stage.x(y), 5); fx.ring(stage.x(x), stage.x(y), 0.9, DRINKS[drink].tint, 0.45); }); },
   bridgeBuilt({ x, y }) { sound.regrow(); fx.dust(stage.x(x), stage.x(y), 6, 0x9a7046); },
   iceBroken({ x, y }) { sound.ice(); fx.splash(stage.x(x), stage.x(y), true, 9); },
   splash({ x, y }) { sound.splash(); fx.splash(stage.x(x), stage.x(y), false, 18); hud.floater('Splash!', stage.x(x), 1.4, stage.x(y), 0xa9d8ee, 1); },

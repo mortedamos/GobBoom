@@ -1,13 +1,14 @@
 // Keeps one model on screen for every obstacle, dummy and explosive.
 import * as THREE from 'three';
-import { CHAIN_DELAY, EXPLOSIVES, FALL_TIME, FLIGHT_TIME } from '../data/tuning.js';
-import { makeCoins, makeDrink, makeExplosive, makeTarget, makeTrap, obstacleModels } from './models.js';
+import { CHAIN_DELAY, DRINKS, EXPLOSIVES, FALL_TIME, FLIGHT_TIME } from '../data/tuning.js';
+import { makeChute, makeCoins, makeDrink, makeExplosive, makeTarget, makeTrap, obstacleModels } from './models.js';
 import { Wreckage, hides, hutModel, makeChest, makeOpenChest, middle } from './huts.js';
 import { rigging } from './ship.js';
 import { furniture } from './tavern.js';
 import { flashMat, toonMat } from './toon.js';
 import { PITCH, YAW } from './stage.js';
 
+const CHUTE = [0, 1.5, 2.7];          // how high a drink hangs, by turns left
 const HOVER = [0, 2.6, 3.8];          // how high a fireball waits, by turns left
 const backOut = (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 
@@ -85,7 +86,7 @@ export class Actors {
           v.root.position.set(X(mid.x), 0, X(mid.y));
         }
         v.root.userData.show();
-        v.root.userData.fade([...world.crew.map((p) => p.goblin), ...world.coins, ...world.bottles, ...world.finds, ...world.chests, ...world.traps, ...world.bombs].some((t) => hides(o, t)), dt);
+        v.root.userData.fade([...world.crew.map((p) => p.goblin), ...world.coins, ...world.bottles, ...(world.parcel ? [world.parcel] : []), ...world.finds, ...world.chests, ...world.traps, ...world.bombs].some((t) => hides(o, t)), dt);
         this.pose(v, dt);
         v.root.rotation.z *= 0.35 / Math.max(o.w, o.h);
         continue;
@@ -143,12 +144,15 @@ export class Actors {
       return false;
     });
     this.wreckage.update(dt);
+    if (world.parcel) this.parachute(world.parcel, seen, dt, time);
     for (const b of world.bottles) {
       seen.add(b.id);
       const v = this.views.get(b.id) || this.add(b.id, makeDrink[b.type], 'drink');
       this.pose(v, dt, 1.15);
       // Beside the coins the same enemy dropped, not inside them.
-      v.root.position.set(X(b.x) - 0.24, 0.12 + Math.sin(time * 3.4 + b.id) * 0.08, X(b.y) + 0.24);
+      v.root.position.set(X(b.x) - (b.dropped ? 0 : 0.24), 0.12 + Math.sin(time * 3.4 + b.id) * 0.08, X(b.y) + (b.dropped ? 0 : 0.24));
+      // Let go of its parachute, the last bit of the way is quick.
+      if (b.dropped && v.age < 0.35) v.root.position.y += CHUTE[1] * (1 - (v.age / 0.35) ** 2);
       v.root.rotation.set(0, YAW + Math.sin(time * 1.4) * 0.5, 0.12);
       v.root.visible = b.left > 3 || Math.sin(time * 22) > -0.2;
       this.fx.glint(v.root.position.x, v.root.position.z, dt);
@@ -235,6 +239,32 @@ export class Actors {
   }
 
   // Pop in when new, wobble when hit.
+  // A drink swaying down under a parachute, over a ring where it will land.
+  parachute(p, seen, dt, time) {
+    seen.add(p.id);
+    let v = this.views.get(p.id);
+    if (!v) {
+      v = this.add(p.id, () => new THREE.Group(), 'parcel');
+      const { tint } = DRINKS[p.type];
+      v.load = new THREE.Group();
+      const bottle = makeDrink[p.type]();
+      bottle.scale.setScalar(1.15);
+      v.load.add(bottle, makeChute(tint));
+      v.ring = new THREE.Mesh(this.ringGeo ||= new THREE.RingGeometry(0.3, 0.42, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: tint, transparent: true, depthWrite: false }));
+      v.ring.position.y = 0.05;
+      v.ring.renderOrder = 1;
+      v.root.add(v.load, v.ring);
+      v.root.position.set(this.stage.x(p.x), 0, this.stage.x(p.y));
+      v.up = CHUTE[2] + 3;
+    }
+    v.up += (CHUTE[Math.min(2, Math.max(1, p.due))] - v.up) * (1 - Math.exp(-dt * 2.5));
+    v.load.position.y = v.up + Math.sin(time * 2) * 0.06;
+    v.load.rotation.set(Math.sin(time * 1.3) * 0.08, YAW, Math.sin(time * 1.7) * 0.14);
+    v.ring.scale.setScalar(1 + Math.sin(time * 5) * 0.1);
+    this.badge(v, p.due);
+    v.badge.position.y = 0.45;
+  }
+
   // A ball of fire in the air.
   blaze(x, y, z, dt, rush = 1) {
     if (Math.random() < dt * 45 * rush) this.fx.puff(x, y, z, 0, 1.3, 0, 0.42, 0.24, Math.random() < 0.4 ? 0xffd34d : 0xff7a1e);

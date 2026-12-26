@@ -31,7 +31,7 @@ Every push to `main` is tested, built and published to https://mortedamos.github
 
 ## Multiplayer (in progress)
 
-Co-op, Co-op Boss Rush and Vs. are for 2 to 4 players. In Vs. there are no enemies: the last goblin standing wins the round, and the first to two rounds wins the match. Once a rival has finished their turn you have 15 seconds to finish yours; let them run out without moving, throwing or choosing to stay put and you lose 2 hearts (`VERSUS` in `src/data/tuning.js`). Each seat has a colour, used for the name and ring; players who pick the same goblin have theirs tinted in it too (`SEATS` in `src/view/mates.js`). To try it, run the relay beside `npm run dev`, then open the game in two tabs and pick Multiplayer:
+Co-op, Co-op Boss Rush and Vs. are for 2 to 4 players. In Vs. there are no enemies: the last goblin standing wins the round, and the first to two rounds wins the match. Drinks parachute in every few turns, marked 2 turns ahead. Once a rival has finished their turn you have 15 seconds to finish yours; let them run out without moving, throwing or choosing to stay put and you lose 2 hearts (`VERSUS` in `src/data/tuning.js`). Each seat has a colour, used for the name and ring; players who pick the same goblin have theirs tinted in it too (`SEATS` in `src/view/mates.js`). To try it, run the relay beside `npm run dev`, then open the game in two tabs and pick Multiplayer:
 
     npm run relay
 

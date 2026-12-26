@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, DIRS } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
-import { HEARTS, REVIVED, VERSUS } from '../src/data/tuning.js';
+import { DROPS, HEARTS, REVIVED, TICK, VERSUS } from '../src/data/tuning.js';
 import { SEATS, hueOf } from '../src/view/mates.js';
 import { randomizer, of, hush } from './play.js';
 
@@ -279,6 +279,35 @@ test('bombs never fall from the sky in Vs., however long a round lasts', () => {
   assert.ok(g.w.phase === 'play' && g.a.hearts === HEARTS && g.b.hearts === HEARTS);
 });
 
+test('drinks parachute into Vs., with a warning, where nobody has a head start', () => {
+  const { first, every: [every], most } = VERSUS.drops;
+  const { warning } = DROPS;
+  const g = vs();
+  const { w, a, b, act } = g;
+  const steps = (p, t) => Math.abs(p.goblin.x - t.x) + Math.abs(p.goblin.y - t.y);
+  for (let i = 0; i < first; i++) { assert.equal(w.parcel, null); stayAll(g); }
+  const p = { ...w.parcel };
+  assert.equal(p.due, warning);
+  assert.ok(Math.abs(steps(a, p) - steps(b, p)) <= 1 && !VERSUS.useless.includes(p.type));
+  assert.ok(!w.isEmpty(p.x, p.y), 'nothing grows there meanwhile');
+  for (let i = 0; i < warning; i++) { assert.equal(w.bottles.length, 0); stayAll(g); }
+  assert.deepEqual([w.bottles[0].type, w.bottles[0].x, w.bottles[0].y, w.parcel], [p.type, p.x, p.y, null]);
+  a.place(p.x - 1, p.y);
+  act(a, { kind: 'move', dir: [1, 0] });
+  assert.ok(a.drinks[p.type] && !b.drinks[p.type] && !w.bottles.length);
+  act(b, { kind: 'move', dir: null });
+  for (let i = 0; i < (every + warning) * 2 + 2; i++) { stayAll(g); assert.ok(w.bottles.length <= most); }
+  assert.equal(new Set(w.bottles.map((o) => o.type)).size, most);
+});
+
+test('drinks land on open ground in every kind of Vs. arena', () => {
+  for (let seed = 1; seed < 40; seed++) {
+    const w = new World(makeField, { mode: 'versus', random: randomizer(seed).random, crew: crewOf('gobb', 'gobb', 'gobb') });
+    const spot = w.fairSpot();
+    assert.ok(spot && w.isEmpty(...spot) && !w.obstacleAt(...spot) && !w.wet(...spot), `seed ${seed}`);
+  }
+});
+
 test('whoever stays when all the others have left wins', () => {
   const { w, a, run } = vs();
   w.hear({ t: 'gone', seat: 1 });
@@ -287,7 +316,7 @@ test('whoever stays when all the others have left wins', () => {
 });
 
 // ---- all the copies ----
-const LOCAL = new Set(['source', 'events', 'hurry', 't', 'wait', 'timer', 'endTimer', 'inbox', 'sent', 'local', 'me', 'selected', 'acting', 'still']);
+const LOCAL = new Set(['source', 'events', 'hurry', 't', 'wait', 'timer', 'endTimer', 'spare', 'inbox', 'sent', 'local', 'me', 'selected', 'acting', 'still']);
 const stateOf = (w) => {
   const seen = new Map();
   return JSON.stringify(w, (k, v) => {
@@ -400,6 +429,18 @@ test('nudged bombs are in the same place on every copy, however fast each one ru
     for (const k in total) total[k] += p.nudges[k];
   }
   assert.ok(total.all > 40 && total.others > 5 && total.sunk && total.sprung, JSON.stringify(total));
+});
+
+test('time goes in the same steps on every copy, however fast it draws', () => {
+  const steps = [1 / 30, 1 / 60, 1 / 144].map((frame) => {
+    const { w } = vs();
+    const seen = [];
+    const tick = w.tick.bind(w);
+    w.tick = (dt) => { seen.push(dt); tick(dt); };
+    for (let t = 0; t < 2 - 1e-9; t += frame) w.update(frame);
+    return seen;
+  });
+  for (const seen of steps) assert.ok(seen.every((dt) => dt === TICK) && Math.abs(seen.length - 2 / TICK) < 5);
 });
 
 test('that would notice a copy going astray', () => {

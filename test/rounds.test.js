@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
-import { priceOf, DRINKS, DRINK_DROUGHT, DRINK_TURNS, HEARTS, MEAD_EVERY, PRICES, SURVIVAL, THROWABLE } from '../src/data/tuning.js';
+import { priceOf, DRINKS, DRINK_DROUGHT, DRINK_TURNS, DROPS, HEARTS, MEAD_EVERY, PRICES, SURVIVAL, THROWABLE } from '../src/data/tuning.js';
 import { hush, of, randomizer, settle, turn, turns } from './play.js';
 
 const quiet = (map = ['G.........', '..........', '..........'], mode = 'clear') => {
@@ -325,4 +325,61 @@ test('a treasure trow fetches gold within three tiles, round walls but not over 
   give(v, 'trow');
   for (let i = 0; i < 300; i++) v.update(1 / 60);
   assert.equal(v.coins.length, 1);
+});
+
+// ---- drinks from the sky ----
+// Nobody about, but not so hushed that no drinks come.
+const airy = (rows, mode = 'survival', roll = 0) => {
+  const dice = { roll };
+  const w = new World(rows, { mode, random: () => dice.roll });
+  hush(w);
+  w.foes.quiet = false;
+  w.foes.endTurn = () => {};
+  return { w, dice };
+};
+const BARE = ['G........', '.........', '....C.CC.', '.........', '.........'];
+
+test('drinks parachute in 6 to 12 turns apart, wherever there is a fight', () => {
+  for (const [roll, wait] of [[0, DROPS.every[0]], [0.999, DROPS.every[1]]]) {
+    const { w } = airy(BARE, 'survival', roll);
+    assert.equal(w.nextParcel, wait);
+    turns(w, wait - 1);
+    assert.equal(w.parcel, null);
+    const seen = turn(w);
+    const p = { ...w.parcel };
+    assert.deepEqual(of(seen, 'parcel').map((e) => e.drink), [p.type]);
+    assert.equal(p.due, DROPS.warning);
+    assert.equal(w.nextParcel, wait, 'the next one is on its way');
+    assert.equal(of(turns(w, DROPS.warning), 'delivered').length, 1);
+    assert.ok(!w.parcel && w.bottles.some((b) => b.x === p.x && b.y === p.y && b.type === p.type));
+  }
+  for (const mode of ['practice', 'puzzle']) {
+    const w = new World(mode === 'puzzle' ? { terrain: 'meadow', rows: BARE, supply: { gob: 9 } } : BARE, { mode, random: () => 0 });
+    turns(w, 14);
+    assert.ok(!w.parcel && !w.bottles.length, mode);
+  }
+});
+
+test('each object destroyed and each heart lost brings the next drink a turn closer', () => {
+  const { w } = airy(BARE, 'survival', 0.999);
+  const from = w.nextParcel;
+  w.detonate({ id: 900, type: 'gob', x: 7, y: 1, chain: null });      // one crate of the three
+  settle(w);
+  assert.equal(w.nextParcel, from - 1);
+  w.hurt(2, { x: 0, y: 1 }, 0);
+  assert.equal(w.nextParcel, from - 3);
+  w.hasten(99);
+  assert.equal(w.nextParcel, 0);
+  settle(w);
+  turn(w);
+  assert.ok(w.parcel, 'at the end of the very next turn');
+});
+
+test('a drink still in the air when an area is won comes down in the next', () => {
+  const { w } = airy(BARE);
+  w.hasten(99);
+  turn(w);
+  assert.ok(w.parcel);
+  w.layOut();
+  assert.deepEqual([w.parcel, w.nextParcel], [null, 1]);
 });

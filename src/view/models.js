@@ -619,3 +619,16 @@ export function modelIcons(makers) {
   renderer.forceContextLoss();
   return icons;
 }
+
+// A striped parachute, a little above a drink, with its cords.
+const chutes = {};
+export function makeChute(tint) {
+  chutes[tint] ||= model([
+    ...Array.from({ length: 8 }, (_, i) => part(new THREE.SphereGeometry(0.5, 4, 5, (i * Math.PI) / 4, Math.PI / 4, 0, Math.PI * 0.44), i % 2 ? 0xfff3dc : tint, { p: [0, 1.05, 0], s: [1, 0.8, 1] })),
+    ...[45, 135, 225, 315].map((deg) => {
+      const a = (deg * Math.PI) / 180;
+      return part(new THREE.CylinderGeometry(0.012, 0.012, 0.72, 4).rotateZ(-0.62).rotateY(-a), 0x4a3a36, { p: [Math.cos(a) * 0.24, 0.83, Math.sin(a) * 0.24] });
+    }),
+  ]);
+  return chutes[tint]();
+}

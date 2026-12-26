@@ -82,6 +82,7 @@ export class World {
     this.skint = 0;          // and without gold
     this.quickBonus = 0;
     this.foes = new Enemies(this);
+    this.nextParcel = this.fight ? this.parcelWait() : 0;     // turns until a drink comes into sight
     if (this.fight) {
       this.each(() => { this.bought = [...T.FIRST_ROUND]; });
       this.startRound();
@@ -170,6 +171,10 @@ export class World {
     this.pendingThrow = this.queued = null;
     this.fires = [];         // burning tiles: { x, y, left }
     this.falling = [];       // fireballs on their way down
+    // One that was still in the air comes down here soon instead.
+    if (this.versus) this.nextParcel = T.VERSUS.drops.first;
+    else if (this.parcel) this.nextParcel = 1;
+    this.parcel = null;      // a drink on its way down: { id, type, x, y, due }
     const spots = this.versus ? this.corners(start) : this.spotsBy(start);
     this.each((p) => {
       this.recharging = [];
@@ -701,6 +706,7 @@ export class World {
     const from = { x: source.x, y: source.y };
     if (hut.toughness > 0) { this.emit('hutCracked', { hut, dist, from }); return; }
     for (const c of hut.cells) this.obstacles.delete(key(...c));
+    this.hasten();
     const tiles = hut.cells.length;
     chain.pot += tiles * T.HUT_POINTS;
     if (!this.fight || this.random() < T.HUT_REBUILT) this.regrow('hut', 'hut', hut.x, hut.y, T.HUT_REGROW / this.slowdown, hut);
@@ -1400,6 +1406,7 @@ export class World {
     } else if (obstacle && def.power) {
       if (breaks) {
         this.obstacles.delete(key(x, y));
+        this.hasten();
         chain.pot += OBSTACLES[obstacle.type].points;
         const { regrow } = OBSTACLES[obstacle.type];
         if (regrow) this.regrow('obstacle', obstacle.type, x, y, regrow);
@@ -1472,6 +1479,7 @@ export class World {
   wound(cost) {
     const saved = this.blessed && cost >= this.hearts;
     if (saved) { cost = this.hearts - 1; this.blessed = false; }
+    this.hasten(Math.min(cost, this.hearts));
     this.hearts = Math.max(0, this.hearts - cost);
     this.heartbroken = this.knack.heartbreak;
     this.emit('hurt', { cost, saved });
@@ -1653,7 +1661,13 @@ export class World {
   get myTurn() { return this.phase === 'play' && !this.over && this.stage === 'plan' && !this.waiting && this.settled && !this.decided && !this.me.done && !this.me.down; }
 
   // Time only plays animations. Turns move on when everything has settled.
-  update(dt) { this.as(this.lead, () => this.tick(dt)); }
+  // Playing together, time goes in the same small steps on every computer, however fast it draws:
+  // whether a goblin in mid-air is caught by a blast comes down to the moment.
+  update(dt) {
+    if (!this.coop) { this.tick(dt); return; }
+    this.spare = (this.spare || 0) + dt;
+    for (; this.spare > T.TICK - 1e-9; this.spare -= T.TICK) this.as(this.lead, () => this.tick(T.TICK));
+  }
   tick(dt) {
     if (this.coop && !this.over && (this.phase === 'shop' || this.waiting)) this.playNext();
     if (this.phase === 'shop' || this.waiting) return;
@@ -1781,8 +1795,64 @@ export class World {
       if (r.out && !--r.out) this.emit('bridgeBuilt', { x: r.x, y: r.y });
       if (r.open && !--r.open) this.emit('iceClosed', { x: r.x, y: r.y });
     }
+    if (this.versus || (this.fight && !this.foes.quiet)) this.deliver();
     this.foes.endTurn();
     if (this.phase === 'play') this.startTurn();
+  }
+
+  // Drinks also come by parachute. In Vs., with no enemies to drop any, that is the main way.
+  parcelWait() {
+    const [least, most] = (this.versus ? T.VERSUS.drops : T.DROPS).every;
+    return least + Math.floor(this.random() * (most - least + 1));
+  }
+  // Every object destroyed and every heart lost brings the next one closer.
+  hasten(n = 1) { if (this.fight && !this.versus) this.nextParcel = Math.max(0, this.nextParcel - n); }
+  deliver() {
+    const { warning, most } = this.versus ? { ...T.DROPS, ...T.VERSUS.drops } : T.DROPS;
+    const p = this.parcel;
+    // Vs. counts from one landing to the next; otherwise the count never stops.
+    if (!this.versus || (!p && this.bottles.length < most)) this.nextParcel = Math.max(0, this.nextParcel - 1);
+    if (p) {
+      p.due = Math.max(0, p.due - 1);
+      if (p.due || this.obstacleAt(p.x, p.y)) return;       // not into the middle of some spikes
+      this.parcel = null;
+      this.bottles.push({ id: this.nextId++, type: p.type, x: p.x, y: p.y, left: T.COIN_TURNS, dropped: true });
+      this.emit('delivered', { drink: p.type, x: p.x, y: p.y });
+      return;
+    }
+    if (this.bottles.length >= most || this.nextParcel > 0) return;
+    const spot = this.fairSpot();
+    if (!spot) return;
+    // Something new to at least one of them, if there is anything.
+    const about = this.brews.filter((id) => !this.bottles.some((b) => b.type === id));
+    const news = about.filter((id) => this.living.some((p) => !(p.drinks[id] > 0)));
+    const fresh = news.length ? news : about;
+    this.parcel = { id: this.nextId++, type: fresh[Math.floor(this.random() * fresh.length)], x: spot[0], y: spot[1], due: warning };
+    this.nextParcel = this.parcelWait();
+    this.emit('parcel', { drink: this.parcel.type, x: this.parcel.x, y: this.parcel.y });
+  }
+  // An empty tile that everyone is about as far from, on foot if they can get there at all.
+  fairSpot() {
+    const walks = this.living.map(({ goblin: g }) => {
+      const steps = new Map([[key(g.x, g.y), 0]]);
+      const queue = [[g.x, g.y]];
+      for (const [x, y] of queue) for (const [i, j] of DIRS) {
+        const at = key(x + i, y + j);
+        if (steps.has(at) || !this.canEnter(x + i, y + j)) continue;
+        steps.set(at, steps.get(key(x, y)) + 1);
+        queue.push([x + i, y + j]);
+      }
+      return (x, y) => steps.get(key(x, y)) ?? 50 + Math.abs(g.x - x) + Math.abs(g.y - y);
+    });
+    const spots = [];
+    for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) {
+      if (!this.isEmpty(x, y) || this.behindHut(x, y)) continue;
+      const far = walks.map((f) => f(x, y));
+      if (Math.min(...far) >= 2) spots.push({ at: [x, y], odds: Math.max(...far) - Math.min(...far) + (Math.max(...far) >= 50 ? 50 : 0) });
+    }
+    const best = Math.min(...spots.map((s) => s.odds));
+    const fair = spots.filter((s) => s.odds <= best + 1);
+    return fair[Math.floor(this.random() * fair.length)]?.at;
   }
 
   // Every spent explosive is a turn nearer to coming back.
@@ -1811,6 +1881,7 @@ export class World {
 
   isEmpty(x, y) {
     if (this.living.some(({ goblin: g }) => (g.x === x && g.y === y) || (Math.round(g.fromX) === x && Math.round(g.fromY) === y))) return false;
+    if (this.parcel?.x === x && this.parcel.y === y) return false;
     return !this.river.has(key(x, y)) && !this.trapAt(x, y) && !this.obstacleAt(x, y) && !this.targetAt(x, y) && !this.bombAt(x, y)
       && !this.foes.at(x, y) && ![...this.coins, ...this.bottles, ...this.chests].some((c) => c.x === x && c.y === y);
   }

@@ -123,6 +123,9 @@ export const TARGETS = {
 };
 export const KEG_REGROW = 5;
 
+// Seconds in each step of an online game: the same for everyone.
+export const TICK = 1 / 120;
+
 // ---- the fight ----
 export const HEARTS = 6;
 export const REVIVED = 2;            // hearts, for a teammate who was knocked out
@@ -135,6 +138,8 @@ export const VERSUS = {
   idle: 2,                             // hearts lost by letting a turn run out without doing anything
   clock: 15, shop: 30,                 // seconds, once a rival is waiting for you
   useless: ['gold', 'trow'],           // drinks, as nobody drops any coins
+  // Turns before a drink parachutes in, here: the first, and from each landing to the next. See DROPS.
+  drops: { first: 2, every: [3, 3], most: 2 },
 };
 export const FIGHT_SLOWDOWN = 2.5;   // things grow back this much slower than in practice
 // The Gob Bomb is always there. The rest are unlocked for one round at a time.
@@ -172,6 +177,10 @@ export const DRINK_TURNS = 15;
 export const MEAD_EVERY = 5;         // turns between Hearty Mead's hearts
 export const MAX_DRINKS = 3;         // at once; another takes the place of the oldest, if the player agrees
 export const DRINK_CHANCE = 1 / 4;
+// Drinks parachuted in, wherever there is a fight. every: at least and at most so many turns
+// from one coming into sight to the next, less one for each object destroyed and each heart
+// lost. warning: turns it takes to come down. most: lying about before no more come.
+export const DROPS = { every: [6, 12], warning: 2, most: 3 };
 export const DRINK_DROUGHT = 3;      // after this many dry enemies the next one always drops
 export const PARTY = 3;              // drinks at once for Beverage Goblin
 export const DRINKS = {
