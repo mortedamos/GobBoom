@@ -151,9 +151,14 @@ function heckle(enemy, kind, { pressing = false, chance = 1 } = {}) {
   quiet = 4;
 }
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
+// How close in a mouse player wants the camera: 1 is the whole field. Touch keeps its own.
+const ZOOM = { most: 3, key: 1.25, wheel: 0.0025 };
+let closeness = 1;
+function zoom(by) { closeness = Math.min(ZOOM.most, Math.max(1, closeness * by)); stage.endIntro(); }
 function take(n) { if (world.loot?.items[n] && !world.take(n)) sound.nope(); }
 window.addEventListener('keydown', (e) => {
   if (!playing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!touch.on && /^[-_+=0]$/.test(e.key)) { zoom(e.key === '0' ? 0 : /[+=]/.test(e.key) ? ZOOM.key : 1 / ZOOM.key); return; }
   if (world.loot) {
     if (e.repeat) return;
     if (/^Digit[1-3]$/.test(e.code)) take(e.code[5] - 1);
@@ -197,13 +202,20 @@ window.addEventListener('pointerdown', () => sound.start(), true);
 let wheel = 0;
 window.addEventListener('wheel', (e) => {
   if (!playing) return;
+  // Trackpad pinches arrive as a wheel with Ctrl held too.
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    const pixels = e.deltaY * (e.deltaMode ? 33 : 1);
+    if (!touch.on) zoom(Math.exp(-Math.max(-100, Math.min(100, pixels)) * ZOOM.wheel * (Math.abs(pixels) < 40 ? 4 : 1)));
+    return;
+  }
   wheel += e.deltaY;
   if (Math.abs(wheel) < 40) return;
   const list = world.kit;
   const i = list.indexOf(world.selected) + Math.sign(wheel);
   wheel = 0;
   choose(list[(i + list.length) % list.length]);
-}, { passive: true });
+}, { passive: false });
 
 // ---- buttons ----
 function toggleMute() {
@@ -773,6 +785,7 @@ function step(real) {
   gate.update(dt);
   stage.updateTufts(dt);
   const chain = Math.max(0, ...[...world.liveChains].map((c) => c.count));
+  if (!touch.on) stage.close += (closeness - stage.close) * (1 - Math.exp(-real * 10));
   stage.updateCamera(real, goblin.pos, cursor && look, chain);
   touch.sync(world);
   showIris();

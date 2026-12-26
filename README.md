@@ -25,6 +25,7 @@ Every push to `main` is tested, built and published to https://mortedamos.github
 | Drag, with no explosive picked | Look around the field on a touch screen |
 | Pinch | Zoom on a touch screen |
 | 1–6 or wheel | Switch explosive |
+| + and −, Ctrl + wheel, or trackpad pinch | Zoom; 0 shows the whole field |
 | M | Sound on/off |
 
 ## Find your way around
