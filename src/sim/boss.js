@@ -128,16 +128,32 @@ export class BossMind {
     const R = def.range || T.THROW_RANGE;
     const spots = [];
     for (let y = e.y - R; y <= e.y + R; y++) for (let x = e.x - R; x <= e.x + R; x++) {
-      if (dist(x - e.x, y - e.y) > R || w.someoneAt(x, y) || !w.canLand(type, x, y) || !w.clearThrow(x, y, e)) continue;
+      if (dist(x - e.x, y - e.y) > R || w.someoneAt(x, y) || !w.clearThrow(x, y, e)) continue;
+      const push = w.canLand(type, x, y) ? null : this.shove(e, type, x, y);
+      if (!push && !w.canLand(type, x, y)) continue;
       const tiles = w.blast(type, x, y, null, e);
+      // The one it knocks on counts too, if it will go off.
+      if (push && (push.bomb.fuse !== null || tiles.some((t) => t.x === push.x && t.y === push.y))) tiles.push(...w.blastOf({ ...push.bomb, x: push.x, y: push.y }));
       const covers = (i, j) => tiles.some((t) => t.x === i && t.y === j);
       // The Professor doesn't mind being in the middle of it.
       if (covers(e.x, e.y) && (e.who !== 'plumbbob' || def.solid)) continue;
       const score = (covers(g.x, g.y) ? 4 : 0) + DIRS.filter(([i, j]) => covers(g.x + i, g.y + j)).length + w.random() * 0.9;
-      if (score >= 1) spots.push({ x, y, score });
+      if (score >= 1) spots.push({ x, y, score, push });
     }
     spots.sort((p, q) => q.score - p.score);
-    return spots.slice(0, 12).find(({ x, y }) => this.foes.escape([{ type, x, y, fuse: 1, foe: e }], !def.power));
+    return spots.slice(0, 12).find(({ x, y, push }) => {
+      const mine = [{ type, x, y, fuse: 1, foe: e }];
+      return push ? this.foes.leavesWayOut(push.bomb, push.x, push.y, mine, !def.power) : this.foes.escape(mine, !def.power);
+    });
+  }
+
+  // A bomb worth knocking on: one that ends up nearer the goblin. Never into water or
+  // onto a trap, and never one that is about to be set off by remote.
+  shove(e, type, x, y) {
+    const w = this.world;
+    const push = w.nudgeOf(type, x, y, e);
+    if (!push || push.sinks || w.trapAt(push.x, push.y) || this.foes.list.some((o) => o.bomb === push.bomb)) return null;
+    return this.foes.distance(push.x, push.y) < this.foes.distance(x, y) ? push : null;
   }
 
   toss(e, type) {
@@ -153,6 +169,7 @@ export class BossMind {
         id: w.nextId++, type, x: spot.x, y: spot.y, state: 'flying', timer: T.FLIGHT_TIME, fromX: e.x, fromY: e.y, chain: null, foe: e,
         fuse: def.fuse && w.round >= BOSS.shortFuse ? 1 : def.fuse,
       };
+      if (spot.push) w.nudge(bomb, spot.push);
       w.bombs.push(bomb);
       thrown++;
     }

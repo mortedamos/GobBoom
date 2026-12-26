@@ -167,6 +167,33 @@ test('Spooncroft throws twice after he has been hurt', () => {
   assert.equal(w.bombs.filter((b) => b.foe === e).length, 2);
 });
 
+test('bosses knock bombs toward you, but always leave you a way out', () => {
+  let nudged = 0;
+  for (let s = 1; s < 150; s++) {
+    const { w, e } = face('mumbleypeg', [6, 3]);
+    const { random, pick } = randomizer(s * 97);
+    w.random = random;
+    Object.assign(w.goblin, { x: 1, y: 3, fromX: 1, fromY: 3 });
+    w.bombs = [0, 1, 2, 3].map((i) => ({ id: 900 + i, type: i % 2 ? 'keg' : 'gob', x: 3 + pick(2), y: 1 + i, state: 'armed', timer: Infinity, fuse: i % 2 ? null : 2, chain: null }));
+    const was = new Map(w.bombs.map((b) => [b.id, w.foes.distance(b.x, b.y)]));
+    if (!w.foes.escape() || !w.foes.mind.toss(e, 'gob')) continue;
+    for (const b of w.bombs) if (b.rolls) { nudged++; assert.ok(w.foes.distance(b.x, b.y) < was.get(b.id)); }
+    for (const b of w.bombs) if (b.foe) b.fuse = 1;
+    assert.ok(w.foes.escape(), `seed ${s}`);
+  }
+  assert.ok(nudged > 5, `only ${nudged}`);
+});
+
+test('knocking a barrel Pilcrow is about to set off moves the warning with it', () => {
+  const { w, e } = face('pilcrow', [8, 6]);
+  const barrel = { id: 900, type: 'barrel', x: 2, y: 0, state: 'armed', timer: Infinity, fuse: null, chain: null, foe: e };
+  w.bombs = [barrel];
+  e.bomb = barrel;
+  e.marks = w.blastOf(barrel).map(({ x, y }) => ({ x, y }));
+  w.throwNow('gob', 2, 0);
+  assert.deepEqual([barrel.x, Math.max(...e.marks.map((m) => m.x)), Math.min(...e.marks.map((m) => m.x))], [3, 4, 2]);
+});
+
 test("Rahrah's brew makes only her own blasts bigger", () => {
   const { w, e } = face('rahrah', [6, 5]);
   e.brews.boom = 5;

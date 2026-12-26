@@ -580,10 +580,11 @@ export class Enemies {
   }
 
   // With the bomb there, could the goblin still get through its next turn unhurt?
-  leavesWayOut(bomb, x, y) {
+  // extra: whatever is thrown along with it.
+  leavesWayOut(bomb, x, y, extra = [], dazzles = false) {
     const { x: bx, y: by } = bomb;
     Object.assign(bomb, { x, y });
-    const safe = this.escape();
+    const safe = this.escape(extra, dazzles);
     Object.assign(bomb, { x: bx, y: by });
     return safe;
   }
@@ -618,6 +619,11 @@ export class Enemies {
     const safe = [[g.x, g.y], ...ways].some(([i, j]) => !danger.has(`${i},${j}`) && !w.trapAt(i, j));
     const boxedIn = !g.snared && !ways.length;
     return safe && !boxedIn;
+  }
+
+  // Someone has moved the barrel a boss is about to set off, so its warning moves too.
+  follow(bomb) {
+    for (const e of this.list) if (e.bomb === bomb) e.marks = this.world.wet(bomb.x, bomb.y) ? [] : this.world.blastOf(bomb).map(({ x, y }) => ({ x, y }));
   }
 
   kick(e, { bomb, dir, x, y, tiles }, rest) {

@@ -216,6 +216,8 @@ export const TRAPS = {
 export const MAX_TRAPS = 7;
 // Troublemakers beside an explosive: how often they kick it at you, how many tiles it rolls, seconds a tile.
 export const KICK = { chance: 0.5, range: 4, time: 0.13 };
+// A bomb thrown at another knocks it one tile on, in this many seconds.
+export const NUDGE_TIME = 0.26;
 export const TRAP_POINTS = 20;
 export const STAGGER = 2;            // turns lost by an enemy that survives a blast
 export const CRASH = 3;              // turns lost by a knight that hits something solid

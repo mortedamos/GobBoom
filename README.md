@@ -20,6 +20,7 @@ Every push to `main` is tested, built and published to https://mortedamos.github
 | W A S D or arrows | Move one tile, ending your turn |
 | Space | Stay put, ending your turn |
 | Mouse, left click | Aim, throw (before you move) |
+| Throw at another bomb or a keg | Knock it one tile on, if there is room |
 | Tap an explosive, then a marked tile | Throw on a touch screen (before you move) |
 | On-screen arrows, Stay | Move or stay put on a touch screen |
 | Drag, with no explosive picked | Look around the field on a touch screen |

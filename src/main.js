@@ -776,6 +776,13 @@ const react = {
     fx.dust(x, z, 6);
     hud.floater('Boot!', x, 1.5, z, 0xffb45e, 1);
   },
+  nudge({ bomb }) {
+    const [x, z] = [stage.x(bomb.fromX), stage.x(bomb.fromY)];
+    sound.kick();
+    haptics.buzz(25);
+    fx.dust(x, z, 6);
+    hud.floater('Nudge!', x, 1.5, z, 0xffe07a, 1);
+  },
   trapSprung({ trap }) {
     const [x, z] = [stage.x(trap.x), stage.x(trap.y)];
     sound.snap(trap.type);

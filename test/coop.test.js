@@ -298,19 +298,27 @@ const stateOf = (w) => {
 
 // Every player has a copy of their own, and hears of things whenever the network feels like it.
 // Returns what each copy looked like before every action.
-export function party(seed, { mode = 'clear', turns = 60, ticks = 60_000, tamper = null } = {}) {
+export function party(seed, { mode = 'clear', turns = 60, ticks = 60_000, tamper = null, shove = false } = {}) {
   const { random, pick } = randomizer(seed);
   const size = 2 + (seed % 3);
   const crew = crewOf(...Array.from({ length: size }, () => GOBS[pick(GOBS.length)]));
   const log = [];
   const leaves = seed % 4 === 0 ? 40 : Infinity;
   const kinds = new Set();
+  const nudges = { all: 0, others: 0, sunk: 0, sprung: 0 };
   const copies = crew.map(({ seat }) => {
     const w = new World(makeField, { mode, random: randomizer(seed + 99).random, crew, local: seat, friendly: seed % 2 === 0 });
     for (const p of w.players) p.hearts = 40;
     w.send = (act) => log.push({ t: 'act', seat, act: JSON.parse(JSON.stringify(act)) });
     const c = { w, seat, states: [], heard: 0 };
-    const { play, part } = w;
+    const { play, part, nudge } = w;
+    if (!seat) w.nudge = (thrown, push) => {
+      nudges.all++;
+      if (push.bomb.foe || (push.bomb.by && push.bomb.by !== thrown.by)) nudges.others++;
+      if (push.sinks) nudges.sunk++;
+      if (w.trapAt(push.x, push.y)) nudges.sprung++;
+      nudge.call(w, thrown, push);
+    };
     w.play = (act) => { c.states.push(`${act.kind} ${stateOf(w)}`); kinds.add(act.kind); play.call(w, act); };
     w.part = (p) => { c.states.push(`gone ${stateOf(w)}`); kinds.add('gone'); part.call(w, p); };
     return c;
@@ -325,7 +333,9 @@ export function party(seed, { mode = 'clear', turns = 60, ticks = 60_000, tamper
     if (!w.myTurn) return;
     if (random() < 0.6) {
       w.select(w.kit[pick(w.kit.length)]);
-      const spots = w.landings(w.selected);
+      let spots = w.landings(w.selected);
+      const bombs = shove ? spots.filter((t) => w.selected !== 'power' && w.bombAt(t.x, t.y)) : [];
+      if (bombs.length) spots = bombs;
       if (spots.length) { const t = spots[pick(spots.length)]; w.requestThrow(t.x, t.y); return; }
     }
     if (mode === 'versus' && random() < 0.1) { w.expire(); return; }
@@ -334,13 +344,14 @@ export function party(seed, { mode = 'clear', turns = 60, ticks = 60_000, tamper
   for (let tick = 0; tick < ticks && copies[0].w.step < turns && !copies.every((c) => c.w.over); tick++) {
     for (const c of copies) {
       if (c.heard < log.length && random() < 0.25) c.w.hear(structuredClone(log[c.heard++]));
-      c.w.update(1 / 60);
+      // Computers don't all draw as fast as each other.
+      c.w.update(shove ? [1 / 60, 1 / 30, 1 / 144, 1 / 75][c.seat] : 1 / 60);
       c.w.drain();
       if (random() < 0.12) think(c);
       if (c.seat === 1 && !c.left && c.w.step >= leaves) { c.left = true; log.push({ t: 'gone', seat: 1 }); }
     }
   }
-  return { copies, kinds, log };
+  return { copies, kinds, log, nudges };
 }
 export const same = ({ copies }) => {
   const least = Math.min(...copies.map((c) => c.states.length));
@@ -369,6 +380,25 @@ test('copies of a match stay the same too, to the end', () => {
     assert.equal(new Set(p.copies.map((c) => c.w.champion.seat)).size, 1);
   }
   assert.ok(ended > 6);
+});
+
+test('nudged bombs are in the same place on every copy, however fast each one runs', () => {
+  const total = { all: 0, others: 0, sunk: 0, sprung: 0 };
+  // The same traps on every copy, on a quarter of the free tiles.
+  const mine = (copies) => {
+    for (const { w } of copies) {
+      for (let y = 0; y < w.h; y++) for (let x = y % 2; x < w.w; x += 4) {
+        if (w.isEmpty(x, y)) w.traps.push({ id: w.nextId++, type: ['fire', 'jaws', 'ice', 'snare'][(x + y) % 4], x, y, fromX: x, fromY: y });
+      }
+    }
+  };
+  for (let seed = 1; seed <= 18; seed++) {
+    const p = party(seed, { mode: ['clear', 'rush', 'versus'][seed % 3], turns: 50, shove: true, tamper: mine });
+    const odd = same(p);
+    assert.equal(odd && [seed, odd.i, p.log[odd.i]], null);
+    for (const k in total) total[k] += p.nudges[k];
+  }
+  assert.ok(total.all > 40 && total.others > 5 && total.sunk && total.sprung, JSON.stringify(total));
 });
 
 test('that would notice a copy going astray', () => {

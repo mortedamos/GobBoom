@@ -132,7 +132,7 @@ test('aim stays in range and slides back off occupied tiles', () => {
   const w = hush(new World(['G.K.............']));
   assert.equal(w.aim('barrel', 15, 0).x, THROW_RANGE);
   assert.equal(w.aim('gob', 15, 0).x, 3);
-  assert.equal(w.aim('gob', 2, 0).x, 3);                    // the far side of the keg is safer
+  assert.equal(w.aim('gob', 2, 0).x, 2);                    // at the keg, to knock it on
   assert.deepEqual([w.aim('barrel', 0, 0).x, w.aim('barrel', 0, 0).y], [1, 0]);
   assert.deepEqual(w.aim('rocket', 9, 0).dir, [1, 0]);
 });
@@ -150,6 +150,62 @@ test('nothing can be thrown over an obstacle, but kegs are no bar', () => {
   assert.ok(!far(['GT.', 'T..', '...']) && far(['GT.', '...', '...']));
   const hut = hush(new World({ terrain: 'meadow', rows: ['G.....', '......'], huts: [{ x: 1, y: 0, w: 2, h: 1 }] }));
   assert.ok(!hut.landings('gob').some((t) => t.y === 0 && t.x > 0));
+});
+
+test('a bomb thrown at another takes its place and knocks it one tile on', () => {
+  const at = (w, type) => w.bombs.filter((b) => b.type === type).map((b) => [b.x, b.y]);
+  for (const [x, y, to] of [[4, 2, [5, 2]], [4, 4, [5, 5]], [2, 4, [2, 5]], [0, 0, null], [1, 2, [0, 2]]]) {
+    const w = hush(new World(Array.from({ length: 7 }, (_, j) => [...'.......'].map((c, i) => (i === 2 && j === 2 ? 'G' : i === x && j === y ? 'K' : c)).join(''))));
+    const [keg] = w.bombs;
+    if (!to) { assert.equal(w.nudgeOf('gob', x, y), null, 'off the edge'); continue; }
+    assert.ok(toss(w, 'gob', x, y));
+    const e = settle(w);
+    assert.equal(of(e, 'nudge').length, 1);
+    assert.deepEqual([at(w, 'gob'), at(w, 'keg'), keg.state], [[[x, y]], [to], 'armed']);
+  }
+  // Off the straight and narrow: whichever of the 8 ways is nearest.
+  const w = hush(new World(['G......', '...K...', '.......']));
+  assert.deepEqual(w.nudgeOf('gob', 3, 1).dir, [1, 0]);
+  const v = hush(new World(['G......', '..K....', '.......']));
+  assert.deepEqual(v.nudgeOf('gob', 2, 1).dir, [1, 1]);
+});
+
+test('a bomb is only knocked on if the next tile is free', () => {
+  for (const c of 'KWCTd') assert.equal(hush(new World([`G.K${c}..`])).nudgeOf('gob', 2, 0), null, c);
+  const w = hush(new World(['G.K...']));
+  const foe = w.foes.at;
+  w.foes.at = (x, y) => x === 3 && y === 0;
+  assert.equal(w.nudgeOf('gob', 2, 0), null);
+  w.foes.at = foe;
+  assert.ok(w.nudgeOf('gob', 2, 0));
+  assert.equal(hush(new World(['.W.', '.KW', 'G..'])).nudgeOf('gob', 1, 1), null, 'no squeezing between corners');
+});
+
+test('a knocked bomb keeps its fuse and its owner, and goes off where it stops', () => {
+  const w = hush(new World(['G......', '.......']));
+  w.bombs.push({ id: 99, type: 'gob', x: 2, y: 0, state: 'armed', timer: Infinity, fuse: 1, chain: null, foe: { who: 'laurel', brews: {} } });
+  toss(w, 'barrel', 2, 0);
+  settle(w);
+  const b = w.bombs.find((o) => o.id === 99);
+  assert.deepEqual([b.x, b.fuse, !!b.foe, b.by], [3, 1, true, undefined]);
+  const booms = of(turn(w), 'explode');
+  assert.deepEqual(booms.map((o) => [o.bomb.type, o.bomb.x]), [['gob', 3], ['barrel', 2]]);
+});
+
+test('bombs knocked into water sink, and those knocked onto a trap set it off', () => {
+  const w = hush(new World(['G.K~..', '......']));
+  assert.ok(w.wet(3, 0) && w.nudgeOf('gob', 2, 0).sinks);
+  toss(w, 'gob', 2, 0);
+  assert.equal(of(settle(w), 'splash').length, 1);
+  assert.deepEqual(w.bombs.map((b) => b.type), ['gob']);
+  assert.ok(w.regrowing.some((r) => r.type === 'keg'));
+  const v = hush(new World(['G.K...', '......']));
+  v.traps.push({ id: 98, type: 'fire', x: 3, y: 0, fromX: 3, fromY: 0 });
+  const health = v.health;
+  toss(v, 'gob', 2, 0);
+  const e = settle(v);
+  assert.equal(of(e, 'trapSprung').length, 1);
+  assert.ok(!v.traps.length && v.fires.some((f) => f.x === 3) && v.health === health);
 });
 
 test('strong blasts pass through what they break; weak ones crack it and stop', () => {

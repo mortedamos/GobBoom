@@ -173,13 +173,13 @@ export class Actors {
       const v = this.views.get(b.id) || this.add(b.id, makeExplosive[b.type], 'bomb');
       const def = EXPLOSIVES[b.type];
       if (b.state === 'flying' && b.rolls) {
-        // Kicked: tumbles along the ground, in smaller and smaller bounces.
-        const k = 1 - Math.max(0, b.timer) / b.rolls;
+        // Kicked or knocked on: tumbles along the ground, in smaller and smaller bounces.
+        const k = 1 - Math.min(1, Math.max(0, b.timer) / b.rolls);         // 0 until it is hit
         const [dx, dz] = [b.x - b.fromX, b.y - b.fromY];
         v.root.position.set(X(b.fromX + dx * k), 0.12 + Math.abs(Math.sin(k * Math.PI * 2.5)) * 0.5 * (1 - k), X(b.fromY + dz * k));
         v.root.rotation.set(dz * k * 3.6, 0, -dx * k * 3.6);
         v.age = 1;
-        if (Math.random() < dt * 25) this.fx.dust(v.root.position.x, v.root.position.z, 1);
+        if (k && Math.random() < dt * 25) this.fx.dust(v.root.position.x, v.root.position.z, 1);
         continue;
       }
       if (b.state === 'flying') {

@@ -829,6 +829,43 @@ export class World {
     return !EXPLOSIVES[type].solid || !this.someoneAt(x, y);
   }
 
+  // What a bomb thrown at another one would do to it: knock it to the next tile, in
+  // whichever of 8 directions is nearest to the throw. Null if there is nothing to
+  // knock, or something is in the way.
+  nudgeOf(type, x, y, from = this.goblin) {
+    const bomb = this.bombAt(x, y);
+    const [dx, dy] = [x - from.x, y - from.y];
+    if (!bomb || bomb.state !== 'armed' || !(dx || dy) || this.foes.at(x, y)) return null;
+    if (EXPLOSIVES[type].solid && this.someoneAt(x, y)) return null;
+    const slight = (a, b) => Math.abs(a) < Math.abs(b) * 0.4142;       // under 22.5 degrees
+    const dir = [slight(dx, dy) ? 0 : Math.sign(dx), slight(dy, dx) ? 0 : Math.sign(dy)];
+    const to = { bomb, dir, x: x + dir[0], y: y + dir[1] };
+    // Not between two obstacles that touch corners, just as for throws.
+    if (dir[0] && dir[1] && this.obstacleAt(to.x, y) && this.obstacleAt(x, to.y)) return null;
+    if (this.wet(to.x, to.y)) return { ...to, sinks: true };
+    return this.canLand(bomb.type, to.x, to.y) && !this.someoneAt(to.x, to.y) ? to : null;
+  }
+  // It gets moving as the thrown one lands, though it counts as being there already.
+  nudge(thrown, { bomb, x, y }) {
+    Object.assign(bomb, { fromX: bomb.x, fromY: bomb.y, x, y, state: 'flying', timer: T.FLIGHT_TIME + T.NUDGE_TIME, rolls: T.NUDGE_TIME, pusher: thrown.by });
+    thrown.knocks = bomb;
+    this.foes.follow(bomb);
+  }
+  // A knocked or kicked bomb has stopped: in the water, on a trap, or just there.
+  comeToRest(b) {
+    if (this.wet(b.x, b.y)) {
+      this.bombs = this.bombs.filter((o) => o !== b);
+      if (EXPLOSIVES[b.type].native && !b.stray) this.regrow('keg', 'keg', b.x, b.y, T.KEG_REGROW);
+      this.emit('splash', { x: b.x, y: b.y });
+      return;
+    }
+    const trap = this.trapAt(b.x, b.y);
+    if (!trap) return;
+    this.traps = this.traps.filter((t) => t !== trap);
+    this.emit('trapSprung', { trap });
+    if (T.TRAPS[trap.type].burns) this.light(b.x, b.y, T.TRAPS[trap.type].burns, b.pusher);
+  }
+
   // Whether a throw from the goblin gets to a tile: nothing standing on any tile
   // the straight line crosses, and no squeezing between two that touch corners.
   clearThrow(tx, ty, from = this.goblin) {
@@ -852,7 +889,7 @@ export class World {
     for (let y = g.y - R; y <= g.y + R; y++) {
       for (let x = g.x - R; x <= g.x + R; x++) {
         const far = dist(x - g.x, y - g.y);
-        if (far <= R && this.canLand(type, x, y) && this.clearThrow(x, y)) list.push({ x, y, far });
+        if (far <= R && (this.canLand(type, x, y) || this.nudgeOf(type, x, y)) && this.clearThrow(x, y)) list.push({ x, y, far });
       }
     }
     return list;
@@ -880,7 +917,7 @@ export class World {
       if (dx || dy) dir = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
       return { type, x: g.x, y: g.y, dir };
     }
-    // The free tile in range that is nearest to the pointer. Never the goblin's
+    // The tile in range, free or with a bomb to knock on, that is nearest to the pointer. Never the goblin's
     // own feet, unless that is what the player is pointing at.
     let best = null;
     for (const { x, y, far } of this.inReach(type)) {
@@ -1108,6 +1145,8 @@ export class World {
       id: this.nextId++, type, x: shot.x, y: shot.y, state: 'flying', timer: T.FLIGHT_TIME, fuse: def.fuse,
       fromX: pos.x, fromY: pos.y, chain: null, own: true, by: this.me,
     };
+    const push = this.nudgeOf(type, shot.x, shot.y);
+    if (push) this.nudge(bomb, push);
     this.bombs.push(bomb);
     this.emit('throw', { bomb, shot, from: pos });
     return true;
@@ -1581,8 +1620,11 @@ export class World {
       if (b.state === 'flying') {
         b.state = 'armed';
         b.timer = Infinity;
+        const rolled = b.rolls;
         b.rolls = 0;
         this.emit('land', { bomb: b });
+        if (b.knocks) { this.emit('nudge', { bomb: b.knocks }); b.knocks = null; }
+        if (rolled) this.comeToRest(b);
       } else this.detonate(b);
     }
     const p = this.pendingThrow;

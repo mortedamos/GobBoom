@@ -27,6 +27,11 @@ Each round, and each wave within it, has a new field, about as big as 12×12 til
 - Left click throws. Keys 1–6 or the mouse wheel switch explosives.
 - Throws go in a straight line. Crates, trees, walls and buildings block them, so blast a way through or step around. Kegs, enemies and rivers don't.
 - Throwing comes before moving, so you can throw and step away.
+- **Nudging:** throw at another explosive and yours takes its tile, knocking it one tile on, in whichever of 8 directions is nearest to the throw. An arrow and a ring show where it will stop.
+  - The next tile must be free: no obstacle, explosive, enemy or goblin. Otherwise you can't throw there.
+  - It works on powder kegs, your own bombs, enemies' and other players'. A nudged bomb keeps its fuse and its owner.
+  - Into open water, it sinks (a keg turns up again elsewhere later). Onto a trap, it sets the trap off, and a fire trap then lights the bomb.
+  - Goblin bosses nudge explosives toward you too, but always leave you a way out, and never use water or traps. Rockets don't nudge.
 
 ## 3. Explosives in the first version
 

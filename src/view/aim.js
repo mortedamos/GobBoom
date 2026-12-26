@@ -41,7 +41,22 @@ export class AimView {
     );
     this.steps.frustumCulled = false;
     this.steps.renderOrder = 2;
-    stage.scene.add(this.dots, this.spot, this.steps);
+    // Which way a bomb in the way would be knocked: an arrow, and a ring where it stops.
+    const arrow = new THREE.Shape([[-0.3, -0.1], [0.02, -0.1], [0.02, -0.26], [0.36, 0], [0.02, 0.26], [0.02, 0.1], [-0.3, 0.1]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const bright = () => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, depthTest: false });
+    this.arrow = new THREE.Mesh(new THREE.ShapeGeometry(arrow).rotateX(-Math.PI / 2), bright());
+    this.stop = new THREE.Mesh(ring, bright());
+    this.arrow.renderOrder = this.stop.renderOrder = 4;
+    // Outlined, to stand out on snow and sand alike.
+    const dark = new THREE.MeshBasicMaterial({ color: 0x2a1a33, transparent: true, depthWrite: false, depthTest: false });
+    const edge = new THREE.Shape([[-0.38, -0.18], [-0.06, -0.18], [-0.06, -0.41], [0.49, 0], [-0.06, 0.41], [-0.06, 0.18], [-0.38, 0.18]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const back = [[this.arrow, new THREE.ShapeGeometry(edge)], [this.stop, new THREE.RingGeometry(0.28, 0.52, 28)]];
+    for (const [front, shape] of back) {
+      const m = new THREE.Mesh(shape.rotateX(-Math.PI / 2), dark);
+      m.renderOrder = 3;
+      front.add(m);
+    }
+    stage.scene.add(this.dots, this.spot, this.steps, this.arrow, this.stop);
     this.o = new THREE.Object3D();
     this.c = new THREE.Color();
     this.tmp = new THREE.Color();
@@ -87,10 +102,22 @@ export class AimView {
     // Big tiles are hit at the end of this turn, small ones later.
     const shot = cursor && world.myTurn && world.throws > 0 ? world.aim(world.selected, cursor.x, cursor.y) : null;
     const tiles = shot ? world.blast(shot.type, shot.x, shot.y, shot.dir) : [];
+    const push = shot && shot.type !== 'power' && EXPLOSIVES[shot.type].shape !== 'line' ? world.nudgeOf(shot.type, shot.x, shot.y) : null;
+    this.arrow.visible = this.stop.visible = !!push;
+    if (push) {
+      const slide = 0.5 + Math.sin(time * 7) * 0.08;
+      this.arrow.position.set(this.stage.x(shot.x + push.dir[0] * slide), 0.06, this.stage.x(shot.y + push.dir[1] * slide));
+      this.arrow.rotation.y = Math.atan2(-push.dir[1], push.dir[0]);
+      this.stop.position.set(this.stage.x(push.x), 0.05, this.stage.x(push.y));
+      for (const m of [this.arrow, this.stop]) m.material.color.set(push.sinks ? 0x7fd4ff : 0xffe07a);
+    }
     // Zones: anything with a burning fuse, and whatever this throw would set off.
     // One tint per tile, so overlapping zones don't pile up into mud.
     const zone = new Map();
-    for (const b of world.bombs) {
+    for (const o of world.bombs) {
+      // One about to be knocked on is shown going off where it will end up.
+      if (push?.bomb === o && push.sinks) continue;
+      const b = push?.bomb === o ? { ...o, x: push.x, y: push.y } : o;
       const lit = b.fuse !== null;
       if (b.state !== 'armed' || !(lit || (world.selected !== 'power' || world.knack.power === 'remote') && tiles.some((t) => t.x === b.x && t.y === b.y))) continue;
       for (const t of world.blastOf(b)) {
