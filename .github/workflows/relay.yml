@@ -4,7 +4,7 @@ name: Relay
 
 on:
   push:
-    branches: [main, multiplayer]
+    branches: [main]
     paths: ['server/**', 'test/relay.test.js', 'package-lock.json', '.github/workflows/relay.yml']
   workflow_dispatch:
 

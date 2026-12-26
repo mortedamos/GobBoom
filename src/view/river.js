@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { makeBridge } from './models.js';
 import { LOOKS } from './ground.js';
+import { noiseTexture } from './vapour.js';
+import { part, toonMat } from './toon.js';
 
 const BEYOND = 26;                     // tiles it runs on outside the field
 const vertex = /* glsl */`
@@ -13,15 +15,24 @@ const vertex = /* glsl */`
     gl_Position = projectionMatrix * viewMatrix * p;
   }`;
 const fragment = /* glsl */`
-  uniform float uTime; uniform vec3 uWater, uLight, uDeep, uIce, uCrack;
+  uniform sampler2D uNoise; uniform float uTime; uniform vec3 uWater, uLight, uDeep, uIce, uCrack;
   varying vec3 vP; varying float vIce;
   void main() {
     float t = uTime;
-    float w = sin(vP.x * 3.1 + sin(vP.z * 2.3 + t * 0.7) * 1.2 + t * 0.8) * sin(vP.z * 4.3 - t * 0.9 + sin(vP.x * 1.7) * 1.5);
-    vec3 water = w > 0.6 ? uLight : w < -0.62 ? uDeep : uWater;
+    vec2 at = vP.xz;
+    float broad = texture2D(uNoise, at * 0.16 + vec2(t * 0.012, -t * 0.009)).r;
+    vec2 push = (vec2(broad, texture2D(uNoise, at.yx * 0.21 - t * 0.014).r) - 0.5) * 0.22;
+    float a = texture2D(uNoise, at * 0.33 + push + vec2(t * 0.02, t * 0.013)).r;
+    float b = texture2D(uNoise, at * 0.47 - push + vec2(-t * 0.017, t * 0.021)).r;
+    vec3 water = mix(uDeep, uWater, smoothstep(0.32, 0.52, broad));
+    water = mix(water, uDeep, smoothstep(0.55, 0.6, a) * 0.5);
+    // Ripples: thin bright lines where two drifting patterns meet.
+    float ripple = 1.0 - smoothstep(0.012, 0.034, abs(a - b));
+    water = mix(water, uLight, ripple * smoothstep(0.4, 0.55, b) * 0.85);
     float line = abs(sin(vP.x * 2.1 + sin(vP.z * 3.7) * 1.3) + sin(vP.z * 1.3 - vP.x * 0.6));
     float sheen = step(0.72, sin((vP.x + vP.z) * 2.4 + sin(vP.x * 1.1)));
-    vec3 ice = mix(uIce, vec3(1.0), sheen * 0.4);
+    vec3 ice = mix(uIce, vec3(1.0), sheen * 0.3) * (0.86 + broad * 0.26);
+    ice = mix(ice, vec3(0.95, 0.98, 1.0), smoothstep(0.56, 0.66, texture2D(uNoise, at * 0.5).r) * 0.6);
     if (line < 0.045) ice = uCrack;
     // The hole opens from the middle of the tile outwards.
     vec2 q = abs(fract(vP.xz + 0.5) - 0.5);
@@ -55,10 +66,11 @@ export class RiverView {
     this.ice = new THREE.InstancedBufferAttribute(new Float32Array(tiles.length).fill(world.icy ? 1 : 0), 1);
     flat.setAttribute('aIce', this.ice);
     const color = (c) => ({ value: new THREE.Color(c) });
+    const noise = noiseTexture();
     const material = new THREE.ShaderMaterial({
       vertexShader: vertex, fragmentShader: fragment,
       uniforms: {
-        uTime: { value: 0 }, uWater: color(look.water[0]), uLight: color(look.water[1]), uDeep: color(look.water[2]),
+        uTime: { value: 0 }, uNoise: { value: noise }, uWater: color(look.water[0]), uLight: color(look.water[1]), uDeep: color(look.water[2]),
         uIce: color(0xa9d3ea), uCrack: color(0xf4fbff),
       },
     });
@@ -80,10 +92,29 @@ export class RiverView {
       banks.setMatrixAt(i, o.matrix);
     });
     banks.receiveShadow = true;
+    // Stones along the water's edge, some half in it.
+    const pebble = part(new THREE.IcosahedronGeometry(0.1, 0), world.terrain === 'jungle' ? 0x8b8f74 : 0x8f918f, { skin: 'rock' });
+    const stones = new THREE.InstancedMesh(pebble, toonMat, edges.length * 2);
+    const tint = new THREE.Color();
+    edges.forEach(([x, y, turned], i) => {
+      for (const k of [0, 1]) {
+        const roll = (n) => { const v = Math.sin((x * 12.9 + y * 78.2 + k * 37.7 + n * 9.1)) * 4375.5; return v - Math.floor(v); };
+        const [along, over] = [roll(1) - 0.5, (roll(2) - 0.5) * 0.16];
+        o.position.set(X(x) + (turned ? over : along), 0.03, X(y) + (turned ? along : over));
+        o.rotation.set(roll(3) * 6, roll(4) * 6, 0);
+        o.scale.setScalar(roll(5) < 0.35 ? 0.001 : 0.5 + roll(6) * 0.8);
+        o.updateMatrix();
+        stones.setMatrixAt(i * 2 + k, o.matrix);
+        stones.setColorAt(i * 2 + k, tint.setScalar(0.75 + roll(7) * 0.4));
+      }
+    });
+    o.rotation.set(0, 0, 0); o.scale.setScalar(1);
+    stones.receiveShadow = true;
+    stones.frustumCulled = false;
     surface.frustumCulled = banks.frustumCulled = false;
     this.group = new THREE.Group();
-    this.group.add(surface, banks);
-    this.own = [flat, material, surface, strip, earth, banks];
+    this.group.add(surface, banks, stones);
+    this.own = [flat, material, noise, surface, strip, earth, banks, pebble, stones];
 
     for (const t of tiles) {
       if (!t.r?.bridge) continue;

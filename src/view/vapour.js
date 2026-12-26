@@ -8,7 +8,7 @@ const TONGUES = [[0, 0, 0.95, 1.25], [-0.24, 0.12, 0.62, 0.8], [0.25, 0.16, 0.6,
 const R = Math.random;
 
 // Seamless cloudy noise, 0..1.
-function noiseTexture() {
+export function noiseTexture() {
   const N = 128;
   const sum = new Float32Array(N * N);
   for (let cells = 4, amp = 0.5; cells <= 32; cells *= 2, amp /= 2) {

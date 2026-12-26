@@ -11,6 +11,8 @@ const ring = (r, t) => new THREE.TorusGeometry(r, t, 6, 14);
 const FLAT = [Math.PI / 2, 0, 0];
 const R = Math.random;
 
+// What each roof is laid with.
+const roofing = (st) => (st.bamboo ? 'thatch' : st.snow ? 'plain' : 'tiles');
 const STYLES = {
   meadow: { wood: [0xa87b4c, 0x9a6d40, 0xb58a58], beam: 0x71502f, roof: [0xb4503c, 0x9c4232], door: 0x4b7fa6 },
   castle: { wood: [0xcfc3a4, 0xc4b795, 0xd8cdb0], beam: 0x5a4030, roof: [0x5a6788, 0x4c5876], door: 0x8e3b2c },
@@ -58,8 +60,8 @@ function outhouse(st) {
       part(ball(0.04), 0xe8c050, { p: [0.19, 0.5, e + 0.06] }),
     ], [0, 0.55, e], 'door'),
     piece([                                             // lean-to roof
-      part(box(0.94, 0.08, 1.0), st.roof[0], { p: [0, 1.27, 0], r: [0.24, 0, 0] }),
-      ...[-0.3, 0, 0.3].map((z, i) => part(box(0.96, 0.05, 0.24), st.roof[i % 2], { p: [0, 1.32 - z * 0.24, z], r: [0.24, 0, 0] })),
+      part(box(0.94, 0.08, 1.0), st.roof[0], { p: [0, 1.27, 0], r: [0.24, 0, 0], skin: roofing(st) }),
+      ...[-0.3, 0, 0.3].map((z, i) => part(box(0.96, 0.05, 0.24), st.roof[i % 2], { p: [0, 1.32 - z * 0.24, z], r: [0.24, 0, 0], skin: roofing(st) })),
       ...(st.snow ? [part(ball(0.2, 2), 0xffffff, { p: [-0.2, 1.4, -0.12], s: [1.5, 0.45, 1.2] })] : []),
     ], [0, 1.3, 0], 'roof'),
     piece([                                             // the throne itself
@@ -115,10 +117,10 @@ function shed(st, w, d) {
     for (const s of [-1, 1]) {
       const y = tall + rise - Math.tan(tilt) * run / 2 + 0.05;
       const rows = 3;
-      const parts = [part(box(roofW, 0.07, slope), st.roof[1], { p: [x, y, s * run / 2], r: [s * tilt, 0, 0] })];
+      const parts = [part(box(roofW, 0.07, slope), st.roof[1], { p: [x, y, s * run / 2], r: [s * tilt, 0, 0], skin: roofing(st) })];
       for (let k = 0; k < rows; k++) {
         const t = (k + 0.5) / rows;
-        parts.push(part(box(roofW * 0.985, 0.06, slope / rows * 0.9), st.roof[(k + i) % 2], { p: [x, tall + rise + 0.1 - Math.tan(tilt) * run * t, s * run * t], r: [s * tilt, 0, 0] }));
+        parts.push(part(box(roofW * 0.985, 0.06, slope / rows * 0.9), st.roof[(k + i) % 2], { p: [x, tall + rise + 0.1 - Math.tan(tilt) * run * t, s * run * t], r: [s * tilt, 0, 0], skin: roofing(st) }));
       }
       add(parts, [x, y, s * run / 2], 'roof', s > 0 && i === w - 1 && w > 1);
     }

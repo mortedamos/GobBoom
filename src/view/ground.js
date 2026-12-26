@@ -3,9 +3,47 @@ import * as THREE from 'three';
 
 const PX = 96;
 
+// Years of weather over a finished ground. It all repeats at the edges.
+// blots: [how many a tile, colour, widest]; strokes: [how many a tile, colours, length, straight up?]; stones: [how many a tile, colours].
+function age(c, rnd, { blots = [], strokes = [], stones = null }) {
+  const g = c.getContext('2d');
+  const [W, H] = [c.width, c.height];
+  const area = (W / PX) * (H / PX);
+  const wrap = (x, y, r, draw) => {
+    for (const X of [x, ...(x < r ? [x + W] : []), ...(x > W - r ? [x - W] : [])]) for (const Y of [y, ...(y < r ? [y + H] : []), ...(y > H - r ? [y - H] : [])]) draw(X, Y);
+  };
+  for (const [n, color, most] of blots) for (let i = 0; i < n * area; i++) {
+    const r = most * (0.35 + rnd() * 0.65);
+    const lobes = Array.from({ length: 4 }, () => [(rnd() - 0.5) * r, (rnd() - 0.5) * r, r * (0.35 + rnd() * 0.4)]);
+    wrap(rnd() * W, rnd() * H, r * 1.3, (x, y) => {
+      for (const [dx, dy, q] of lobes) {
+        const f = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, q);
+        f.addColorStop(0, `rgb(${color[0]} / ${color[1]})`); f.addColorStop(0.55, `rgb(${color[0]} / ${color[1] * 0.75})`); f.addColorStop(1, `rgb(${color[0]} / 0)`);
+        g.fillStyle = f; g.fillRect(x + dx - q, y + dy - q, q * 2, q * 2);
+      }
+    });
+  }
+  g.lineCap = 'round';
+  for (const [n, colors, long, up] of strokes) for (let i = 0; i < n * area; i++) {
+    const a = up ? -Math.PI / 2 + (rnd() - 0.5) * 1.1 : rnd() * 7;
+    const l = long * (0.4 + rnd() * 0.6);
+    g.strokeStyle = colors[Math.floor(rnd() * colors.length)];
+    g.lineWidth = 1 + rnd() * 1.4;
+    wrap(rnd() * W, rnd() * H, l, (x, y) => { g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5, y + Math.sin(a) * l * 0.6, x + Math.cos(a + 0.4) * l, y + Math.sin(a + 0.4) * l); g.stroke(); });
+  }
+  if (stones) for (let i = 0; i < stones[0] * area; i++) {
+    const [r, turn, flat] = [2 + rnd() * 4, rnd() * 3, 0.6 + rnd() * 0.3];
+    const color = stones[1][Math.floor(rnd() * stones[1].length)];
+    wrap(rnd() * W, rnd() * H, 8, (x, y) => {
+      for (const [d, f] of [[1.5, 'rgb(30 26 24 / .45)'], [0, color]]) { g.fillStyle = f; g.beginPath(); g.ellipse(x + d, y + d, r, r * flat, turn, 0, 7); g.fill(); }
+    });
+  }
+  return c;
+}
+
 // Grass, snow and graveyard earth: flat colour, soft mottling, pale tile edges
 // and small tufts, after the Kingdom Marches plains.
-function paintEarth(w, h, rnd, grid, { base, mottle, line, blades, bladeChance, specks, speck }) {
+function paintEarth(w, h, rnd, grid, { base, mottle, line, blades, bladeChance, specks, speck, worn }) {
   const c = document.createElement('canvas');
   c.width = w * PX;
   c.height = h * PX;
@@ -43,7 +81,7 @@ function paintEarth(w, h, rnd, grid, { base, mottle, line, blades, bladeChance, 
       }
     }
   }
-  return c;
+  return age(c, rnd, worn);
 }
 
 // Pale lavender bricks, two courses to a tile.
@@ -81,7 +119,10 @@ function paintBrick(w, h, rnd, grid) {
       }
     }
   }
-  return c;
+  return age(c, rnd, {
+    blots: [[0.3, ['88 80 104', 0.2], 90], [0.12, ['96 100 66', 0.34], 44], [0.2, ['214 208 220', 0.2], 60]],
+    strokes: [[7, ['rgb(58 52 72 / .4)', 'rgb(226 222 236 / .3)'], 9], [0.5, ['rgb(52 46 64 / .6)'], 34]], stones: [0.8, ['#8b859b', '#a9a3b8', '#767087']],
+  });
 }
 
 // Worn flagstones: one great slab to a tile, some cracked, some carved, with
@@ -124,7 +165,10 @@ function paintFlags(w, h, rnd) {
       }
     }
   }
-  return c;
+  return age(c, rnd, {
+    blots: [[0.3, ['62 66 42', 0.3], 64], [0.2, ['86 120 52', 0.32], 46]],
+    strokes: [[7, ['rgb(66 70 48 / .4)', 'rgb(214 212 178 / .3)'], 9], [2.5, ['rgb(62 100 44 / .7)', 'rgb(104 146 66 / .6)'], 12, true]], stones: [1, ['#8d8e72', '#a5a688', '#6f7158']],
+  });
 }
 
 // Broad floorboards, four to a tile, with staggered ends and nail heads.
@@ -162,25 +206,44 @@ function paintPlanks(w, h, rnd, grid, [red, green, blue] = [184, 142, 98]) {
       g.beginPath(); g.ellipse((x + 0.3 + rnd() * 0.4) * PX, (y + 0.3 + rnd() * 0.4) * PX, 16 + rnd() * 16, 10 + rnd() * 9, rnd() * 3, 0, 7); g.fill();
     }
   }
-  return c;
+  return age(c, rnd, {
+    blots: [[0.2, ['104 66 40', 0.16], 100], [0.14, ['236 214 176', 0.14], 80]],
+    strokes: [[3, ['rgb(62 38 26 / .35)', 'rgb(240 216 178 / .25)'], 16]],
+  });
 }
 
 const GRASS = {
   base: [112, 163, 72], mottle: ['rgba(132,176,84,.16)', 'rgba(82,132,56,.14)'], line: 'rgba(160,190,118,.55)',
   blades: ['#456632', '#5b8840'], bladeChance: 0.7, specks: 0.22, speck: '#e2d5ab',
+  worn: {
+    blots: [[0.3, ['58 98 44', 0.34], 110], [0.16, ['164 164 84', 0.3], 90], [0.09, ['124 94 58', 0.6], 42]],
+    strokes: [[34, ['rgb(70 112 46 / .55)', 'rgb(88 134 56 / .5)', 'rgb(148 186 92 / .5)', 'rgb(172 180 98 / .35)'], 13, true]], stones: [0.35, ['#9a978a', '#b0a996', '#7f7d74']],
+  },
 };
 const SNOW = {
   base: [212, 223, 236], mottle: ['rgba(255,255,255,.4)', 'rgba(168,190,216,.2)'], line: 'rgba(150,174,204,.55)',
   blades: ['#8fa3a8', '#a9bcc0'], bladeChance: 0.16, specks: 0.3, speck: '#ffffff',
+  worn: {
+    blots: [[0.3, ['156 178 210', 0.36], 110], [0.3, ['250 252 255', 0.5], 90], [0.05, ['128 122 104', 0.42], 34]],
+    strokes: [[7, ['rgb(255 255 255 / .6)', 'rgb(150 174 206 / .4)'], 26], [1.6, ['rgb(126 132 116 / .6)', 'rgb(152 146 118 / .5)'], 11, true]], stones: [0.16, ['#8d95a2', '#a4acb8']],
+  },
 };
 const GRAVE = {
   base: [96, 108, 78], mottle: ['rgba(120,122,86,.2)', 'rgba(62,66,58,.22)'], line: 'rgba(140,146,116,.45)',
   blades: ['#3d4a35', '#55603f'], bladeChance: 0.6, specks: 0.16, speck: '#cfc8b0',
+  worn: {
+    blots: [[0.32, ['58 66 52', 0.34], 120], [0.2, ['86 70 54', 0.55], 60], [0.12, ['136 134 92', 0.24], 80]],
+    strokes: [[26, ['rgb(58 70 48 / .6)', 'rgb(124 130 92 / .45)', 'rgb(142 128 90 / .4)'], 13, true]], stones: [0.6, ['#8a8a88', '#6d6e70', '#a39f92']],
+  },
 };
 
 const JUNGLE = {
   base: [74, 122, 58], mottle: ['rgba(112,150,66,.2)', 'rgba(38,80,46,.24)'], line: 'rgba(0,0,0,0)',
   blades: ['#2f5c30', '#4b8a3a'], bladeChance: 0.85, specks: 0.2, speck: '#c98a4a',
+  worn: {
+    blots: [[0.34, ['34 70 40', 0.42], 110], [0.12, ['96 74 46', 0.5], 48], [0.16, ['128 156 66', 0.26], 80]],
+    strokes: [[34, ['rgb(40 84 42 / .6)', 'rgb(104 152 66 / .5)', 'rgb(58 108 48 / .55)'], 16, true], [1.2, ['rgb(168 112 56 / .7)', 'rgb(130 84 46 / .7)'], 7]], stones: [0.3, ['#82846c', '#6d705a']],
+  },
 };
 
 // wild: how to paint the land outside, where that differs. tufts: how thickly grass grows. pen: colour of the markers drawn on the ground.

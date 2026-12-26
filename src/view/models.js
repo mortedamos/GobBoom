@@ -5,9 +5,32 @@ const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const ball = (r, d = 2) => new THREE.IcosahedronGeometry(r, d);
 const tube = (a, b, h, n = 12) => new THREE.CylinderGeometry(a, b, h, n);
 const cone = (r, h, n = 8) => new THREE.ConeGeometry(r, h, n);
+// For what grows or stands there for good: weathered by where it is.
+const still = (parts, width) => model(parts, width, true);
+// Moves every corner of a shape; corners that touch must move alike.
+const warp = (geo, move) => {
+  const g = geo.index ? geo.toNonIndexed() : geo;
+  const at = g.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < at.count; i++) { move(v.fromBufferAttribute(at, i)); at.setXYZ(i, v.x, v.y, v.z); }
+  return g;
+};
+const chance = (v) => { const n = Math.sin(Math.round(v.x * 500) * 12.9 + Math.round(v.y * 500) * 78.2 + Math.round(v.z * 500) * 37.7) * 4375.5; return n - Math.floor(n); };
+// A ragged clump of leaves.
+const leaves = (r) => warp(ball(r, 3), (v) => v.multiplyScalar(0.93 + chance(v) * 0.17 + 0.05 * Math.sin(v.x / r * 5 + v.y / r * 4) * Math.sin(v.z / r * 5)));
+// A rough boulder, all chips and flats.
+const boulder = (r, seed = 0) => { const g = warp(ball(r, 1), (v) => { const k = 0.84 + chance(v.clone().addScalar(seed)) * 0.28; v.multiplyScalar(k); v.y = Math.min(v.y, r * 0.74); }); g.computeVertexNormals(); return g; };
+// One tier of a fir, its boughs drooping unevenly.
+const boughs = (r, h) => { const g = warp(new THREE.ConeGeometry(r, h, 18, 2), (v) => {
+  const out = Math.hypot(v.x, v.z);
+  if (out < r * 0.3) return;
+  const nth = Math.round(Math.atan2(v.z, v.x) / (Math.PI / 9));
+  const k = nth % 2 ? 0.8 : 1.06 + 0.07 * Math.sin(nth * 2.7);
+  v.set(v.x * k, v.y + (nth % 2 ? 0.05 : -0.06) * (out / r), v.z * k);
+}); g.computeVertexNormals(); return g; };
 const ring = (r, t) => new THREE.TorusGeometry(r, t, 6, 16);
 // Pale lavender-grey, as on the Kingdom Marches human walls.
-const STONE = [0xb3afc4, 0xa29eb5, 0xc0bccf, 0xcfccdb, 0xdcd9e6];
+const STONE = [0xa9a4b6, 0x9691a6, 0xb4aebb, 0xc0bbc9, 0xcbc6d1];
 const FLAT = [Math.PI / 2, 0, 0];
 
 const keg = (wood, dark, band, mark) => model([
@@ -62,30 +85,30 @@ export const makeExplosive = {
 };
 
 // Round clumps of leaves, deep green below and lit on top.
-const tree = (a, b) => model([
+const tree = (a, b) => still([
   part(tube(0.08, 0.13, 0.45, 8), 0x6b4238, { p: [0, 0.22, 0] }),
-  part(ball(0.34, 2), a, { p: [-0.22, 0.66, 0.1], s: [1, 0.9, 1] }),
-  part(ball(0.34, 2), a, { p: [0.24, 0.68, 0.06], s: [1, 0.9, 1] }),
-  part(ball(0.32, 2), a, { p: [0.02, 0.7, -0.24], s: [1, 0.9, 1] }),
-  part(ball(0.3, 2), b, { p: [0.03, 0.78, 0.22], s: [1, 0.9, 1] }),
-  part(ball(0.35, 2), b, { p: [-0.02, 1.05, 0], s: [1, 0.9, 1] }),
+  part(leaves(0.34), a, { p: [-0.22, 0.66, 0.1], s: [1, 0.9, 1] }),
+  part(leaves(0.34), a, { p: [0.24, 0.68, 0.06], s: [1, 0.9, 1] }),
+  part(leaves(0.32), a, { p: [0.02, 0.7, -0.24], s: [1, 0.9, 1] }),
+  part(leaves(0.3), b, { p: [0.03, 0.78, 0.22], s: [1, 0.9, 1] }),
+  part(leaves(0.35), b, { p: [-0.02, 1.05, 0], s: [1, 0.9, 1] }),
 ]);
-const pine = model([
+const pine = still([
   part(tube(0.1, 0.14, 0.35, 8), 0x5a3d30, { p: [0, 0.17, 0] }),
-  part(cone(0.52, 0.7), 0x2a5a36, { p: [0, 0.62, 0] }),
-  part(cone(0.42, 0.62), 0x356b3c, { p: [0, 1.02, 0], r: [0, 0.4, 0] }),
-  part(cone(0.29, 0.52), 0x447d42, { p: [0, 1.4, 0] }),
+  part(boughs(0.52, 0.7), 0x2a5a36, { p: [0, 0.62, 0] }),
+  part(boughs(0.42, 0.62), 0x356b3c, { p: [0, 1.02, 0], r: [0, 0.4, 0] }),
+  part(boughs(0.29, 0.52), 0x447d42, { p: [0, 1.4, 0] }),
 ]);
 
-const bricks = (v, stone, mortar, extra = []) => model([
+const bricks = (v, stone, mortar, extra = []) => still([
   part(box(0.86, 0.8, 0.86), mortar, { p: [0, 0.42, 0] }),
   ...[0, 1, 2].flatMap((row) => {
     const cut = (row + v) % 2 ? [[-0.32, 0.29], [0.155, 0.61]] : [[-0.155, 0.61], [0.32, 0.29]];
     return cut.flatMap(([x, w], i) => [-0.235, 0.235].map((z, j) => part(
-      box(w, 0.25, 0.44), stone[(row * 2 + i * 3 + j + v) % stone.length], { p: [x, 0.14 + row * 0.275, z] },
+      box(w, 0.25, 0.44), stone[(row * 2 + i * 3 + j + v) % stone.length], { p: [x, 0.14 + row * 0.275, z + (j ? -1 : 1) * ((row * 5 + i * 3 + v) % 4) * 0.011], r: [0, ((row + i + j + v) % 3 - 1) * 0.022, 0] },
     )));
   }),
-  ...[-0.27, 0.27].flatMap((x, i) => [-0.27, 0.27].map((z, j) => part(box(0.34, 0.22, 0.34), stone[(i + j + v) % 2 + 3], { p: [x, 0.94, z] }))),
+  ...[-0.27, 0.27].flatMap((x, i) => [-0.27, 0.27].map((z, j) => part(box(0.34, 0.22 - ((i * 2 + j + v) % 4 === 1 ? 0.09 : 0), 0.34), stone[(i + j + v) % 2 + 3], { p: [x, 0.94 - ((i * 2 + j + v) % 4 === 1 ? 0.045 : 0), z], r: [0, ((i + j * 2 + v) % 3 - 1) * 0.07, ((i * 2 + j + v) % 4 === 1 ? 0.06 : 0)] }))),
   ...extra,
 ], 0.02);
 
@@ -106,7 +129,7 @@ const spikes = (turn) => model([
 export const makeObstacle = {
   spikes: [spikes(0), spikes(1.3)],
   tree: [tree(0x2c6633, 0x4a8a3c), tree(0x336b2f, 0x5a9440), pine],
-  crate: [model([
+  crate: [still([
     part(box(0.7, 0.66, 0.7), 0xa87b4c, { p: [0, 0.34, 0] }),
     ...[-0.32, 0.32].flatMap((x) => [-0.32, 0.32].map((z) => part(box(0.13, 0.74, 0.13), 0x71502f, { p: [x, 0.37, z] }))),
     part(box(0.6, 0.11, 0.74), 0x71502f, { p: [0, 0.36, 0], r: [0, 0, 0.6] }),
@@ -128,32 +151,32 @@ const dummy = (extra) => model([
 const eyes = [-0.08, 0.08].map((x) => part(ball(0.045, 1), 0x1a1418, { p: [x, 1.07, 0.2] }));
 // ---- other terrains ----
 const SNOWY = 0xf2f6fb;
-const snowTree = (a, b) => model([
+const snowTree = (a, b) => still([
   part(tube(0.08, 0.13, 0.45, 8), 0x5f4238, { p: [0, 0.22, 0] }),
-  part(ball(0.34, 2), a, { p: [-0.22, 0.66, 0.1], s: [1, 0.9, 1] }),
-  part(ball(0.34, 2), a, { p: [0.24, 0.68, 0.06], s: [1, 0.9, 1] }),
-  part(ball(0.3, 2), b, { p: [0.03, 0.76, 0.22], s: [1, 0.9, 1] }),
+  part(leaves(0.34), a, { p: [-0.22, 0.66, 0.1], s: [1, 0.9, 1] }),
+  part(leaves(0.34), a, { p: [0.24, 0.68, 0.06], s: [1, 0.9, 1] }),
+  part(leaves(0.3), b, { p: [0.03, 0.76, 0.22], s: [1, 0.9, 1] }),
   part(ball(0.3, 2), SNOWY, { p: [-0.18, 0.88, 0.08], s: [1, 0.55, 1] }),
   part(ball(0.3, 2), SNOWY, { p: [0.22, 0.89, 0.02], s: [1, 0.55, 1] }),
   part(ball(0.36, 2), SNOWY, { p: [0, 1.08, 0], s: [1, 0.8, 1] }),
 ]);
-const snowPine = model([
+const snowPine = still([
   part(tube(0.1, 0.14, 0.35, 8), 0x5a3d30, { p: [0, 0.17, 0] }),
-  part(cone(0.52, 0.7), 0x2f5a4a, { p: [0, 0.62, 0] }),
-  part(cone(0.38, 0.46), SNOWY, { p: [0, 0.8, 0] }),
-  part(cone(0.42, 0.56), 0x386a55, { p: [0, 1.08, 0], r: [0, 0.4, 0] }),
-  part(cone(0.3, 0.36), SNOWY, { p: [0, 1.24, 0] }),
-  part(cone(0.24, 0.46), SNOWY, { p: [0, 1.5, 0] }),
+  part(boughs(0.52, 0.7), 0x2f5a4a, { p: [0, 0.62, 0] }),
+  part(boughs(0.38, 0.46), SNOWY, { p: [0, 0.8, 0] }),
+  part(boughs(0.42, 0.56), 0x386a55, { p: [0, 1.08, 0], r: [0, 0.4, 0] }),
+  part(boughs(0.3, 0.36), SNOWY, { p: [0, 1.24, 0] }),
+  part(boughs(0.24, 0.46), SNOWY, { p: [0, 1.5, 0] }),
 ]);
 const limb = (x, y, z, tilt, len, turn = 0) => part(tube(0.025, 0.055, len, 6), 0x4b4148, { p: [x, y, z], r: [turn, 0, tilt] });
-const deadTree = (s) => model([
+const deadTree = (s) => still([
   part(tube(0.07, 0.15, 0.9, 8), 0x4b4148, { p: [0, 0.45, 0], r: [0, 0, 0.06 * s] }),
   limb(0.2 * s, 0.95, 0, -0.8 * s, 0.55), limb(-0.2 * s, 0.82, 0.04, 0.95 * s, 0.5), limb(0, 1.12, 0, 0.15 * s, 0.6),
   limb(0.38 * s, 1.22, 0, -0.1 * s, 0.32), limb(-0.4 * s, 1.03, 0.04, 0.2 * s, 0.32), limb(0.03, 0.95, 0.2, 0, 0.45, 0.9),
 ]);
 const slab = 0x9a9cab;
 const graves = [
-  model([                                                   // rounded headstone
+  still([                                                   // rounded headstone
     part(box(0.7, 0.12, 0.42), 0x757684, { p: [0, 0.06, 0] }),
     part(box(0.52, 0.5, 0.16), slab, { p: [0, 0.36, 0] }),
     part(new THREE.CylinderGeometry(0.26, 0.26, 0.16, 16), slab, { p: [0, 0.61, 0], r: FLAT }),
@@ -161,12 +184,12 @@ const graves = [
     part(box(0.2, 0.05, 0.03), 0x5d5e6c, { p: [0, 0.44, 0.09] }),
     part(ball(0.1, 1), 0x5f7a45, { p: [-0.24, 0.14, 0.14] }),
   ]),
-  model([                                                   // stone cross
+  still([                                                   // stone cross
     part(box(0.56, 0.16, 0.44), 0x757684, { p: [0, 0.08, 0] }),
     part(box(0.17, 0.82, 0.15), slab, { p: [0, 0.54, 0] }),
     part(box(0.56, 0.17, 0.15), slab, { p: [0, 0.66, 0] }),
   ]),
-  model([                                                   // leaning slab
+  still([                                                   // leaning slab
     part(box(0.66, 0.1, 0.4), 0x757684, { p: [0, 0.05, 0] }),
     part(box(0.5, 0.66, 0.14), 0x8b8d9c, { p: [0.03, 0.4, 0], r: [-0.1, 0, -0.16] }),
     part(box(0.24, 0.05, 0.03), 0x5d5e6c, { p: [0.05, 0.5, 0.075], r: [-0.1, 0, -0.16] }),
@@ -179,7 +202,7 @@ const MOSS = 0x5f8a3a;
 const LEAF = [0x2f7a3a, 0x4d9a3e, 0x246636];
 const vine = (x, z, len, top) => [
   part(box(0.07, len, 0.05), LEAF[2], { p: [x, top - len / 2, z] }),
-  part(ball(0.075, 1), LEAF[1], { p: [x + 0.04, top - len * 0.45, z] }), part(ball(0.065, 1), LEAF[1], { p: [x - 0.03, top - len, z] }),
+  part(leaves(0.075), LEAF[1], { p: [x + 0.04, top - len * 0.45, z] }), part(leaves(0.065), LEAF[1], { p: [x - 0.03, top - len, z] }),
 ];
 // Carvings for the front (+z) of a wall, centred on x, y. Fine work, so finely
 // outlined. onSide() turns them to face +x, or -x.
@@ -215,7 +238,7 @@ const serpent = (x, y, z) => [                                // a head guarding
 ];
 const RELIEF = [(z) => carveFace(0.02, 0.5, z, 0.98), (z) => carveFret(-0.06, 0.52, z, 1, CLAY), (z) => carveSun(0.06, 0.52, z, 0.98)];
 const mossy = [0, 1, 2].map((v) => bricks(v, OLD, 0x4c5040, [
-  part(ball(0.24, 1), MOSS, { p: [v === 1 ? 0.22 : -0.22, 1.05, 0.18], s: [1.1, 0.35, 1] }),
+  part(leaves(0.24), MOSS, { p: [v === 1 ? 0.22 : -0.22, 1.05, 0.18], s: [1.1, 0.35, 1] }),
   ...vine(v === 2 ? -0.24 : 0.26, 0.47, 0.5 + v * 0.12, 0.98),
   ...RELIEF[v](0.49), ...onSide(RELIEF[(v + 1) % 3](0.49)),
 ]));
@@ -228,20 +251,20 @@ const frond = (y, turn, color, len = 0.5, droop = 0.35) => {
   ];
 };
 const around = (n, start, make) => Array.from({ length: n }, (_, i) => make(start + (i / n) * Math.PI * 2, i)).flat();
-const palm = (lean) => model([
+const palm = (lean) => still([
   ...[0, 1, 2, 3, 4].map((i) => part(tube(0.075, 0.1, 0.29, 7), i % 2 ? 0x8a6a46 : 0x7a5b3b, { p: [lean * (i * i) * 0.018, 0.14 + i * 0.26, 0], r: [0, 0, -lean * i * 0.05] })),
   ...around(7, 0.2, (a, i) => frond(1.42, a, LEAF[i % 2], 0.5, 0.42).map((g) => g.translate(lean * 0.3, 0, 0))),
   ...[[0.08, 0.06], [-0.07, 0.08], [0, -0.09]].map(([x, z]) => part(ball(0.08, 1), 0x6b4a2c, { p: [lean * 0.3 + x, 1.3, z] })),
 ], 0.022);
-const broadleaf = model([
+const broadleaf = still([
   part(tube(0.09, 0.17, 0.95, 8), 0x6a5240, { p: [0, 0.46, 0] }),
   part(cone(0.1, 0.4, 5), 0x6a5240, { p: [0.17, 0.14, 0.1], r: [0.3, 0, 0.5] }), part(cone(0.1, 0.4, 5), 0x6a5240, { p: [-0.17, 0.14, 0.08], r: [0.3, 0, -0.5] }),
-  part(ball(0.46, 2), LEAF[2], { p: [-0.2, 1.1, 0.02], s: [1, 0.6, 1] }), part(ball(0.46, 2), LEAF[2], { p: [0.24, 1.06, -0.08], s: [1, 0.6, 1] }),
-  part(ball(0.46, 2), LEAF[0], { p: [0.02, 1.3, 0], s: [1.05, 0.6, 1.05] }),
+  part(leaves(0.46), LEAF[2], { p: [-0.2, 1.1, 0.02], s: [1, 0.6, 1] }), part(leaves(0.46), LEAF[2], { p: [0.24, 1.06, -0.08], s: [1, 0.6, 1] }),
+  part(leaves(0.46), LEAF[0], { p: [0.02, 1.3, 0], s: [1.05, 0.6, 1.05] }),
   ...vine(-0.42, 0.2, 0.5, 1.0), ...vine(0.44, 0.16, 0.38, 0.98), ...vine(0.06, 0.4, 0.42, 1.0),
 ]);
 const JADE = [0x5f9c86, 0x4b8070, 0x86bda4];
-const idol = model([                                          // a squat, scowling stone head
+const idol = still([                                          // a squat, scowling stone head
   part(box(0.76, 0.14, 0.7), JADE[1], { p: [0, 0.07, 0] }),
   part(box(0.62, 0.62, 0.52), JADE[0], { p: [0, 0.44, 0] }),
   part(box(0.72, 0.15, 0.6), JADE[1], { p: [0, 0.79, 0] }),
@@ -250,9 +273,9 @@ const idol = model([                                          // a squat, scowli
   part(box(0.13, 0.1, 0.03), 0xf0b23c, { p: [-0.17, 0.53, 0.27] }), part(box(0.13, 0.1, 0.03), 0xf0b23c, { p: [0.17, 0.53, 0.27] }),
   part(box(0.4, 0.12, 0.03), 0x3b3a30, { p: [0, 0.27, 0.27] }),
   ...[-0.12, 0, 0.12].map((x) => part(box(0.07, 0.07, 0.03), JADE[2], { p: [x, 0.29, 0.285] })),
-  part(ball(0.18, 1), MOSS, { p: [0.2, 0.88, 0], s: [1.1, 0.4, 1] }),
+  part(leaves(0.18), MOSS, { p: [0.2, 0.88, 0], s: [1.1, 0.4, 1] }),
 ], 0.022);
-const urn = model([
+const urn = still([
   part(ball(0.33), 0xb8683c, { p: [0, 0.36, 0], s: [1, 1.02, 1] }),
   part(tube(0.16, 0.2, 0.16, 12), 0xa35a34, { p: [0, 0.72, 0] }), part(ring(0.18, 0.04), 0xc97c4a, { p: [0, 0.8, 0], r: FLAT }),
   part(ring(0.32, 0.035), 0x2f8f86, { p: [0, 0.42, 0], r: FLAT }), part(ring(0.29, 0.03), 0xe8c05a, { p: [0, 0.28, 0], r: FLAT }),
@@ -268,18 +291,18 @@ const bloom = (color) => model([
   ]),
 ], 0.02);
 export const makeBlooms = [bloom(0xd9485f), bloom(0xe58a2e), bloom(0xb45bc4)];
-export const makeMossRock = model([
-  part(new THREE.DodecahedronGeometry(0.34), OLD[1], { p: [0, 0.18, 0], s: [1.1, 0.8, 1] }),
-  part(ball(0.26, 1), MOSS, { p: [0.02, 0.36, 0], s: [1.15, 0.42, 1.05] }),
+export const makeMossRock = still([
+  part(boulder(0.34, 1), OLD[1], { p: [0, 0.18, 0], s: [1.1, 0.8, 1] }),
+  part(leaves(0.26), MOSS, { p: [0.02, 0.36, 0], s: [1.15, 0.42, 1.05] }),
 ]);
 // A tumbled-down kerb around the plaza, each piece one tile long.
 const bothFaces = (carve) => [...carve(0.135), ...carve(-0.135)];
 export const makeKerb = [
-  model([part(box(0.62, 0.34, 0.26), OLD[0], { p: [0.32, 0.17, 0] }), part(box(0.34, 0.26, 0.26), OLD[2], { p: [0.82, 0.13, 0] }), ...bothFaces((z) => carveFret(0.32, 0.17, z, 0.42)), part(ball(0.13, 1), MOSS, { p: [0.3, 0.35, 0], s: [1.5, 0.4, 1] })], 0.022),
-  model([part(box(0.36, 0.24, 0.26), OLD[2], { p: [0.19, 0.12, 0] }), part(box(0.56, 0.38, 0.26), OLD[1], { p: [0.69, 0.19, 0] }), ...bothFaces((z) => carveSteps(0.69, 0.19, z, 0.6, CLAY))], 0.022),
-  model([part(box(0.44, 0.3, 0.26), OLD[1], { p: [0.23, 0.15, 0] }), part(box(0.4, 0.16, 0.26), OLD[3], { p: [0.74, 0.08, 0], r: [0, 0.15, 0.08] }), ...vine(0.2, 0.15, 0.24, 0.3)], 0.022),
+  still([part(box(0.62, 0.34, 0.26), OLD[0], { p: [0.32, 0.17, 0] }), part(box(0.34, 0.26, 0.26), OLD[2], { p: [0.82, 0.13, 0] }), ...bothFaces((z) => carveFret(0.32, 0.17, z, 0.42)), part(leaves(0.13), MOSS, { p: [0.3, 0.35, 0], s: [1.5, 0.4, 1] })], 0.022),
+  still([part(box(0.36, 0.24, 0.26), OLD[2], { p: [0.19, 0.12, 0] }), part(box(0.56, 0.38, 0.26), OLD[1], { p: [0.69, 0.19, 0] }), ...bothFaces((z) => carveSteps(0.69, 0.19, z, 0.6, CLAY))], 0.022),
+  still([part(box(0.44, 0.3, 0.26), OLD[1], { p: [0.23, 0.15, 0] }), part(box(0.4, 0.16, 0.26), OLD[3], { p: [0.74, 0.08, 0], r: [0, 0.15, 0.08] }), ...vine(0.2, 0.15, 0.24, 0.3)], 0.022),
 ];
-export const makeBrazier = model([
+export const makeBrazier = still([
   part(box(0.56, 0.16, 0.56), OLD[1], { p: [0, 0.08, 0] }), part(box(0.38, 0.62, 0.38), OLD[2], { p: [0, 0.45, 0] }),
   part(tube(0.34, 0.2, 0.18, 10), OLD[0], { p: [0, 0.84, 0] }),
 ], 0.025);
@@ -316,7 +339,7 @@ const storey = (w, y, rows, tall, o = {}) => {
   ];
 };
 const STEPS = 13;
-export const makeTemple = model([
+export const makeTemple = still([
   ...Array.from({ length: TIERS }, (_, i) => {
     const w = 6.6 - i * 1.08;
     const y = i * 0.76;
@@ -325,7 +348,7 @@ export const makeTemple = model([
       ...storey(w, y, 2, 0.305, { seed: i }),
       // Capstones, wide enough to pave the ledge.
       ...storey(w + 0.16, y + 0.61, 1, 0.15, { long: 0.8, deep: 0.66, seed: i + 1 }),
-      part(ball(0.4, 1), MOSS, { p: [(i % 2 ? 1 : -1) * w * 0.42, y + 0.78, w * 0.42], s: [1.3, 0.3, 0.7] }),
+      part(leaves(0.4), MOSS, { p: [(i % 2 ? 1 : -1) * w * 0.42, y + 0.78, w * 0.42], s: [1.3, 0.3, 0.7] }),
       ...vine((i % 2 ? -1 : 1) * w * 0.45, w / 2 + 0.13, 0.55, y + 0.78),
     ];
   }).flat(),
@@ -350,7 +373,7 @@ export const makeTemple = model([
 ], 0.02);
 
 // A knight in stone. Castles only have them in puzzles, in place of trees.
-const statue = model([
+const statue = still([
   part(box(0.72, 0.3, 0.72), 0x8f8aa3, { p: [0, 0.15, 0] }), part(box(0.58, 0.14, 0.58), 0xb3afc4, { p: [0, 0.36, 0] }),
   ...[-0.11, 0.11].map((x) => part(box(0.16, 0.42, 0.2), 0xa29eb5, { p: [x, 0.62, 0] })),
   part(box(0.46, 0.46, 0.3), 0xb3afc4, { p: [0, 1.02, 0] }), ...[-0.29, 0.29].map((x) => part(ball(0.14, 1), 0xdcd9e6, { p: [x, 1.18, 0] })),
@@ -367,27 +390,27 @@ const WEAR = {
 export const obstacleModels = (type, terrain) => WEAR[terrain]?.[type] || makeObstacle[type];
 export const makeGrave = graves;
 
-export const makeSnowBush = model([
-  part(ball(0.34, 1), 0x4d7360, { p: [0, 0.2, 0], s: [1, 0.8, 1] }),
+export const makeSnowBush = still([
+  part(leaves(0.34), 0x4d7360, { p: [0, 0.2, 0], s: [1, 0.8, 1] }),
   part(ball(0.3, 1), SNOWY, { p: [0, 0.34, 0], s: [1.05, 0.6, 1.05] }),
   part(ball(0.22, 1), SNOWY, { p: [0.28, 0.2, 0.1] }),
 ]);
-export const makeSnowRock = model([
-  part(new THREE.DodecahedronGeometry(0.34), 0x8a94a6, { p: [0, 0.18, 0], s: [1.1, 0.8, 1] }),
+export const makeSnowRock = still([
+  part(boulder(0.34, 2), 0x8a94a6, { p: [0, 0.18, 0], s: [1.1, 0.8, 1] }),
   part(ball(0.27, 1), SNOWY, { p: [0, 0.36, 0], s: [1.15, 0.45, 1.05] }),
 ]);
-export const makeRailing = model([                          // iron graveyard fence
+export const makeRailing = still([                          // iron graveyard fence
   part(box(0.1, 0.72, 0.1), 0x34333f, { p: [0, 0.36, 0] }),
   part(cone(0.09, 0.16, 4), 0x34333f, { p: [0, 0.8, 0] }),
   part(box(1, 0.05, 0.05), 0x4a4957, { p: [0.5, 0.5, 0] }),
   part(box(1, 0.05, 0.05), 0x4a4957, { p: [0.5, 0.16, 0] }),
   ...[0.25, 0.5, 0.75].map((x) => part(box(0.04, 0.58, 0.04), 0x4a4957, { p: [x, 0.32, 0] })),
 ], 0.02);
-export const makeParapet = model([
+export const makeParapet = still([
   part(box(1, 0.36, 0.3), STONE[0], { p: [0, 0.16, 0] }),
   part(box(0.54, 0.34, 0.3), STONE[2], { p: [0, 0.48, 0] }),
 ], 0.025);
-const tower = (tall) => model([
+const tower = (tall) => still([
   part(box(1, tall, 1), STONE[1], { p: [0, tall / 2 - 0.02, 0] }),
   part(box(1.14, 0.14, 1.14), STONE[3], { p: [0, tall, 0] }),
   ...[-0.42, 0.42].flatMap((x) => [-0.42, 0.42].map((z) => part(box(0.3, 0.26, 0.3), STONE[2], { p: [x, tall + 0.18, z] }))),
@@ -555,16 +578,16 @@ Object.assign(makeDrink, {
   ]),
 });
 
-export const makeBush = model([
-  part(ball(0.34, 1), 0x2f6a34, { p: [0, 0.22, 0], s: [1, 0.8, 1] }),
-  part(ball(0.26, 1), 0x4a8a3c, { p: [0.28, 0.18, 0.1] }),
-  part(ball(0.22, 1), 0x4a8a3c, { p: [-0.26, 0.16, 0.12] }),
+export const makeBush = still([
+  part(leaves(0.34), 0x2f6a34, { p: [0, 0.22, 0], s: [1, 0.8, 1] }),
+  part(leaves(0.26), 0x4a8a3c, { p: [0.28, 0.18, 0.1] }),
+  part(leaves(0.22), 0x4a8a3c, { p: [-0.26, 0.16, 0.12] }),
 ]);
-export const makeRock = model([
-  part(new THREE.DodecahedronGeometry(0.34), 0x7d8a88, { p: [0, 0.18, 0], s: [1.1, 0.8, 1] }),
-  part(new THREE.DodecahedronGeometry(0.2), 0x929e9a, { p: [0.32, 0.1, 0.12] }),
+export const makeRock = still([
+  part(boulder(0.34, 3), 0x7d8a88, { p: [0, 0.18, 0], s: [1.1, 0.8, 1] }),
+  part(boulder(0.2, 4), 0x929e9a, { p: [0.32, 0.1, 0.12] }),
 ]);
-export const makePost = model([
+export const makePost = still([
   part(box(0.13, 0.5, 0.13), 0x6e5138, { p: [0, 0.25, 0] }),
   part(box(1, 0.08, 0.06), 0x8f6c47, { p: [0.5, 0.33, 0] }),
 ], 0.025);
