@@ -126,8 +126,7 @@ export const VERSUS = {
   wins: 2,                             // rounds, to win the match: best of three
   gold: 40, consolation: 15,           // after each round, and extra for whoever didn't win it
   plunder: 15,                         // extra for a goblin with a nose for gold, with nobody here to rob
-  sudden: 15,                          // turns until bombs start to fall from the sky
-  rain: (turns) => 1 + Math.ceil(turns / 2),     // of them, that many turns later
+  idle: 2,                             // hearts lost by letting a turn run out without doing anything
   clock: 15, shop: 30,                 // seconds, once a rival is waiting for you
   useless: ['gold', 'trow'],           // drinks, as nobody drops any coins
 };

@@ -508,7 +508,7 @@ const react = {
     goblin.laugh();
     wait(0.6, () => say('won', { pressing: true }));
   },
-  sudden() { hud.announce('Sudden death!'); sound.horn(); },
+  late() { if (goblin === mine) hud.announce('Too slow!'); hud.floater('Too slow!', goblin.pos.x, 1.9, goblin.pos.z, 0xff9a3c, 1.1); },
   match({ winner }) {
     const ended = world;
     $('#shop').hidden = true;
@@ -801,7 +801,7 @@ const dirge = () => { if (world.knack.ballad) sound.ballad(); else sound.kaput()
 const carried = () => mates.list.find((m) => m.goblin === goblin)?.flair || flair;
 // What happens to one goblin, or is done by it. Everything else happens to everyone.
 const PERSONAL = new Set(['hop', 'bump', 'landed', 'throw', 'noThrow', 'fling', 'hurt', 'patter', 'drink', 'woreOff', 'heal', 'unwoolled', 'goblinDazed',
-  'shrug', 'stuck', 'pilfer', 'hex', 'power', 'polymorphed', 'ballad', 'plunder', 'fetched', 'trapSprung', 'chainEnd', 'found', 'downed', 'revived', 'left', 'bought', 'ready']);
+  'shrug', 'stuck', 'pilfer', 'hex', 'power', 'polymorphed', 'ballad', 'plunder', 'fetched', 'trapSprung', 'chainEnd', 'found', 'downed', 'revived', 'left', 'bought', 'ready', 'late']);
 function happen(e) {
   const mate = world.coop && PERSONAL.has(e.type) && e.seat !== world.local.seat && mates.of(e.seat);
   if (!mate) { react[e.type]?.(e); return; }
@@ -819,7 +819,8 @@ function happen(e) {
 const TICK = 1 / 60;
 let lag = 0;
 // In Vs. nobody can keep the others waiting for ever, or hang back to see what they do.
-// When it runs out, the goblin stays put, turns things down, or is done shopping.
+// When it runs out, the goblin turns things down, is done shopping, or stays put, which
+// costs hearts if it has done nothing this turn. It stops while the connection is down.
 let clock = null;            // { at, left }: what for, and the seconds left
 function tickClock(dt) {
   const w = world;
@@ -828,9 +829,10 @@ function tickClock(dt) {
     : w.phase === 'shop' ? !w.local.ready && rivals.some((p) => p.ready) && `shop ${w.round}`
       : w.myTurn && rivals.some((p) => p.done) && `turn ${w.step}`;
   if (!at) clock = null;
+  else if (hud.offline) return;
   else if (clock?.at !== at) clock = { at, left: w.phase === 'shop' ? VERSUS.shop : VERSUS.clock };
   else if ((clock.left -= dt) <= 0) {
-    if (w.offer) w.answer(false); else if (w.loot) w.leaveChest(); else if (w.phase === 'shop') w.nextRound(); else w.stay();
+    if (w.offer) w.answer(false); else if (w.loot) w.leaveChest(); else if (w.phase === 'shop') w.nextRound(); else w.expire();
   }
   hud.clock = clock ? Math.max(1, Math.ceil(clock.left)) : 0;
 }

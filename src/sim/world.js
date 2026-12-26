@@ -283,7 +283,6 @@ export class World {
       p.ready = false;
       if (this.versus) this.hearts = T.HEARTS;
     });
-    this.bout = 0;           // turns of this round so far
     this.layOut();
     this.emit('round', { round: this.round });
     if (this.mode === 'rush' && this.round > 1) this.each(() => this.heal(RUSH.heal));
@@ -333,18 +332,6 @@ export class World {
     this.phase = 'done';
     this.offer = this.loot = null;
     this.emit('match', { winner });
-  }
-  // Long rounds are settled from above: more bombs every turn, close to whoever is left.
-  rain() {
-    const turns = ++this.bout - T.VERSUS.sudden;
-    if (turns <= 0 || this.living.length < 2) return;
-    if (turns === 1) this.emit('sudden');
-    for (let n = T.VERSUS.rain(turns); n > 0; n--) {
-      const spot = this.foes.randomSpot((x, y) => this.foes.gap(x, y) <= 2);
-      if (!spot) return;
-      const [x, y] = spot;
-      this.bombs.push({ id: this.nextId++, type: 'gob', x, y, fromX: x, fromY: y, state: 'flying', timer: T.FLIGHT_TIME, fuse: 1, chain: null, stray: true });
-    }
   }
 
   // Whoever was knocked out is back on their feet once the fight is over.
@@ -966,6 +953,7 @@ export class World {
     if (!shot) return false;
     const target = this.powerTargets().find((t) => t.x === shot.x && t.y === shot.y);
     this.charging = this.power.every;
+    this.me.acted = true;
     this.selected = 'gob';
     this.emit('power', { kind: this.knack.power, target });
     if (target.rival) this.bewitch(target.rival);
@@ -1002,6 +990,8 @@ export class World {
     if (!this.over && !this.waiting && this.phase === 'play') this.queued = { dir, wait: T.INPUT_BUFFER };
   }
   stay() { this.press(null); }
+  // Vs.: this player's time is up.
+  expire() { if (this.myTurn) this.tell({ kind: 'late', at: this.step }); }
   // What there is to pick from, in hotbar order.
   get kit() { return this.power ? [...this.unlocked, 'power'] : this.unlocked; }
   select(type) { if (this.kit.includes(type)) this.selected = type; }
@@ -1059,7 +1049,17 @@ export class World {
     } else if (at === this.step && this.myTurn) {
       if (kind === 'throw' && Number.isInteger(x) && Number.isInteger(y)) this.throwNow(type, x, y);
       else if (kind === 'move' && (dir === null || DIRS.some(([i, j]) => i === dir?.[0] && j === dir?.[1]))) this.act(dir);
+      else if (kind === 'late' && this.versus) this.dawdle();
     }
+  }
+
+  // Out of time. The turn is over, and doing nothing at all with it costs hearts.
+  dawdle() {
+    const { acted } = this.me;
+    this.act(null);
+    if (acted) return;
+    this.emit('late');
+    this.wound(T.VERSUS.idle);
   }
 
   // Someone has left for good.
@@ -1091,6 +1091,7 @@ export class World {
     if (!this.puzzle) this.recharging.push({ type, turns: def.recharge });
     else if (!this.ammo[type]) this.selected = this.unlocked.find((id) => this.ammo[id]) || type;
     this.throws--;
+    this.me.acted = true;
     const pos = this.goblinPos();
     if (def.shape === 'line') {
       g.face = shot.dir;
@@ -1365,7 +1366,11 @@ export class World {
     this.fling(source, tiles);
     this.goblin.sheep = 0;           // a good knock breaks the spell
     if (this.puzzle) this.fail('blast');
-    if (!this.fight) return true;
+    if (this.fight) this.wound(cost);
+    return true;
+  }
+
+  wound(cost) {
     const saved = this.blessed && cost >= this.hearts;
     if (saved) { cost = this.hearts - 1; this.blessed = false; }
     this.hearts = Math.max(0, this.hearts - cost);
@@ -1380,7 +1385,6 @@ export class World {
       this.over = true;
       this.emit('kaput');
     }
-    return true;
   }
 
   fling(source, distance) {
@@ -1634,6 +1638,7 @@ export class World {
     Object.assign(g, { mode: free ? 'hop' : 'bump', t: 0, duration: free ? T.STEP_TIME : T.BUMP_TIME, fromX: g.x, fromY: g.y });
     this.emit(free ? 'hop' : 'bump', { dir });
     if (!free) return;             // a blocked move costs nothing
+    this.me.acted = true;
     g.x = x;
     g.y = y;
     if (--this.moves <= 0) this.finish();
@@ -1673,7 +1678,6 @@ export class World {
       if (r.open && !--r.open) this.emit('iceClosed', { x: r.x, y: r.y });
     }
     this.foes.endTurn();
-    if (this.versus) this.rain();
     if (this.phase === 'play') this.startTurn();
   }
 
@@ -1692,7 +1696,7 @@ export class World {
     this.sent.clear();
     this.each((p) => {
       const g = this.goblin;
-      p.done = false;
+      p.done = p.acted = false;
       Object.assign(g, { safe: false, held: g.snared, chilled: g.frosted, snared: false, frosted: false });
       if (!g.chilled) g.dazed = false;
       this.throws = g.chilled || g.sheep ? 0 : this.throwsPerTurn;

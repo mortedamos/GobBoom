@@ -224,12 +224,38 @@ test('fireworks dazzle rivals, but not whoever threw them', () => {
   assert.ok(!g.a.goblin.chilled);
 });
 
-test('a round that drags on ends in sudden death', () => {
+test('letting a turn run out in Vs. costs 2 hearts, unless you did something with it', () => {
+  const { w, a, b, act } = vs();
+  const late = { kind: 'late' };
+  act(a, { kind: 'move', dir: null });
+  const { step } = w;
+  const events = act(b, late);
+  assert.equal(of(events, 'late').length, 1);
+  assert.equal(b.hearts, HEARTS - VERSUS.idle);
+  assert.equal(a.hearts, HEARTS, 'choosing to stay is free');
+  assert.equal(w.step, step + 1, 'and the turn goes on');
+  act(b, { kind: 'throw', type: 'gob', x: 7, y: 4 });
+  act(b, late);
+  assert.ok(b.done);
+  assert.equal(b.hearts, HEARTS - VERSUS.idle, 'a throw counts');
+  act(a, { kind: 'move', dir: null });
+  assert.equal(b.hearts, HEARTS - VERSUS.idle);
+  b.hearts = VERSUS.idle;
+  act(a, { kind: 'move', dir: null });
+  assert.equal(of(act(b, late), 'bout')[0].winner, a, 'it can lose you the round');
+});
+
+test('nobody is punished for being slow in co-op', () => {
+  const { a, act } = pair();
+  act(a, { kind: 'late' });
+  assert.ok(a.hearts === HEARTS && !a.done);
+});
+
+test('bombs never fall from the sky in Vs., however long a round lasts', () => {
   const g = vs();
-  const events = [];
-  for (let i = 0; i < 80 && g.w.phase === 'play'; i++) { for (const p of g.w.living) events.push(...g.act(p, { kind: 'move', dir: null })); }
-  assert.equal(of(events, 'sudden').length, 1);
-  assert.ok(of(events, 'bout').length);
+  for (let i = 0; i < 40; i++) stayAll(g);
+  assert.equal(g.w.bombs.length, 0);
+  assert.ok(g.w.phase === 'play' && g.a.hearts === HEARTS && g.b.hearts === HEARTS);
 });
 
 test('whoever stays when all the others have left wins', () => {
@@ -282,6 +308,7 @@ export function party(seed, { mode = 'clear', turns = 60, ticks = 60_000, tamper
       const spots = w.landings(w.selected);
       if (spots.length) { const t = spots[pick(spots.length)]; w.requestThrow(t.x, t.y); return; }
     }
+    if (mode === 'versus' && random() < 0.1) { w.expire(); return; }
     w.press(random() < 0.15 ? null : DIRS[pick(4)]);
   };
   for (let tick = 0; tick < ticks && copies[0].w.step < turns && !copies.every((c) => c.w.over); tick++) {

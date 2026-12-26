@@ -19,6 +19,8 @@ const POWER_ART = {
   sheep: '<svg viewBox="0 0 48 48"><g stroke="#2a1b2e" stroke-width="2.4" stroke-linejoin="round"><path fill="#4a4252" d="M17 33h4v9h-4zM28 33h4v9h-4z"/><path fill="#fff6df" d="M12 32a7 7 0 0 1-2-13 7 7 0 0 1 10-6 8 8 0 0 1 13 1 7 7 0 0 1 5 11 6 6 0 0 1-6 9 7 7 0 0 1-9 1 7 7 0 0 1-11-3z"/><path fill="#4a4252" d="M34 16c5-2 10 1 10 6 0 4-3 7-6 7s-6-5-4-13z"/></g><circle cx="39.5" cy="21" r="1.7" fill="#fff6df"/></svg>',
   remote: '<svg viewBox="0 0 48 48"><g stroke="#2a1b2e" stroke-width="2.4" stroke-linejoin="round"><path fill="#cdbfd0" d="M31 14V3h3v11z"/><rect x="12" y="13" width="24" height="31" rx="5" fill="#67536d"/><circle cx="24" cy="25" r="7.5" fill="#e8504a"/><path fill="#ffd23e" d="M17 36h5v4h-5zM26 36h5v4h-5z"/></g><path d="M20.500 22.500a4.500 4.500 0 0 1 4-2" stroke="#ffb3ac" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
 };
+const HURRY = 7;      // seconds left when an idle player is warned
+
 export class Hud {
   constructor(stage, icons, onPick) {
     this.stage = stage;
@@ -107,7 +109,8 @@ export class Hud {
     const { held, chilled, dazed, sheep } = world.goblin;
     const pick = touch.on && world.throws && armed && !chilled && !sheep;      // touch: first a bomb, then a tile
     const aiming = world.selected === 'power' && !world.charging && (!touch.on || touch.holding);
-    const prompt = this.offline || !world.myTurn ? this.holdUp(world) : aiming ? (world.powerTargets().length ? world.power.ask : world.knack.power === 'sheep' ? 'No enemy close enough to polymorph' : 'No bombs of yours to set off') : pick && touch.holding ? 'Tap a marked tile to throw' : pick ? `Pick a bomb, or ${held ? 'stay put' : step}`
+    const idle = world.versus && this.clock > 0 && this.clock <= HURRY && !world.local.acted;
+    const prompt = this.offline || !world.myTurn ? this.holdUp(world) : idle ? `Hurry! Move, throw or stay put, or lose ${VERSUS.idle} hearts` : aiming ? (world.powerTargets().length ? world.power.ask : world.knack.power === 'sheep' ? 'No enemy close enough to polymorph' : 'No bombs of yours to set off') : pick && touch.holding ? 'Tap a marked tile to throw' : pick ? `Pick a bomb, or ${held ? 'stay put' : step}`
       : held ? `Snared! ${world.throws ? 'Throw if you like, then stay' : 'Stay'} put this turn`
       : sheep ? `Baa! Sheep can\u2019t throw: ${step}, or stay put` : chilled ? `${dazed ? 'Glitter in your eyes' : 'Frozen hands'}! No throwing: ${step}, or stay put` : world.throws && !armed ? `Nothing ready to throw: ${step}, or stay put`
       : world.puzzle && world.round === 1 && world.unlocked.every((id) => world.ammo[id] === world.capacity(id)) ? 'Destroy everything, but stay out of your own blasts'
@@ -237,7 +240,7 @@ export class Hud {
       // With more than two, the stars beside everyone's names say the rest.
       const rivals = world.crew.filter((p) => p !== world.local);
       $('#round span').textContent = rivals.length === 1 ? `You ${world.local.wins} \u00b7 ${rivals[0].name} ${rivals[0].wins}` : `Your wins: ${world.local.wins}`;
-      $('#round').classList.toggle('hurry', world.phase === 'play' && world.bout >= VERSUS.sudden);
+      $('#round').classList.remove('hurry');
       $('#bars').hidden = true;
       $('#bars').dataset.here = '';
       this.updateDrinks(world);

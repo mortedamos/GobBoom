@@ -27,6 +27,7 @@ export class Player {
     this.trow = null;
     // Only when playing together:
     this.done = false;       // has moved, and waits for the others
+    this.acted = false;      // has thrown or moved this turn
     this.down = false;       // knocked out until the fight is over
     this.gone = false;       // has left the game
     this.wins = 0;           // rounds of Vs.
