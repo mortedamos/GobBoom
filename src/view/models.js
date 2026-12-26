@@ -30,7 +30,7 @@ const boughs = (r, h) => { const g = warp(new THREE.ConeGeometry(r, h, 18, 2), (
 }); g.computeVertexNormals(); return g; };
 const ring = (r, t) => new THREE.TorusGeometry(r, t, 6, 16);
 // Pale lavender-grey, as on the Kingdom Marches human walls.
-const STONE = [0xa9a4b6, 0x9691a6, 0xb4aebb, 0xc0bbc9, 0xcbc6d1];
+const STONE = [0xb0abc0, 0xa09bb3, 0xbcb7c9, 0xc8c3d3, 0xd2cddc];
 const FLAT = [Math.PI / 2, 0, 0];
 
 const keg = (wood, dark, band, mark) => model([

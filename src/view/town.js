@@ -12,11 +12,11 @@ const cone = (r, h, n = 4) => new THREE.ConeGeometry(r, h, n);
 const DARK = 0x54301f;
 const LIT = 0xffcf6a;
 const STONE = [0xb3afc4, 0xa29eb5];
-// Roofs: weathered slate, straw, clay, and a dull plum.
-const SLATE = [0x5a6a82, 0x4c5a70];
-const THATCH = [0xb39a5c, 0xa08850];
-const CLAY = [0x9c4c38, 0x873f2e];
-const PLUM = [0x6f586f, 0x5f4a60];
+// Roofs: slate, straw, clay and plum.
+const SLATE = [0x5f7ba0, 0x526c8f];
+const THATCH = [0xcfb068, 0xbf9f58];
+const CLAY = [0xb8543c, 0xa54833];
+const PLUM = [0x86648f, 0x76567f];
 const fine = (parts) => parts.map((g) => { g.userData.ink = 0.014; return g; });
 
 function gable(wide, rise, long) {
@@ -82,7 +82,7 @@ function house({ w = 2.6, d = 2.2, floors = 1, rise = 1.05, plaster = 0xe2cfa6, 
       return s < 0 ? g.rotateY(Math.PI) : g;
     })),
     // Mended with whatever was to hand.
-    ...(nth % 3 === 1 ? [] : [0, 1, 2].map((i) => part(box(0.17, 0.04, 0.62), [0x8a6a48, 0x755838, 0x96744e][i], {
+    ...(nth % 5 !== 2 ? [] : [0, 1, 2].map((i) => part(box(0.17, 0.04, 0.62), [0x8a6a48, 0x755838, 0x96744e][i], {
       p: [w * -0.26 + i * 0.18, h + rise + 0.12 - Math.sin(slope) * long * 0.52, Math.cos(slope) * long * 0.52], r: [slope, 0.05 * (i - 1), 0], skin: 'wood' }))),
     ...Array.from({ length: 7 }, (_, i) => part(box((w + 0.5) / 7 - 0.015, 0.13, 0.19), roof === THATCH ? 0x8d7038 : roof[1], { p: [((i + 0.5) / 7 - 0.5) * (w + 0.5), h + rise + 0.08 + Math.sin(i * 3 + nth) * 0.012, 0], r: [0, Math.sin(i * 5 + nth) * 0.06, 0] })),
     part(box(0.38, 1.1, 0.38), STONE[0], { p: [w * 0.28, h + rise * 0.75, -d * 0.2], skin: 'stone' }), part(box(0.48, 0.1, 0.48), STONE[1], { p: [w * 0.28, h + rise * 0.75 + 0.57, -d * 0.2] }),
@@ -151,13 +151,13 @@ const cart = model([
 ], 0.022, true);
 const STREET = [lamp, stall(0xb4463c), cart, well, lamp, stall(0x3f6a9c), lamp];
 
-// Cobbles, w by h tiles: worn, uneven, and set in rough rows, with muck between them.
+// Cobbles, w by h tiles: worn, uneven, and set in rough rows, with grass between them.
 function paintCobbles(w, h, rnd) {
   const c = document.createElement('canvas');
   c.width = w * 96;
   c.height = h * 96;
   const g = c.getContext('2d');
-  g.fillStyle = '#4f4a4c';
+  g.fillStyle = '#7d7674';
   g.fillRect(0, 0, c.width, c.height);
   const blots = (n, color, most) => {
     for (let i = 0; i < n; i++) {
@@ -169,7 +169,7 @@ function paintCobbles(w, h, rnd) {
       }
     }
   };
-  blots(40, '#4d5a30cc', 60);
+  blots(14, '#8a9a5a77', 50);
   const s = 24;
   for (let y = 0; y < c.height / s; y++) for (let x = 0; x < c.width / s; x++) {
     if (rnd() < 0.018) continue;                             // one gone
@@ -178,15 +178,13 @@ function paintCobbles(w, h, rnd) {
     const [px, py] = [((x + (y % 2) / 2) * s + 2 + rnd() * 2) % c.width, y * s + 2 + rnd() * 2];
     const [sw, sh] = [s - 5 - rnd() * 3, s - 5 - rnd() * 3];
     const stone = (dx, dy, color) => { g.fillStyle = color; g.beginPath(); g.roundRect(px + dx, py + dy, sw, sh, [5 + rnd() * 5, 4 + rnd() * 6, 5 + rnd() * 5, 4 + rnd() * 6]); g.fill(); };
-    stone(1, 2, '#37323a');
-    stone(0, 0, `rgb(${143 + v + warm} ${137 + v} ${136 + v - warm / 2})`);
+    stone(1, 2, '#57505a');
+    stone(0, 0, `rgb(${168 + v * 0.7 + warm} ${161 + v * 0.7} ${156 + v * 0.7 - warm / 2})`);
     g.fillStyle = `rgb(255 246 228 / ${0.06 + rnd() * 0.12})`;
     g.beginPath(); g.ellipse(px + sw * 0.4, py + sh * 0.34, sw * 0.28, sh * 0.17, 0, 0, 7); g.fill();
-    for (let i = 0; i < 3; i++) { g.fillStyle = `rgb(40 34 40 / ${rnd() * 0.35})`; g.fillRect(px + rnd() * (sw - 3), py + rnd() * (sh - 3), 1 + rnd() * 2, 1 + rnd() * 2); }
-    if (rnd() < 0.09) { g.strokeStyle = 'rgb(45 38 44 / .7)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(px + 2, py + rnd() * sh); g.lineTo(px + sw / 2, py + sh / 2); g.lineTo(px + sw - 2, py + rnd() * sh); g.stroke(); }
+    for (let i = 0; i < 3; i++) { g.fillStyle = `rgb(90 82 88 / ${rnd() * 0.3})`; g.fillRect(px + rnd() * (sw - 3), py + rnd() * (sh - 3), 1 + rnd() * 2, 1 + rnd() * 2); }
+    if (rnd() < 0.05) { g.strokeStyle = 'rgb(84 76 82 / .6)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(px + 2, py + rnd() * sh); g.lineTo(px + sw / 2, py + sh / 2); g.lineTo(px + sw - 2, py + rnd() * sh); g.stroke(); }
   }
-  blots(26, '#3d2f2655', 75);
-  blots(12, '#59663a44', 50);
   return c;
 }
 const ROAD = 2.4;

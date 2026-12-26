@@ -19,62 +19,56 @@ const wear = /* glsl */`
   vec3 c = diffuseColor.rgb;
   float broad = worn(q * 0.31 + vPlace);
   float small = worn(q * 1.45 + vPlace.yx + 0.3);
-  float tone = (broad - 0.5) * 0.34 + (small - 0.5) * 0.26;
-  if (skin > 6.5) {                                        // bare rock: pitted, cracked, stained and mossy
+  float tone = (broad - 0.5) * 0.16 + (small - 0.5) * 0.14 + 0.05;
+  if (skin > 6.5) {                                        // bare rock: pitted and cracked, with a little moss
     float pit = worn(q * 2.9 + vPlace);
     float crack = 1.0 - smoothstep(0.0, 0.02, abs(worn(q * 0.62 + vPlace + 0.37) - 0.5));
-    tone += (broad - 0.5) * 0.3 - 0.06;
-    c *= 1.0 - 0.3 * smoothstep(0.6, 0.72, pit);
-    c *= 1.0 - 0.5 * crack * smoothstep(0.47, 0.6, small);
-    c *= 1.0 - 0.28 * smoothstep(0.52, 0.8, worn(vec2(q.x * 1.5, q.y * 0.2) + vPlace));
-    c = mix(c, vec3(0.16, 0.2, 0.09), smoothstep(0.62, 0.76, broad + (pit - 0.5) * 0.35) * 0.45);
+    tone += (broad - 0.5) * 0.14 + 0.03;
+    c *= 1.0 - 0.13 * smoothstep(0.6, 0.72, pit);
+    c *= 1.0 - 0.34 * crack * smoothstep(0.5, 0.62, small);
+    c = mix(c, vec3(0.26, 0.4, 0.13), smoothstep(0.68, 0.78, broad + (pit - 0.5) * 0.35) * 0.25);
   } else if (skin > 5.5) {                                 // leaves: dabs of light over dabs of shade
     float dab = worn(q * 2.3 + vPlace);
     float deep = worn(q.yx * 1.9 + vPlace.yx + 0.5);
-    c *= 1.0 - 0.36 * smoothstep(0.53, 0.58, deep);
+    c *= 1.0 - 0.24 * smoothstep(0.53, 0.58, deep);
     c = mix(c, c * vec3(1.6, 1.42, 1.05), smoothstep(0.57, 0.62, dab) * 0.75);
-    c = mix(c, vec3(0.3, 0.24, 0.05), smoothstep(0.66, 0.8, broad) * 0.3);
   } else if (skin > 4.5) {                                        // thatch: strands, in shaggy layers
     float strand = worn(vec2(q.x * 3.6, q.y * 0.3) + vPlace);
     float lap = fract(q.y / 0.27 + (strand - 0.5) * 0.7);
-    tone += (strand - 0.5) * 0.9 - smoothstep(0.72, 1.0, lap) * 0.34;
-    c = mix(c, vec3(0.2, 0.19, 0.08), smoothstep(0.6, 0.85, broad) * 0.4);
+    tone += (strand - 0.5) * 0.7 - smoothstep(0.72, 1.0, lap) * 0.26;
   } else if (skin > 3.5) {                                 // stone: rough blocks
     vec4 b = course(q + (small - 0.5) * 0.02, vec2(0.36, 0.2));
-    tone += (chance(b.zw) - 0.5) * 0.36;
-    c *= 1.0 - 0.5 * seam(b.xy, vec2(0.36, 0.2), 0.012);
-    c = mix(c, vec3(0.13, 0.19, 0.07), smoothstep(0.62, 0.8, broad) * 0.4);
-  } else if (skin > 2.5) {                                 // plaster: stained, cracked, and off in places
+    tone += (chance(b.zw) - 0.5) * 0.24;
+    c *= 1.0 - 0.42 * seam(b.xy, vec2(0.36, 0.2), 0.012);
+    c = mix(c, vec3(0.2, 0.34, 0.09), smoothstep(0.66, 0.8, broad) * 0.25);
+  } else if (skin > 2.5) {                                 // plaster: a crack here and there, and rarely some brick showing
     float gone = worn(q * vec2(0.24, 0.3) + vPlace.yx + 0.61) + (small - 0.5) * 0.16;
-    float hole = smoothstep(0.69, 0.7, gone);
+    float hole = smoothstep(0.75, 0.76, gone);
     vec2 size = vec2(0.21, 0.095);
     vec4 b = course(q, size);
-    vec3 brick = mix(vec3(0.3, 0.1, 0.055), vec3(0.42, 0.18, 0.1), chance(b.zw));
-    brick = mix(brick, vec3(0.38, 0.33, 0.27), seam(b.xy, size, 0.009));
+    vec3 brick = mix(vec3(0.42, 0.15, 0.08), vec3(0.55, 0.25, 0.14), chance(b.zw));
+    brick = mix(brick, vec3(0.55, 0.47, 0.37), seam(b.xy, size, 0.009));
     float crack = 1.0 - smoothstep(0.0, 0.016, abs(worn(q * 0.52 + vPlace + 0.17) - 0.5));
-    c *= 1.0 - 0.42 * crack * smoothstep(0.5, 0.62, broad);
-    c *= 1.0 - 0.3 * smoothstep(0.55, 0.85, worn(vec2(q.x * 1.3, q.y * 0.16) + vPlace));
-    c *= 1.0 - 0.45 * smoothstep(0.655, 0.69, gone);
+    c *= 1.0 - 0.24 * crack * smoothstep(0.54, 0.64, broad);
+    c *= 1.0 - 0.22 * smoothstep(0.725, 0.75, gone);
     c = mix(c, brick, hole);
   } else if (skin > 1.5) {                                 // roof tiles, each its own shade, some slipped
     vec2 size = vec2(0.21, 0.185);
     float row = floor(q.y / size.y);
     vec4 b = course(q + vec2(0.0, (chance(vec2(floor(q.x / size.x + 0.5 * mod(row, 2.0)), row) + vPlace) - 0.5) * 0.035), size);
     float one = chance(b.zw + floor(vPlace * 40.0));
-    tone += (one - 0.5) * 0.5 + (b.y - 0.5) * 0.12;
-    c *= 1.0 - 0.6 * smoothstep(0.84, 0.95, b.y);
-    c *= 1.0 - 0.45 * seam(vec2(b.x, 0.5), size, 0.01);
-    c *= 1.0 - 0.55 * step(0.965, one);
-    c = mix(c, vec3(0.13, 0.19, 0.06), smoothstep(0.6, 0.78, broad + (small - 0.5) * 0.3) * 0.55);
+    tone += (one - 0.5) * 0.36 + (b.y - 0.5) * 0.12 + 0.04;
+    c *= 1.0 - 0.48 * smoothstep(0.84, 0.95, b.y);
+    c *= 1.0 - 0.36 * seam(vec2(b.x, 0.5), size, 0.01);
   } else if (skin > 0.5) {                                 // wood: grain along its length, and splits
     float grain = worn(vec2(q.x * 0.22, q.y * 2.7) + vPlace + 0.11);
     float split = worn(vec2(q.x * 0.16, q.y * 3.9) + vPlace.yx + 0.47);
-    tone += (grain - 0.5) * 0.62;
-    c *= 1.0 - 0.42 * smoothstep(0.7, 0.78, split);
+    tone += (grain - 0.5) * 0.46;
+    c *= 1.0 - 0.26 * smoothstep(0.7, 0.78, split);
   }
   c *= 1.0 + tone;
   #ifdef STILL
-    c *= mix(0.6, 1.0, smoothstep(-0.05, 0.42, vHigh + (small - 0.5) * 0.5));      // splashed with mud
+    c *= mix(0.86, 1.0, smoothstep(-0.05, 0.3, vHigh));      // a little shade at the foot
   #endif
   diffuseColor.rgb = max(c, 0.0);`;
 const grime = { value: null };
@@ -109,7 +103,7 @@ function weathered(still) {
   return m;
 }
 export const toonMat = weathered(false);
-const stillMat = weathered(true);      // for what never moves: no two alike, and muddy at the foot
+const stillMat = weathered(true);      // for what never moves: no two alike
 export const plainToonMat = new THREE.MeshToonMaterial({ gradientMap: ramp });
 export const flashMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const inkMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
