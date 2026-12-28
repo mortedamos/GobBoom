@@ -129,9 +129,11 @@ export class BossMind {
     e.plan = plan;
     e.marks = marks;
     this.foes.face(e);
-    this.foes.set(e, 'windup', turns);
-    // Fair on its own, but not with everything else that is coming.
+    // Fair on its own, but not with everything else that is coming. One with a longer warning
+    // has to leave a way out in its last turn alone, for anybody who didn't move in the first.
+    this.foes.set(e, 'windup', 1);
     if (!this.foes.escape()) { Object.assign(e, { plan: null, marks: [] }); this.foes.set(e, 'wait'); return false; }
+    this.foes.set(e, 'windup', turns);
     this.world.emit('windup', { enemy: e });
     return true;
   }
@@ -440,7 +442,7 @@ export class BossMind {
       .filter((t) => w.inBounds(t.x, t.y) && !w.obstacleAt(t.x, t.y));
     const beam = lines.flat();
     const best = [[...beam, ...fan(0), ...fan(1)], [...beam, ...fan(0)], [...beam, ...fan(1)]].find((tiles) => this.foes.fair(tiles));
-    return this.windUp(e, 'breath', best || beam);
+    return this.windUp(e, 'breath', best || beam, BREATH.warning);
   }
   // Up out of reach, and down on top of you.
   soar(e) {

@@ -49,17 +49,20 @@ const bookcase = model([
   ...[0.07, 0.38, 0.68, 0.97].map((y) => part(box(0.92, 0.05, 0.4), 0x8a5c3c, { p: [0, y, -0.1] })),
   ...skull(0.24, 1.12, -0.06),
 ], 0.024);
-const pile = model([                                        // an iron-bound strongbox and a heap of coins
-  part(box(0.66, 0.4, 0.46), 0x8a4f2c, { p: [0, 0.22, -0.1] }), part(tube(0.23, 0.23, 0.66, 10), 0x9a5c35, { p: [0, 0.42, -0.1], r: [0, 0, Math.PI / 2] }),
-  ...[-0.22, 0.22].map((x) => part(box(0.08, 0.56, 0.5), IRON, { p: [x, 0.3, -0.1] })), part(box(0.14, 0.16, 0.06), GOLD, { p: [0, 0.38, 0.15] }),
-  part(ball(0.2, 1), GOLD, { p: [0.18, 0.05, 0.28], s: [1.3, 0.6, 0.8] }), part(ball(0.13, 1), 0xffd86a, { p: [-0.18, 0.04, 0.3], s: [1.3, 0.6, 1] }),
-], 0.024);
+const cage = model([                                        // whoever was in it has been there a while
+  part(box(0.84, 0.12, 0.84), ROCK[2], { p: [0, 0.06, 0], skin: 'rock' }), part(box(0.76, 0.07, 0.76), IRON, { p: [0, 0.15, 0] }),
+  ...[-0.33, -0.11, 0.11, 0.33].flatMap((a) => [[a, 0.33], [a, -0.33], [0.33, a], [-0.33, a]].filter(([x, z]) => Math.abs(z) > 0.3 && Math.abs(x) < 0.34 || Math.abs(a) < 0.3)
+    .map(([x, z]) => part(tube(0.028, 0.028, 0.92, 6), IRON, { p: [x, 0.62, z] }))),
+  part(box(0.78, 0.07, 0.78), IRON, { p: [0, 1.08, 0] }), part(cone(0.5, 0.26, 4), 0x5a5866, { p: [0, 1.24, 0], r: [0, Math.PI / 4, 0] }),
+  part(new THREE.TorusGeometry(0.08, 0.026, 6, 12), IRON, { p: [0, 1.43, 0] }),
+  ...skull(0, 0.62, 0.06, 1.25), ...fine([0, 1, 2].map((n) => part(box(0.28 - n * 0.04, 0.035, 0.14), BONE, { p: [0, 0.4 - n * 0.075, 0.02] }))),
+], 0.022);
 
 export function crypt({ id, type, x, y }) {
   if (type === 'wall') return { make: wall[(x * 5 + y * 3) % 3], turn: 0 };
   if (type === 'tree') return { make: pillar[id % 2], turn: 0 };
   const k = id % 3;
-  return { make: [coffin, bookcase, pile][k], turn: k === 0 ? (id % 2) * Math.PI / 2 : k === 1 ? 0 : 0.6 };
+  return { make: [coffin, bookcase, cage][k], turn: k === 0 ? (id % 2) * Math.PI / 2 : 0 };
 }
 
 // ---- the chamber itself ----

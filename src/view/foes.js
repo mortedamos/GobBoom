@@ -191,10 +191,7 @@ export class EnemyViews {
       if (Math.random() < dt * 5) spark(0xffd23e, 1.4, 0.6);
       if (e.belly && Math.random() < dt * 22) { smoke(size * 0.5, 0x5a525a); spark(0xff7a1e, 2.6, 0.5); }
     }
-    if (e.who === 'dragon' && !e.aloft) {
-      if (Math.random() < dt * (e.state === 'windup' ? 55 : 6)) this.fx.bit(this.fx.sparks, x + v.flip * -size * 0.3, size * 0.62, z, 0.7, 1.4, 0.1, 0.5, Math.random() > 0.5 ? 0xff7a1e : 0xffe27a);
-      if (e.state === 'windup' && Math.random() < dt * 12) smoke(size * 0.65, 0x6b6068);
-    }
+    if (e.who === 'dragon' && e.state === 'windup' && !e.aloft && Math.random() < dt * 12) smoke(size * 0.65, 0x6b6068);
     if (e.who === 'mycomancer' && Math.random() < dt * 9) spark(Math.random() > 0.5 ? 0xd99be8 : 0xffe9a8, 0.5, 1.1, size * (0.4 + Math.random() * 0.4));
     if (e.who === 'bombard' && Math.random() < dt * (e.state === 'stunned' ? 14 : e.state === 'windup' ? 7 : 1.5)) smoke(size * 0.6, e.state === 'stunned' ? 0xe8e4ea : 0x7d747b);
     if (e.who === 'oak' && Math.random() < dt * (e.sap ? 12 : 4)) spark(e.sap ? 0xb8f07a : Math.random() > 0.5 ? 0x7fae3e : 0xd9b04a, e.sap ? 1.6 : -0.1, 1.2, size * (0.5 + Math.random() * 0.4));

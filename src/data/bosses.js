@@ -67,7 +67,7 @@ export const HOARD = 30;                               // gold that falls out of
 // An arena with a wide boss in it loses this share of its obstacles, and then more until it could
 // stand in at least this share of the places there are.
 export const ROOM = { cleared: 0.6, places: 0.6 };
-export const BREATH = { range: 6, wide: 3, burns: 0.35, turns: 2 };     // wide: from here on it covers three tiles across
+export const BREATH = { warning: 2, range: 6, wide: 3, burns: 0.35, turns: 2 };     // wide: from here on it covers three tiles across
 export const PUFFCAPS = { most: 7, sow: 2 };
 export const SHELLS = 3;                               // from the Bombard at a time
 export const ROLL = 8;                                 // how far off it will run at you from

@@ -324,6 +324,19 @@ test('the Dragon fills four tiles, has over twice the health, and is hurt once b
   assert.equal(e.health, health - 4);
 });
 
+test('the Dragon draws breath for a whole turn before the fire comes', () => {
+  const { w, e } = face('dragon', [6, 3]);
+  Object.assign(w.goblin, { x: 2, y: 3, fromX: 2, fromY: 3 });
+  assert.ok(w.foes.mind.breath(e));
+  w.drain();
+  const { hearts } = w;
+  assert.ok(e.marks.some((t) => t.x === 2 && t.y === 3));
+  assert.equal(of(turn(w), 'breath').length, 0);
+  assert.equal(w.hearts, hearts);
+  assert.equal(of(turn(w), 'breath').length, 1);
+  assert.equal(w.hearts, hearts - 1);
+});
+
 test('the Dragon always has room: fewer things about, and never on top of any of them', () => {
   let before = 0, after = 0, moved = 0;
   for (let s = 1; s < 60; s++) {
