@@ -71,7 +71,7 @@ export const BREATH = { warning: 2, range: 6, wide: 3, burns: 0.35, turns: 2 }; 
 export const PUFFCAPS = { most: 7, sow: 2 };
 export const SHELLS = 3;                               // from the Bombard at a time
 export const ROLL = 8;                                 // how far off it will run at you from
-export const GROVE = { most: 6, grow: 2, sap: 3 };     // the Oak's trees, and turns beside one for a heart
+export const GROVE = { most: 6, grow: 2, sap: 3, reach: 1 };     // the Oak's own trees, turns near one for a heart, and how near
 export const HURL = 6;                                 // how far the Ogre and Giltmaw throw
 // What hurts them more: a bomb inside Giltmaw, being found out, a Bombard that has crashed, an Oak on fire.
 export const WEAK = { belly: 3, posing: 2, crashed: 2, burning: 2 };

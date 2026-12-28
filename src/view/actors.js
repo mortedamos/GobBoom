@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { DICE, CHAIN_DELAY, DRINKS, EXPLOSIVES, FALL_TIME, FLIGHT_TIME } from '../data/tuning.js';
 import { makeChute, makeCoins, makeDrink, makeExplosive, makeTarget, makeTrap, obstacleModels } from './models.js';
+import { healingTree } from './roots.js';
 import { Wreckage, hides, hutModel, makeChest, makeOpenChest, middle } from './huts.js';
 import { rigging } from './ship.js';
 import { crypt } from './dungeon.js';
@@ -132,7 +133,7 @@ export class Actors {
       }
       if (!v) {
         const kinds = obstacleModels(o.type, world.terrain);
-        const piece = o.type === 'spikes' ? null : PIECES[world.terrain]?.(o, world);
+        const piece = o.grown ? { make: healingTree, turn: o.id * 1.7 } : o.type === 'spikes' ? null : PIECES[world.terrain]?.(o, world);
         v = this.add(o.id, piece ? piece.make : kinds[o.id % kinds.length], 'obstacle');
         v.root.position.set(X(o.x), 0, X(o.y));
         if (piece) v.root.rotation.y = piece.turn;
@@ -249,7 +250,7 @@ export class Actors {
       const v = this.views.get(b.id) || this.add(b.id, b.dir ? aimed(makeExplosive[b.type], b.dir) : makeExplosive[b.type], 'bomb');
       const def = EXPLOSIVES[b.type];
       if (b.state === 'flying' && b.rolls) {
-        // Kicked or knocked on: tumbles along the ground, in smaller and smaller bounces.
+        // Kicked or knocked on: bounces along upright, once for every tile, lower each time.
         const k = 1 - Math.min(1, Math.max(0, b.timer) / b.rolls);         // 0 until it is hit
         if (b.belt) {                                                      // carried along, upright
           v.root.position.set(X(b.fromX + (b.x - b.fromX) * k), 0.05, X(b.fromY + (b.y - b.fromY) * k));
@@ -259,10 +260,16 @@ export class Actors {
           continue;
         }
         const [dx, dz] = [b.x - b.fromX, b.y - b.fromY];
-        v.root.position.set(X(b.fromX + dx * k), 0.12 + Math.abs(Math.sin(k * Math.PI * 2.5)) * 0.5 * (1 - k), X(b.fromY + dz * k));
-        v.root.rotation.set(dz * k * 3.6, 0, -dx * k * 3.6);
+        const hops = Math.max(1, Math.abs(dx), Math.abs(dz));
+        const hop = Math.min(hops - 1, Math.floor(k * hops));
+        const up = Math.sin((k * hops - hop) * Math.PI);                   // 0 on the ground, 1 at the top of a bounce
+        v.root.position.set(X(b.fromX + dx * k), up * 0.5 * (1 - hop / (hops + 1)), X(b.fromY + dz * k));
+        const [lean, squash] = k ? [up * 0.16 / Math.hypot(dx, dz), (1 - up) ** 3 * 0.2] : [0, 0];
+        v.root.rotation.set(dz * lean, b.dir ? 0 : YAW, -dx * lean, 'XZY');
+        v.root.scale.set(1 + squash, 1 - squash, 1 + squash);
         v.age = 1;
-        if (k && Math.random() < dt * 25) this.fx.dust(v.root.position.x, v.root.position.z, 1);
+        if (k && hop !== v.hop) this.fx.dust(v.root.position.x, v.root.position.z, 3);
+        v.hop = k ? hop : 0;
         continue;
       }
       if (b.state === 'flying') {

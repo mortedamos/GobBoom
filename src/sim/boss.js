@@ -551,13 +551,17 @@ export class BossMind {
     w.emit('bossKnack', { enemy: e, kind: 'grow' });
     return true;
   }
+  // The trees it can drink from: only those it grew itself.
+  sapTrees(e) { return [...this.world.obstacles.values()].filter((o) => o.grown && Math.max(Math.abs(o.x - e.x), Math.abs(o.y - e.y)) <= GROVE.reach); }
   drinkSap(e) {
-    const beside = [-1, 0, 1].some((j) => [-1, 0, 1].some((i) => this.world.obstacleAt(e.x + i, e.y + j)?.type === 'tree'));
-    if (!beside || e.health >= e.most) { e.sap = 0; return; }
-    if (++e.sap < GROVE.sap) return;
+    const trees = this.sapTrees(e);
+    if (!trees.length || e.health >= e.most) { e.sap = 0; return; }
+    e.sap++;
+    const from = trees.map(({ x, y }) => ({ x, y }));
+    if (e.sap < GROVE.sap) { this.world.emit('bossKnack', { enemy: e, kind: 'sap', sips: e.sap, from }); return; }
     e.sap = 0;
     this.heal(e, 1);
-    this.world.emit('bossKnack', { enemy: e, kind: 'mend' });
+    this.world.emit('bossKnack', { enemy: e, kind: 'mend', from });
   }
 
   // How much more a hit hurts just now.

@@ -237,7 +237,7 @@ Clear 'Em Out and Boss Rush are a series of rounds with a shop between them. Los
 | Cinderwick the Dragon | Fills 2×2 tiles and has 2.25 times the health a boss would have. Each blast hurts it once, however many of its tiles are hit. Its arena loses at least 60% of its obstacles, so there is room to move. Breathes fire two tiles wide that fans out, leaving flames; the tiles show two turns ahead. Takes off, often just before a blast, and lands on the tiles it marked. Can't be hit in the air, or hurt by fire |
 | Morel the Mycomancer | Plants puffcaps, up to 7, that burst after 3 turns or as soon as anything sets them off. They only do harm to it when you set them off or nudge them |
 | Bombard Bob | Shells three places at once, or rolls straight at you until something stops it. A crash leaves it stunned, and hits then count double |
-| Grandfather Knot, the Awakened Oak | Grows trees around it, up to 6, and heals a heart for every 3 turns beside one. Its roots strike four tiles, and its branches hit hard up close. Fire hurts it double |
+| Grandfather Knot, the Awakened Oak | Grows healing trees around it, up to 6, with white bark and glowing green leaves in every terrain. It heals a heart for every 3 turns right beside one, counted out over the tree, while a green stream flows from the tree into it. Ordinary trees don't heal it. Its roots strike up to four tiles, where the ground cracks a turn before they burst out, and its branches hit hard up close. Fire hurts it double |
 | Big Mungo the Ogre | Picks up explosives within 2 tiles and throws them at you, then needs 3 turns before the next. Throws boulders, and swings a club for 2 hearts |
 
 - The monsters' art and sounds are from Kingdom Marches. `MONSTERS` in `src/data/bosses.js` says how each is drawn. Their lines are in `goblins.txt`.
@@ -270,7 +270,7 @@ Build a level: pick a terrain and size, then paint ground, obstacles, bombs, ene
 
 ### Saving
 
-- Clear 'Em Out and Boss Rush are saved in the browser after each boss, on leaving its area. The game then asks whether to save a file as well. A loaded run opens in the shop after that boss.
+- Clear 'Em Out and Boss Rush are saved in the browser after each boss, on leaving its area. The game then asks whether to save a file as well; in Boss Rush, only after every third fight. A loaded run opens in the shop after that boss.
 - Puzzle is saved at every puzzle, and asks about a file after every five.
 - Quick Load opens the newest save. There are two places: one for the latest Clear 'Em Out or Boss Rush run, and one for Puzzle. Load Game lists both, and opens files. Dying doesn't delete a save.
 

@@ -7,6 +7,7 @@ import { MONSTERS } from '../data/bosses.js';
 import { PITCH, YAW } from './stage.js';
 import { brighten } from './goblin.js';
 import { Auras } from './auras.js';
+import { Roots } from './roots.js';
 import { HIDDEN } from './skull.js';
 import { BASE, glaze, handle, makeBase } from './mini.js';
 
@@ -46,6 +47,7 @@ export class EnemyViews {
     this.stage = stage;
     this.fx = fx;
     this.auras = new Auras(stage, fx);
+    this.roots = new Roots(stage, fx);
     this.views = new Map();
     this.flying = [];
     this.dying = [];
@@ -232,6 +234,8 @@ export class EnemyViews {
   frame(v, n) { v.sprite.geometry = v.behind.geometry = this.art[v.skin].frames[n]; }
 
   sync(world, dt, time) {
+    this.roots.update(world.foes.list, dt, time);
+    this.roots.tend(world, (e) => this.views.get(e.id)?.root.position, time);
     const seen = new Set();
     for (const e of world.foes.list) {
       seen.add(e.id);
@@ -443,6 +447,7 @@ export class EnemyViews {
 
   clear() {
     this.dismiss();
+    this.roots.clear();
     for (const m of this.tongues) this.stage.scene.remove(m.mesh);
     this.tongues = [];
     for (const v of [...this.views.values(), ...this.flying, ...this.dying]) this.stage.scene.remove(v.root);

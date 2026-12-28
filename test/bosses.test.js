@@ -389,12 +389,18 @@ test('the Bombard rolls at you, and is wide open once it has crashed', () => {
   assert.equal(e.health, 18);
 });
 
-test('the Awakened Oak mends beside a tree, and burns twice as fast', () => {
+test('the Awakened Oak mends near a tree it grew, not any other, and burns twice as fast', () => {
   const { w, e } = face('oak', [6, 5]);
   Object.assign(e, { health: 10, most: 20, reload: 99, trick: 99 });
   w.place('obstacle', 'tree', 7, 5);
+  w.drain();
+  for (let i = 0; i < 6; i++) w.foes.mind.drinkSap(e);
+  assert.equal(e.health, 10);
+  assert.equal(w.drain().length, 0);
+  w.obstacleAt(7, 5).grown = true;
   for (let i = 0; i < 3; i++) w.foes.mind.drinkSap(e);
   assert.equal(e.health, 11);
+  assert.deepEqual(of(w.drain(), 'bossKnack').map((k) => [k.kind, k.sips, k.from.length]), [['sap', 1, 1], ['sap', 2, 1], ['mend', undefined, 1]]);
   w.foes.blasted(6, 5, 1, { type: 'fire' }, w.newChain(), true);
   assert.equal(e.health, 9);
   assert.ok(w.foes.mind.grow(e));

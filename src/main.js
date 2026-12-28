@@ -6,7 +6,7 @@ import { makeField, tour } from './data/fields.js';
 import { makePuzzle } from './sim/puzzle.js';
 import { Duel } from './sim/duel.js';
 import { GOBLINS, PLAYABLE, POWERS } from './data/goblins.js';
-import { BOSS, MONSTERS, RUSH } from './data/bosses.js';
+import { BOSS, GROVE, MONSTERS, RUSH } from './data/bosses.js';
 import { BEAT, DRINKS, ENEMIES, EXPLOSIVES, FALL_TIME, SPREAD_DELAY, TRAPS, VERSUS } from './data/tuning.js';
 import { Stage } from './view/stage.js';
 import { Effects } from './view/fx.js';
@@ -629,16 +629,19 @@ const react = {
     wait(1.3, () => { if (world.foes.list.includes(enemy)) heckle(enemy, 'start', { pressing: true }); });
   },
   bossThrow({ enemy }) { sound.toss(); heckle(enemy, 'chain', { chance: 0.12 }); },
-  bossKnack({ enemy, kind, drink, from, how }) {
+  bossKnack({ enemy, kind, drink, from, how, sips }) {
     const [x, z] = middleOf(enemy);
     const float = (text, tint) => hud.floater(text, x, 2.3, z, tint, 1.1);
+    const atTree = (text) => hud.floater(text, stage.x(from[0].x), 0.9, stage.x(from[0].y), 0xb8f07a, 1.1);       // clear of what it is saying
     const done = {
       gulp: () => { sound.gobble(); float('Gulp!', 0xffd23e); heckle(enemy, 'knack', { chance: 0.4 }); },
       burst: () => { float('Urp!', 0xffa040); stage.shake(0.3); },
       hurl: () => { if (enemy.who === 'ogre') sound.grunt(); sound.toss(); float(enemy.who === 'ogre' ? 'Catch!' : 'Ptooey!', 0xffb46a); heckle(enemy, 'knack', { chance: 0.4 }); },
       pose: () => { sound.blink(); fx.poof(stage.x(from.x), stage.x(from.y), 0xffd23e, 10); hud.floater('Where did it go?', stage.x(from.x), 1.8, stage.x(from.y), 0xffd23e, 1.1); },
       reveal: () => { sound.creak(); fx.poof(x, z, 0xffd23e, 9); float(how === 'found' ? 'Found it!' : 'Surprise!', 0xffd23e); },
-      mend: () => { float('+1 heart', 0xe58a9a); sound.sparkle(); },
+      // The Oak, drinking from the trees beside it.
+      sap: () => { atTree(`Drinking sap: ${sips} of ${GROVE.sap}`); foes.roots.drink(from, x, z); },
+      mend: () => { if (from) { atTree('+1 heart from the tree!'); foes.roots.drink(from, x, z); } else float('+1 heart', 0xe58a9a); sound.sparkle(); },
       sow: () => { sound.sprout(); heckle(enemy, 'knack', { chance: 0.25 }); },
       grow: () => { sound.groan(); heckle(enemy, 'knack', { chance: 0.4 }); },
       heartbreak: () => float('With feeling!', 0x9fb4ff),
@@ -680,6 +683,7 @@ const react = {
     heckle(enemy, 'knack', { chance: 0.25 });
   },
   roots({ tiles }) {
+    foes.roots.burst(tiles);
     sound.groan(); sound.crack();
     haptics.buzz(40, 20, 40);
     stage.shake(0.3);
@@ -740,8 +744,9 @@ const react = {
     hud.openShop(world);
     sound.shop();
     sound.setSong('level_between');
-    // Every boss beaten is saved. One just loaded needn't be.
-    if (!world.coop && world.round > resumed && (world.mode === 'rush' || world.round % BOSS.every === 0)) mainMenu.keep(world.snapshot(), true);
+    // Every boss beaten is saved. One just loaded needn't be. Boss Rush, being all bosses,
+    // only asks about a file after every few.
+    if (!world.coop && world.round > resumed && (world.mode === 'rush' || world.round % BOSS.every === 0)) mainMenu.keep(world.snapshot(), world.round % BOSS.every === 0);
   },
   bottle() { sound.clink(); },
   offer() { sound.clink(); haptics.buzz(25); },
