@@ -11,6 +11,7 @@ import { Roots } from './roots.js';
 import { HIDDEN } from './skull.js';
 import { BASE, glaze, handle, makeBase } from './mini.js';
 
+const NEARER = 0.55;                  // how far the Dragon is brought towards the camera
 const FOOT = 9 / 128;                  // where the feet are, up from the bottom of a picture, unless its look has `feet`
 const LOOK = {
   knight: { size: 2.25, stand: 0, act: 1 },
@@ -116,6 +117,9 @@ export class EnemyViews {
     const v = { root, lean, sprite, behind, shadow, mark, pips, flip: 1, wobble: 9, skin, own: skin, big: skin === 'bonearcher' && e.type === 'longbow' ? 1.18 : 1 };
     if (terrain === 'tabletop') this.mount(v, e);
     else if (e.type === 'ice' || e.type === 'flame') this.auras.add(v, e.type);
+    // A big one's near foot reaches below its middle. Straight towards the camera, which
+    // doesn't move it on the screen, it clears the ground it would otherwise sink into.
+    if (e.wide) for (const m of [v.sprite, v.behind]) { m.position.y += NEARER * Math.sin(PITCH); m.position.z += NEARER * Math.cos(PITCH); }
     if (e.who) this.costume(v, e);
     this.views.set(e.id, v);
     return v;
@@ -144,7 +148,7 @@ export class EnemyViews {
 
   // The Bishop's glow, for as long as his gods will save him, and Laurel's wings.
   costume(v, e) {
-    v.shadow.scale.setScalar(e.wide ? 2.4 : MONSTERS[e.who] ? Math.min(1.7, 0.3 + 0.62 * MONSTERS[e.who].size) : 1.15);
+    v.shadow.scale.setScalar(e.wide ? 2.05 : MONSTERS[e.who] ? Math.min(1.7, 0.3 + 0.62 * MONSTERS[e.who].size) : 1.15);
     const { size } = LOOK[v.skin];
     if (e.who === 'stabscotch') {
       v.glow = makeGlow();

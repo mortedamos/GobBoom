@@ -45,7 +45,7 @@ export const BOSSES = {
 // up each pose they are, where the art leaves space below them.
 export const MONSTERS = {
   giltmaw: { size: 1.05, feet: [0.17, 0.165, 0.145, 0.16], stand: 0, act: 2, move: 1, faces: -1, tint: 0xffd23e },
-  dragon: { size: 4.17, feet: [0.175, 0.11, 0.105, 0.145], stand: 0, act: 1, move: 2, faces: -1, tint: 0xff7a1e },
+  dragon: { size: 3.54, feet: [0.175, 0.11, 0.105, 0.145], stand: 0, act: 1, move: 2, faces: -1, tint: 0xff7a1e },
   mycomancer: { size: 1, stand: 0, act: 1, move: 3, tint: 0xc86bd8 },
   bombard: { size: 2.3, feet: [0.185, 0.18, 0.185, 0.18], stand: 0, act: 3, move: 1, faces: -1, tint: 0xffa040 },
   oak: { size: 1.88, stand: 0, act: 1, move: 3, tint: 0x8fbf4a },
