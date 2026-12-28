@@ -10,6 +10,9 @@ import {
 import { buildRoom } from './tavern.js';
 import { buildShip } from './ship.js';
 import { buildTown } from './town.js';
+import { buildDungeon } from './dungeon.js';
+import { buildFactory, layBelts } from './factory.js';
+import { buildTable, makeHem } from './tabletop.js';
 
 export const YAW = THREE.MathUtils.degToRad(35);
 export const PITCH = THREE.MathUtils.degToRad(40);
@@ -25,6 +28,15 @@ export function random(seed) {
 
 export const DROP = 11;                       // from the castle's walls to the ground
 const MAX_SHAKE = 1.5;
+// What fills the parts of these arenas that have no floor. Low, so that it hides little.
+const SOLID = {
+  castle: { high: 0.55, top: 0xe4e0f0, sides: 0x9a95ae, trim: 0xcfccdb },
+  tavern: { high: 0.45, top: 0xd8b48c, sides: 0x7a4426, trim: 0x54301f },
+  ship: { high: 0.35, top: 0xd8b48c, sides: 0x5d3a2a, trim: 0xe0a93c },
+  dungeon: { high: 0.6, top: 0x8f8ba6, sides: 0x565268, trim: 0x77728c },
+  factory: { high: 0.5, top: 0xaeacb0, sides: 0x575260, trim: 0xd9a441 },
+  tabletop: { high: 0.5, top: 0xffffff, sides: 0xf0e6cc, trim: 0x8c2f3c },
+};
 
 export class Stage {
   constructor(canvas, world) {
@@ -89,6 +101,9 @@ export class Stage {
     if (world.terrain === 'ship' && !this.small) for (const k of ['wide', 'tall']) this.fit[k] *= 1.12;
     this.sun.position.set(-9, 16, 7 + this.mid);
     this.sun.target.position.set(0, 0, this.mid);
+    const reach = Math.max(15, Math.hypot(world.w, world.h) / 2 + 4);
+    Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
+    this.sun.shadow.camera.updateProjectionMatrix();
     const [sun, bright] = this.look.sun;
     this.sun.color.set(sun);
     this.sun.intensity = bright;
@@ -105,10 +120,21 @@ export class Stage {
 
   x(tile) { return tile - this.half; }
 
+  // One square for each tile, leaving out those with no floor.
+  floor(world) {
+    const { w, h } = world;
+    const plane = new THREE.PlaneGeometry(w, h, w, h);
+    const all = [...plane.index.array];
+    plane.setIndex(Array.from({ length: w * h }, (_, i) => (world.inBounds(i % w, Math.floor(i / w)) ? all.slice(i * 6, i * 6 + 6) : [])).flat());
+    return plane;
+  }
+
   buildGround(world, rnd) {
+    const floor = groundTexture(this.look, world.w, world.h, rnd, true);
+    this.grates = floor.image.grates || [];
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(world.w, world.h),
-      new THREE.MeshLambertMaterial({ map: groundTexture(this.look, world.w, world.h, rnd, true) }),
+      this.floor(world),
+      new THREE.MeshLambertMaterial({ map: floor }),
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.z = this.mid;
@@ -129,7 +155,7 @@ export class Stage {
       const x = rnd() * world.w - 0.5;
       const z = rnd() * world.h - 0.5;
       const flower = this.terrain === 'meadow' && rnd() < 0.24;
-      const wet = world.river.has(`${Math.round(x)},${Math.round(z)}`);
+      const wet = world.river.has(`${Math.round(x)},${Math.round(z)}`) || !world.inBounds(Math.round(x), Math.round(z));
       for (let j = 0; j < 3 && i + j < count; j++) {
         this.tuftData.push({
           x: x + (rnd() - 0.5) * 0.16, z: z + (rnd() - 0.5) * 0.16, tilt: (rnd() - 0.5) * 0.8,
@@ -246,6 +272,10 @@ export class Stage {
     this.lanes = [[world.gate, -1], [world.entry, 1]].filter(([g]) => g).map(([g, out]) => [this.x(g.at) - (g.side === 'right' ? 0 : this.mid), g.side === 'left', out]);
     const gap = (x, z) => this.lanes.some(([c, flat, out]) => (flat ? Math.sign(x) === out && Math.abs(x) >= ex && Math.abs(z - c) < 0.5 : Math.sign(z) === out && Math.abs(z) >= ez && Math.abs(x - c) < 0.5));
     this.flames = [];
+    this.turning = [];       // cogs: { m, speed }
+    this.vents = [];         // where steam gets out: [x, y, z, seconds until it does, always?]
+    layBelts(this, world);
+    this.buildHoles(world, rnd, put);
     // Where the river leaves the field nothing else may stand.
     this.streams = [...world.river.values()].flatMap(({ x, y }) => {
       const [X, Z] = [this.x(x), this.x(y) - this.mid];
@@ -266,6 +296,8 @@ export class Stage {
     }
     if (this.terrain === 'jungle') this.buildTemple(world, rnd, put, gap);
     if (this.terrain === 'ship') { buildShip(this, world, rnd); return; }
+    if (this.terrain === 'dungeon') { buildDungeon(this, world, rnd); return; }
+    if (this.terrain === 'factory') { buildFactory(this, world, rnd); return; }
     const inside = this.terrain === 'tavern';
     if (inside) {
       buildRoom(this, world, rnd);
@@ -273,15 +305,18 @@ export class Stage {
       return;
     }
     const open = !this.temple;
-    const fence = this.terrain === 'graveyard' ? makeRailing : makePost;
-    if (open) for (let i = 0; i < world.w; i++) for (const z of [-ez, ez]) if (!gap(i + 0.5 - world.w / 2, z)) put(fence, i - world.w / 2, z);
-    if (open) for (let i = 0; i < world.h; i++) for (const x of [-ex, ex]) if (!gap(x, i + 0.5 - world.h / 2)) put(fence, x, i + 1 - world.h / 2, true);
+    const fence = { graveyard: makeRailing, tabletop: makeHem }[this.terrain] || makePost;
+    if (open) for (let i = 0; i < world.w; i++) for (const z of [-ez, ez]) if (world.inBounds(i, z < 0 ? 0 : world.h - 1) && !gap(i + 0.5 - world.w / 2, z)) put(fence, i - world.w / 2, z);
+    if (open) for (let i = 0; i < world.h; i++) for (const x of [-ex, ex]) if (world.inBounds(x < 0 ? 0 : world.w - 1, i) && !gap(x, i + 0.5 - world.h / 2)) put(fence, x, i + 1 - world.h / 2, true);
+    this.edgeHoles(world, put, () => fence);
+    if (this.terrain === 'tabletop') { buildTable(this, world, rnd); return; }
     const trees = obstacleModels('tree', this.terrain);
     const [low, rock] = { winter: [makeSnowBush, makeSnowRock], graveyard: [null, makeRock], jungle: [makeFern, makeMossRock] }[this.terrain] || [makeBush, makeRock];
     const shrub = () => (this.temple && rnd() < 0.3 ? makeBlooms[Math.floor(rnd() * 3)] : low || makeGrave[Math.floor(rnd() * 3)])();
     for (let tries = 0; tries < 900 && this.spots.length < 115; tries++) {
-      const x = (rnd() - 0.5) * 34;
-      const z = (rnd() - 0.5) * 34;
+      const span = 20 + Math.max(14, world.w, world.h);
+      const x = (rnd() - 0.5) * span;
+      const z = (rnd() - 0.5) * span;
       if (!this.isClear(x, this.mid + z, 1.25)) continue;
       this.spots.push([x, z]);
       // Only low things in front, so nothing hides the play area.
@@ -296,14 +331,72 @@ export class Stage {
     }
   }
 
+  // A fence, or whatever this terrain has, between the floor and any part without one.
+  edgeHoles(world, put, piece) {
+    for (let y = 0; y < world.h; y++) for (let x = 0; x < world.w; x++) {
+      const here = world.inBounds(x, y);
+      if (y && here !== world.inBounds(x, y - 1)) put(piece(), x - world.w / 2, y - world.h / 2);
+      if (x && here !== world.inBounds(x - 1, y)) put(piece(), x - world.w / 2, y + 1 - world.h / 2, true);
+    }
+  }
+
+  // Where there is no floor: thickets out of doors, and something solid but low indoors.
+  buildHoles(world, rnd, put) {
+    const holes = [];
+    for (let y = 0; y < world.h; y++) for (let x = 0; x < world.w; x++) if (!world.inBounds(x, y)) holes.push([x, y]);
+    if (!holes.length) return;
+    const solid = SOLID[this.terrain];
+    if (!solid) {
+      const trees = obstacleModels('tree', this.terrain);
+      const low = { winter: [makeSnowBush, makeSnowRock], graveyard: [...makeGrave, makeRock], jungle: [makeFern, ...makeBlooms, makeMossRock] }[this.terrain] || [makeBush, makeBush, makeRock];
+      for (const [x, y] of holes) {
+        if (rnd() < 0.3) continue;
+        // Trees only where they hide nothing: in the far corner.
+        const behind = [1, 2].some((d) => world.inBounds(x - d, y) || world.inBounds(x, y - d) || world.inBounds(x - d, y - d));
+        const list = !behind && rnd() < 0.5 ? trees : low;
+        const m = put(list[Math.floor(rnd() * list.length)], x + 0.5 - world.w / 2, y + 0.5 - world.h / 2);
+        m.position.y = -0.03;
+        m.rotation.y = this.terrain === 'graveyard' ? YAW : rnd() * 6;
+        m.scale.setScalar(0.85 + rnd() * 0.3);
+      }
+      return;
+    }
+    const { high, sides, trim, paint } = solid;
+    const map = groundTexture({ paint: paint || this.look.paint }, 6, 6, rnd, false);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    const [top, side, edge] = [new THREE.MeshLambertMaterial({ map, color: solid.top }), new THREE.MeshLambertMaterial({ color: sides }), new THREE.MeshLambertMaterial({ color: trim })];
+    const block = new THREE.BoxGeometry(1, high, 1);
+    this.own.push(map, top, side, edge, block);
+    for (const [x, y] of holes) {
+      const flat = block.clone();
+      const uv = flat.attributes.uv;
+      for (let i = 8; i < 12; i++) uv.setXY(i, (uv.getX(i) + x) / 6, (uv.getY(i) - y) / 6);
+      this.own.push(flat);
+      const m = new THREE.Mesh(flat, [side, side, top, top, side, side]);
+      m.position.set(this.x(x), high / 2, this.x(y));
+      m.castShadow = m.receiveShadow = true;
+      this.field.add(m);
+    }
+    const rail = new THREE.BoxGeometry(1.14, 0.1, 0.14);
+    this.own.push(rail);
+    this.edgeHoles(world, (thing, x, z, turned) => {
+      const m = new THREE.Mesh(rail, edge);
+      m.position.set(x + (turned ? 0 : 0.5), high, this.mid + z - (turned ? 0.5 : 0));
+      if (turned) m.rotation.y = Math.PI / 2;
+      m.castShadow = true;
+      this.field.add(m);
+    }, () => null);
+  }
+
   // A broken kerb with a brazier at each corner, and a stepped pyramid behind,
   // on whichever far side has neither the gate nor a river.
   buildTemple(world, rnd, put, gap) {
     const { ex, ez } = this;
     const wet = (x, z) => gap(x, z) || this.streams.some(([a, b, flat]) => (flat ? a * x > 0 && Math.abs(x) >= ex && Math.abs(b - z) < 0.9 : b * z > 0 && Math.abs(z) >= ez && Math.abs(a - x) < 0.9));
     const kerb = () => makeKerb[Math.floor(rnd() * makeKerb.length)];
-    for (let i = 0; i < world.w; i++) for (const z of [-ez, ez]) if (!wet(i + 0.5 - world.w / 2, z)) put(kerb(), i - world.w / 2, z);
-    for (let i = 0; i < world.h; i++) for (const x of [-ex, ex]) if (!wet(x, i + 0.5 - world.h / 2)) put(kerb(), x, i + 1 - world.h / 2, true);
+    for (let i = 0; i < world.w; i++) for (const z of [-ez, ez]) if (world.inBounds(i, z < 0 ? 0 : world.h - 1) && !wet(i + 0.5 - world.w / 2, z)) put(kerb(), i - world.w / 2, z);
+    for (let i = 0; i < world.h; i++) for (const x of [-ex, ex]) if (world.inBounds(x < 0 ? 0 : world.w - 1, i) && !wet(x, i + 0.5 - world.h / 2)) put(kerb(), x, i + 1 - world.h / 2, true);
+    this.edgeHoles(world, put, kerb);
     for (const x of [-1, 1]) for (const z of [-1, 1]) {
       put(makeBrazier, x * (ex + 0.25), z * (ez + 0.25));
       this.flames.push([x * (ex + 0.25), 0.95, this.mid + z * (ez + 0.25)]);

@@ -22,6 +22,7 @@ test('every field has a gate in a far wall, with nothing in front of it', () => 
       const [a, b] = side === 'right' ? [x + k, y + j] : [x + j, y + k];
       assert.ok(!w.obstacleAt(a, b) && !w.bombAt(a, b), `${terrain}: ${a},${b}`);
     }
+    assert.ok(w.blast('gob', ...w.gateway(0.3)).length, 'the bomb at the gate can be drawn');
     assert.equal(w.entry, null);
     // The pyramid needs the other far wall, and it can't be a river's.
     const wet = side === 'right' ? w.map.some((row) => row[0] === '~') : w.map[0].includes('~');
@@ -37,7 +38,7 @@ test('after a wave the goblin blows the gate and walks into an area of another s
     const w = new World(makeField, { mode: 'clear', random });
     const { terrain, gate, map, gold } = w;
     w.foes.list = []; w.foes.queue = []; w.drain(); w.press(null);
-    while (w.phase !== 'leaving' || w.scene.step !== 'fly') w.update(1 / 60);
+    for (let n = 0; w.phase !== 'leaving' || w.scene.step !== 'fly'; n++) { assert.ok(n < 3000, `stuck in ${terrain}`); if (w.loot) w.takeAll(); w.update(1 / 60); }
     assert.ok(w.clearThrow(...w.gateway(0)), 'throws over something');
     const e = settle(w);
     const order = e.map((x) => x.type).filter((t) => ['areaWon', 'leaving', 'throw', 'land', 'gateBlown', 'area', 'wave', 'turn'].includes(t));
@@ -46,7 +47,7 @@ test('after a wave the goblin blows the gate and walks into an area of another s
     assert.equal(w.round, 1);
     assert.equal(w.foes.waveInRound, 2);
     assert.equal(w.terrain, terrain);
-    assert.equal(w.gold, gold);
+    if (terrain !== 'dungeon') assert.equal(w.gold, gold);     // a dungeon's chest may hold some
     const [dw, dh] = [Math.abs(w.w - map[0].length), Math.abs(w.h - map.length)];
     assert.ok(terrain === 'ship' ? dw + dh >= 2 && w.gate.side === gate.side : dw >= 2);
     // In on the side facing the gate it left by.

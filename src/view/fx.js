@@ -265,6 +265,16 @@ export class Effects {
     if (R() < dt * 7) this.bit(this.sparks, x + R() * 0.5 - 0.25, 0.4 + R() * 0.5, z, 0.3, 1.8, 0.09, 0.5, 0xffe9a8);
   }
 
+  // From a leaky pipe, or a chimney.
+  steam(x, y, z, stack) {
+    for (let i = stack ? 1 : 4; i > 0; i--) this.vapour.add(x + R() * 0.1, y, z + R() * 0.1, stack ? 0.55 : 0.24 + R() * 0.12, stack ? 3.2 : 1.3, { delay: i * 0.06, rise: stack ? 0.9 : 1.5, drift: stack ? 0.3 : 0.9, strength: stack ? 0.6 : 0.5, tint: 0xf4f1f4 });
+  }
+
+  // One good puff, up through the floor or out of a boiler.
+  puffOfSteam(x, y, z, wide = 0.3) {
+    for (let i = 0; i < 9; i++) this.vapour.add(x + (R() - 0.5) * wide, y + R() * 0.15, z + (R() - 0.5) * wide, 0.26 + R() * 0.2, 1.5 + R() * 0.6, { delay: i * 0.07, rise: 1.7 - i * 0.08, drift: 0.55, strength: 0.75, tint: 0xf6f4f7 });
+  }
+
   // Beverage Goblin hiccups.
   bubbles(x, y, z) {
     for (let i = 0; i < 6; i++) this.puff(x + R() * 0.4 - 0.2, y, z, R() - 0.5, 1.6 + R() * 1.6, R() - 0.5, 0.07 + R() * 0.07, 0.9, 0xbfe6ff, i * 0.05);

@@ -80,6 +80,11 @@ export const makeExplosive = {
     ]),
     part(ring(0.27, 0.035), 0xd8c69a, { p: [0, 0.2, 0], r: FLAT }),
   ]),
+  shroom: model([                                           // one of the Mycomancer's puffcaps
+    part(tube(0.12, 0.17, 0.4, 10), 0xf3e6cf, { p: [0, 0.2, 0] }),
+    part(ball(0.36), 0xb552c8, { p: [0, 0.46, 0], s: [1, 0.68, 1] }),
+    ...[[0, 0.69, 0.06, 0.1], [0.23, 0.55, 0.16, 0.08], [-0.24, 0.54, 0.15, 0.09], [0.02, 0.5, 0.33, 0.07], [0.1, 0.57, -0.25, 0.08]].map(([x, y, z, r]) => part(ball(r, 1), 0xffe9a8, { p: [x, y, z] })),
+  ]),
   barrel: keg(0x75609f, 0x43345f, 0xc9a857, 0x8fb84e),
   keg: keg(0x97402d, 0x4f2018, 0x55535c, 0xd9a441),
 };

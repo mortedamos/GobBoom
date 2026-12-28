@@ -212,6 +212,125 @@ function paintPlanks(w, h, rnd, grid, [red, green, blue] = [184, 142, 98]) {
   });
 }
 
+// Great slabs of blue-grey stone, chipped at the corners, some with a rune cut into them.
+function paintDungeon(w, h, rnd, grid) {
+  const c = document.createElement('canvas');
+  c.width = w * PX;
+  c.height = h * PX;
+  const g = c.getContext('2d');
+  g.fillStyle = '#4f4b68';
+  g.fillRect(0, 0, c.width, c.height);
+  const slab = (x, y, sw, sh) => {
+    const v = rnd() * 14 - 7 + (grid && (Math.floor(x / PX) + Math.floor(y / PX)) % 2 ? -7 : 0);
+    g.fillStyle = `rgb(${132 + v} ${128 + v} ${160 + v})`;
+    g.beginPath(); g.roundRect(x + 2, y + 2, sw - 4, sh - 4, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.12)';
+    g.fillRect(x + 7, y + 3, sw - 14, 4);
+    if (rnd() < 0.16) { g.strokeStyle = 'rgba(58,54,84,.6)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(x + sw * rnd(), y + 4); g.lineTo(x + sw * 0.5, y + sh * 0.5); g.lineTo(x + sw * rnd(), y + sh - 4); g.stroke(); }
+  };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const [X, Y, k] = [x * PX, y * PX, rnd()];
+    if (k < 0.2) { slab(X, Y, PX, PX / 2); slab(X, Y + PX / 2, PX, PX / 2); }
+    else if (k < 0.36) { slab(X, Y, PX / 2, PX); slab(X + PX / 2, Y, PX / 2, PX); }
+    else slab(X, Y, PX, PX);
+    if (k > 0.95 && grid) {                    // a rune, faintly alight
+      g.strokeStyle = 'rgba(150,226,255,.6)'; g.lineWidth = 4; g.lineCap = 'round';
+      g.beginPath(); g.arc(X + 48, Y + 48, 27, 0, 7); g.stroke();
+      g.beginPath(); g.moveTo(X + 48, Y + 28); g.lineTo(X + 48, Y + 68); g.moveTo(X + 34, Y + 40); g.lineTo(X + 48, Y + 52); g.lineTo(X + 62, Y + 40); g.stroke();
+    }
+    if (grid) { g.strokeStyle = 'rgba(60,56,88,.55)'; g.lineWidth = 3; g.strokeRect(X, Y, PX, PX); }
+  }
+  return age(c, rnd, {
+    blots: [[0.2, ['104 100 140', 0.24], 110], [0.22, ['178 174 208', 0.2], 90]],
+    strokes: [[4, ['rgb(80 76 110 / .35)', 'rgb(206 202 230 / .3)'], 9]], stones: [0.3, ['#7d7898', '#a29dbd']],
+  });
+}
+
+// Riveted plates: warm steel, with a brass one here and there.
+function paintPlates(w, h, rnd, grid) {
+  const c = document.createElement('canvas');
+  c.grates = [];
+  c.width = w * PX;
+  c.height = h * PX;
+  const g = c.getContext('2d');
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const [X, Y] = [x * PX, y * PX];
+    const v = rnd() * 10 - 5 + (grid && (x + y) % 2 ? -8 : 0);
+    const kind = rnd();
+    const base = kind < 0.055 ? [200, 164, 104] : [165, 165, 172];
+    g.fillStyle = '#6f6670'; g.fillRect(X, Y, PX, PX);
+    g.fillStyle = `rgb(${base[0] + v} ${base[1] + v} ${base[2] + v})`; g.fillRect(X + 2, Y + 2, PX - 4, PX - 4);
+    g.fillStyle = 'rgba(255,248,230,.2)'; g.fillRect(X + 2, Y + 2, PX - 4, 4);
+    if (kind > 0.86) {                         // a grating, which steam comes up through
+      c.grates.push({ x, y });
+      g.fillStyle = 'rgba(74,66,78,.75)';
+      for (let i = 0; i < 5; i++) g.fillRect(X + 20, Y + 22 + i * 12, 56, 6);
+    } else if (kind > 0.55) {                  // tread
+      g.fillStyle = 'rgba(255,248,236,.17)';
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { g.save(); g.translate(X + 24 + i * 16, Y + 24 + j * 16); g.rotate((i + j) % 2 ? 0.8 : -0.8); g.fillRect(-6, -1.5, 12, 3); g.restore(); }
+    }
+    for (const [a, b] of [[11, 11], [85, 11], [11, 85], [85, 85]]) {
+      g.fillStyle = 'rgba(66,58,70,.6)'; g.beginPath(); g.arc(X + a + 1, Y + b + 1.5, 4, 0, 7); g.fill();
+      g.fillStyle = '#e4bd6e'; g.beginPath(); g.arc(X + a, Y + b, 3.4, 0, 7); g.fill();
+    }
+  }
+  return age(c, rnd, { blots: [[0.16, ['240 214 160', 0.14], 110]], strokes: [[3, ['rgb(96 88 98 / .28)', 'rgb(250 244 232 / .28)'], 14]] });
+}
+
+// A battle mat: cream vinyl ruled in squares, with a map drawn on it in marker.
+function paintMat(w, h, rnd, grid) {
+  const c = document.createElement('canvas');
+  c.width = w * PX;
+  c.height = h * PX;
+  const g = c.getContext('2d');
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const v = rnd() * 4 - 2 + ((x + y) % 2 ? -7 : 0);
+    g.fillStyle = `rgb(${238 + v} ${225 + v} ${190 + v})`;
+    g.fillRect(x * PX, y * PX, PX, PX);
+  }
+  g.strokeStyle = 'rgba(140,96,70,.5)'; g.lineWidth = 2.5;
+  for (let x = 0; x <= w; x++) { g.beginPath(); g.moveTo(x * PX, 0); g.lineTo(x * PX, c.height); g.stroke(); }
+  for (let y = 0; y <= h; y++) { g.beginPath(); g.moveTo(0, y * PX); g.lineTo(c.width, y * PX); g.stroke(); }
+  if (!grid) return c;
+  g.lineCap = g.lineJoin = 'round'; g.lineWidth = 7;
+  const pens = ['rgba(63,116,200,.5)', 'rgba(47,143,74,.5)', 'rgba(200,60,60,.5)'];
+  for (let n = 0; n < Math.round(w * h / 26); n++) {
+    const [x, y] = [(1 + Math.floor(rnd() * (w - 3))) * PX, (1 + Math.floor(rnd() * (h - 3))) * PX];
+    g.strokeStyle = pens[Math.floor(rnd() * 3)];
+    const k = rnd();
+    g.beginPath();
+    if (k < 0.35) { const [a, b] = [1 + Math.floor(rnd() * 3), 1 + Math.floor(rnd() * 2)]; g.moveTo(x + a * PX * 0.6, y); g.lineTo(x + a * PX, y + 3); g.lineTo(x + a * PX - 3, y + b * PX); g.lineTo(x + 3, y + b * PX - 2); g.lineTo(x, y); g.lineTo(x + a * PX * 0.3, y + 2); }
+    else if (k < 0.55) { g.moveTo(x + 20, y + 20); g.lineTo(x + 76, y + 78); g.moveTo(x + 78, y + 18); g.lineTo(x + 18, y + 76); }
+    else if (k < 0.75) { g.arc(x + 48, y + 48, 32, 0.3, 6.4); g.moveTo(x + 48, y + 30); g.lineTo(x + 48, y + 52); g.moveTo(x + 48, y + 64); g.lineTo(x + 48, y + 65); }
+    else { g.moveTo(x, y + 40); for (let i = 1; i < 9; i++) g.lineTo(x + i * 26, y + 40 + (i % 2 ? 16 : -12)); }
+    g.stroke();
+  }
+  return c;
+}
+// The table under it: boards three tiles wide, waxed.
+function paintTable(w, h, rnd) {
+  const c = document.createElement('canvas');
+  c.width = w * PX;
+  c.height = h * PX;
+  const g = c.getContext('2d');
+  const deep = PX * 3;
+  for (let row = 0; row < h / 3; row++) {
+    const v = rnd() * 16 - 8;
+    g.fillStyle = `rgb(${176 + v} ${116 + v} ${72 + v})`; g.fillRect(0, row * deep, c.width, deep);
+    for (let i = 0; i < 26; i++) {
+      const y = row * deep + 10 + rnd() * (deep - 20);
+      const sway = rnd() * 7;
+      g.strokeStyle = rnd() < 0.5 ? 'rgba(128,74,42,.28)' : 'rgba(226,170,116,.3)'; g.lineWidth = 2 + rnd() * 4;
+      g.beginPath();
+      for (let x = 0; x <= c.width; x += 24) g.lineTo(x, y + Math.sin((x / c.width) * Math.PI * 4 + sway) * 7);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(96,52,30,.8)'; g.fillRect(0, row * deep, c.width, 5);
+    g.fillStyle = 'rgba(255,220,170,.3)'; g.fillRect(0, row * deep + 5, c.width, 4);
+  }
+  return c;
+}
+
 const GRASS = {
   base: [112, 163, 72], mottle: ['rgba(132,176,84,.16)', 'rgba(82,132,56,.14)'], line: 'rgba(160,190,118,.55)',
   blades: ['#456632', '#5b8840'], bladeChance: 0.7, specks: 0.22, speck: '#e2d5ab',
@@ -271,6 +390,18 @@ export const LOOKS = {
   ship: {
     paint: (...a) => paintPlanks(...a, [208, 178, 134]), sky: 0x3f9dbb, outer: 0xffffff, tufts: 0, pen: 0x23406e, dirt: [0x8a5c38, 0xd0b286],
     blade: [0.25, 0.3, 0.3], sun: [0xfff0d0, 2.1], air: [0xeaf6ff, 0x7f8fb8, 1.75], water: [0x2f7fa8, 0x74bfd6, 0x225f86], bank: 0x7c6038,
+  },
+  dungeon: {
+    paint: paintDungeon, sky: 0x3a3552, outer: 0xb4b0d0, tufts: 0, pen: 0xfff0a8, dirt: [0x6f6a88, 0x958fb0],
+    blade: [0.25, 0.3, 0.3], sun: [0xffdcae, 1.75], air: [0xd9d2ff, 0x6a5f92, 1.75], water: [0x2f7fa8, 0x74bfd6, 0x225f86], bank: 0x77728a,
+  },
+  factory: {
+    paint: paintPlates, sky: 0x6f6d76, outer: 0xc3c4c9, tufts: 0, pen: 0x2c3f78, dirt: [0x8c93a6, 0xe0a63e],
+    blade: [0.25, 0.3, 0.3], sun: [0xffeccf, 2.05], air: [0xfcf4ea, 0x8e868f, 1.7], water: [0x2f7fa8, 0x74bfd6, 0x225f86], bank: 0x77728a,
+  },
+  tabletop: {
+    paint: paintMat, wild: paintTable, sky: 0x8a5a38, outer: 0xffffff, tufts: 0, pen: 0x2c3f78, dirt: [0xe8d8b0, 0xb98a5c],
+    blade: [0.25, 0.3, 0.3], sun: [0xfff1d8, 1.95], air: [0xfff6e6, 0xa0887c, 1.75], water: [0x2f7fa8, 0x74bfd6, 0x225f86], bank: 0x77728a,
   },
   castle: {
     paint: paintBrick, sky: 0x7f9c86, outer: 0xb9cbc4, tufts: 0, pen: 0x2c3f78, dirt: [0x8f8aa2, 0xb3afc4],

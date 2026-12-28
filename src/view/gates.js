@@ -7,6 +7,9 @@ import { makeParapet } from './models.js';
 import { nextShip } from './ship.js';
 import { DROP } from './stage.js';
 import { NEXT, nextRoom } from './tavern.js';
+import { low as dungeonWall, crypt } from './dungeon.js';
+import { low as factoryWall, machinery } from './factory.js';
+import { makeHem, pieces } from './tabletop.js';
 
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const ball = (r, d = 1) => new THREE.IcosahedronGeometry(r, d);
@@ -21,6 +24,9 @@ const STYLES = {
   castle: { post: [0xb3afc4, 0xa29eb5], trim: 0xcfccdb, wood: [0x7a5638, 0x6b4a30], band: 0x4b4a5c, stone: true },
   tavern: { post: [0x54301f, 0x6b3f28], trim: 0x7a4426, wood: [0xa8683a, 0x96592f], band: 0x4a4957 },
   ship: { post: [0x4a2d22, 0x5d3a2a], trim: 0xe0a93c, wood: [0x9c6a40, 0x8a5a34], band: 0x3a3b47 },
+  dungeon: { post: [0x8580a0, 0x958fb0], trim: 0xaaa4c4, wood: [0x7a5236, 0x6b4530], band: 0x45434f, stone: true },
+  factory: { post: [0x7b8296, 0x8c93a6], trim: 0xe0a63e, wood: [0xc8703c, 0xb5622f], band: 0xe0a63e },
+  tabletop: { post: [0xb9bccb, 0xa9adbe], trim: 0xc8cbd8, wood: [0x9a7046, 0x87603b], band: 0x4a4957, stone: true },
   jungle: { post: [0x9a9c80, 0xa6a78a], trim: 0xbdbb9c, wood: [0x5f9c86, 0x4b8070], band: 0xe0a93c, stone: true, moss: true },
 };
 const TALL = 1.5;
@@ -114,6 +120,34 @@ function passage(long, out, own) {
   for (const x of [-1.05, 1.05]) { const r = rail(); r.position.set(x, 0, (long / 2 + 0.1) * out); group.add(r); own(...r.children.map((c) => c.geometry)); }
   return group;
 }
+// More of the same through the doorway: a passage and the chamber at the end of it.
+const ROOMS = {
+  dungeon: { wall: dungeonWall, piece: crypt }, factory: { wall: factoryWall, piece: machinery },
+  tabletop: { wall: (long) => () => { const g = new THREE.Group(); for (let i = 0; i < Math.round(long); i++) { const m = makeHem(); m.position.x = i - long / 2; g.add(m); } return g; }, piece: pieces },
+};
+function chamber(terrain, out, own) {
+  const { wall, piece } = ROOMS[terrain];
+  const [hall, wide, deep] = [3, 6, 6];
+  const group = new THREE.Group();
+  let n = 5;
+  const roll = () => (n = (n * 48271) % 2147483647) / 2147483647;
+  for (const [w, d, z, y] of [[2, hall + 0.4, hall / 2, -0.012], [wide, deep, hall + deep / 2, -0.014]]) {
+    const map = groundTexture(LOOKS[terrain], w, Math.round(d), roll, false);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map }));
+    floor.position.set(0, y, z * out);
+    floor.receiveShadow = true;
+    group.add(floor);
+    own(floor.geometry, floor.material, map);
+  }
+  const add = (make, x, z, turn = 0) => { const m = make(); m.position.set(x, 0, z * out); m.rotation.y = turn; group.add(m); };
+  for (const x of [-1.05, 1.05]) add(wall(hall, null), x, hall / 2 + 0.1, Math.PI / 2);
+  if (terrain !== 'tabletop') add(wall(wide, 0), 0, hall + 0.05);
+  add(wall(wide, null), 0, hall + deep);
+  for (const x of [-wide / 2, wide / 2]) add(wall(deep, null), x, hall + deep / 2, Math.PI / 2);
+  const none = { obstacleAt: () => null };
+  [['tree', -2, 1.4], ['crate', 1.9, 1.6], ['wall', 2, 4.4], ['wall', 1, 4.4], ['crate', -1.8, 4.2]].forEach(([type, x, z], id) => { const p = piece({ id, type, x: id, y: 0 }, none); add(p.make, x, hall + z, p.turn); });
+  return group;
+}
 const WALL = { wide: 2.6, long: 9, tower: 6 };       // from this tower to the next, in tiles
 const TRAIL = { meadow: 0xa8855a, winter: 0xb4c0d2, graveyard: 0x7d6a58, jungle: 0x8d8258 };
 const LONG = 24;
@@ -187,6 +221,7 @@ export class Gate {
     }
     if (terrain === 'ship') return nextShip(out, side, own);
     if (terrain === 'tavern') return passage(NEXT.hall, out, own);
+    if (ROOMS[terrain]) return chamber(terrain, out, own);
     const geo = new THREE.PlaneGeometry(1.35, LONG).rotateX(-Math.PI / 2);
     const mat = new THREE.MeshLambertMaterial({ map: trailMap(), color: TRAIL[terrain], transparent: true, depthWrite: false });
     const track = new THREE.Mesh(geo, mat);

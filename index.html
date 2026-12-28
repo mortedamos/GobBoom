@@ -30,7 +30,8 @@
   <div id="ouch"></div>
   <div id="banner"></div>
   <div id="chain" aria-live="off"></div>
-  <div id="prompt"><em></em><span></span><b id="clock"></b><button id="stay">Stay put <kbd>Space</kbd></button></div>
+  <ul id="rivals" hidden></ul>
+  <div id="prompt"><em></em><span></span><b id="clock"></b><i id="beat" hidden></i><button id="stay">Stay put <kbd>Space</kbd></button></div>
   <nav id="hotbar" aria-label="Explosives"></nav>
   <div id="pad" aria-label="Move">
     <button data-move="a" aria-label="Move up and left"><svg viewBox="0 0 24 24" style="rotate:-58deg"><path d="M12 3l8 9h-5v9H9v-9H4z"/></svg></button>
@@ -43,9 +44,10 @@
   <button id="full" class="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path class="out" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="in" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
   <div id="tip" role="status" hidden></div>
   <div id="options">
-    <button id="mute" aria-pressed="false">Sound on</button>
+    <button id="sound" aria-pressed="false">Sound on</button>
+    <button id="music" aria-pressed="false">Music on</button>
     <button id="buzz" aria-pressed="false" hidden>Vibration on</button>
-    <button id="calm" aria-pressed="false">Full shake</button>
+    <button id="shake" aria-pressed="false">Full shake</button>
     <button id="reset">Restart</button>
     <button id="menu">Main menu</button>
   </div>
@@ -59,44 +61,79 @@
   <div id="start" class="veil" hidden>
     <div class="card">
       <h2 class="logo">Gob-<i>Boom!</i></h2>
-      <p>Every explosive set off by another adds to the multiplier. Nothing moves until you do. Each turn, throw a bomb if you like, then move one tile. Big red tiles are hit this turn, small ones later.</p>
-      <ul class="bykeys">
-        <li><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> Move one tile, ending your turn</li>
-        <li><span><kbd>Space</kbd></span> Stay put, ending your turn</li>
-        <li><span>Mouse</span> Aim, click to throw before you move</li>
-        <li><span>Aim at a bomb</span> Knock it one tile on</li>
-        <li><span><kbd>1</kbd>–<kbd>6</kbd> or wheel</span> Switch explosive</li>
-        <li><span><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></span> Zoom in, out or reset. Ctrl + wheel works too</li>
-        <li><span><kbd>F</kbd></span> Special ability, if your goblin has one</li>
-      </ul>
-      <ul class="bytouch">
-        <li><span>Tap a bomb</span> See where it can go</li>
-        <li><span>Tap a tile</span> Throw it there, before you move. Hit another bomb to knock it one tile on</li>
-        <li><span>Arrows</span> Move one tile, ending your turn</li>
-        <li><span>Stay</span> Stay put, ending your turn</li>
-        <li><span>Drag</span> Look around, with no bomb picked</li>
-        <li><span>Pinch</span> Zoom in and out</li>
-      </ul>
-      <label id="terrain"><span>Terrain</span>
-        <select name="terrain" autocomplete="off">
-          <option value="">Random</option>
-          <option value="meadow">Meadow</option>
-          <option value="castle">Castle</option>
-          <option value="winter">Winter</option>
-          <option value="graveyard">Graveyard</option>
-          <option value="jungle">Jungle Temple</option>
-          <option value="tavern">Tavern</option>
-          <option value="ship">Pirate Ship</option>
-        </select>
-      </label>
-      <div class="row"><button class="main" data-play="clear">Clear ’Em Out<small>Beat every wave to win the round</small><em></em></button>
-        <button class="main" data-play="survival">Last Goblin Standing<small>Survive 20 turns a round</small><em></em></button>
-        <button class="main" data-play="rush">Boss Rush<small>Every goblin, one by one, then two by two…</small><em></em></button>
-        <button class="main" data-play="puzzle">Puzzle<small>Destroy everything with the bombs you’re given</small><em></em></button>
-        <button id="multi" class="main" hidden>Multiplayer</button>
+      <div data-menu="main">
+        <div class="row">
+          <button class="main" data-go="single">Single Player</button>
+          <button class="main" id="multi" hidden>Multiplayer</button>
+          <button class="main" id="quick">Quick Load<small></small></button>
+        </div>
+        <div class="row small"><button data-go="load">Load Game</button><button data-go="controls">Controls</button><button data-go="options">Options</button><button id="showcredits">Credits</button></div>
         <button id="startfull" class="full"><svg viewBox="0 0 24 24"><path class="out" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="in" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg><span>Full screen</span></button>
-        <button id="how" class="bytouch" aria-expanded="false">How to play</button></div>
-      <footer><small class="owner">© 2026 ArxNWorks</small><button id="showcredits">Credits</button><small class="build"></small></footer>
+        <footer><small class="owner">© 2026 ArxNWorks</small><small class="build"></small></footer>
+      </div>
+      <div data-menu="single" hidden>
+        <h3>Single Player</h3>
+        <div class="row">
+          <button class="main" data-play="clear">Clear ’Em Out<small>Beat every wave to win the round</small><em></em></button>
+          <button class="main" data-play="rush">Boss Rush<small>Every boss, one by one, then two by two…</small><em></em></button>
+          <button class="main" data-play="puzzle">Puzzle<small>Destroy everything with the bombs you’re given</small><em></em></button>
+          <button class="main" id="sandbox">Sandbox<small>Build your own level, play it and share it</small></button>
+        </div>
+        <button data-go="main" class="back">Back</button>
+      </div>
+      <div data-menu="load" hidden>
+        <h3>Load Game</h3>
+        <div id="saved"></div>
+        <button id="fromfile" class="back">Open a save or level file…</button>
+        <div id="found" hidden><p id="foundwhat"></p><p id="foundnote"></p><button id="playfound" class="main">Load and play</button></div>
+        <p id="loadsay" role="status"></p>
+        <button data-go="main" class="back">Back</button>
+      </div>
+      <div data-menu="controls" hidden>
+        <h3>Controls</h3>
+        <p>Every explosive set off by another adds to the multiplier. Nothing moves until you do. Each turn, throw a bomb if you like, then move one tile. Playing online, a new turn comes every 3 seconds. Big red tiles are hit this turn, small ones later.</p>
+      <ul class="bykeys">
+          <li><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> Move one tile, ending your turn</li>
+          <li><span><kbd>Space</kbd></span> Stay put, ending your turn</li>
+          <li><span>Mouse</span> Aim, click to throw before you move</li>
+          <li><span>Aim at a bomb</span> Knock it two tiles on, if there is room</li>
+          <li><span><kbd>1</kbd>–<kbd>6</kbd> or wheel</span> Switch explosive</li>
+          <li><span><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></span> Zoom in, out or reset. Ctrl + wheel works too</li>
+          <li><span><kbd>F</kbd></span> Special ability, if your goblin has one</li>
+        </ul>
+        <ul class="bytouch">
+          <li><span>Tap a bomb</span> See where it can go</li>
+          <li><span>Tap a tile</span> Throw it there, before you move. Hit another bomb to knock it two tiles on</li>
+          <li><span>Arrows</span> Move one tile, ending your turn</li>
+          <li><span>Stay</span> Stay put, ending your turn</li>
+          <li><span>Drag</span> Look around, with no bomb picked</li>
+          <li><span>Pinch</span> Zoom in and out</li>
+        </ul>
+        <button data-go="main" class="back">Back</button>
+      </div>
+      <div data-menu="options" hidden>
+        <h3>Options</h3>
+        <div class="fields">
+          <label class="switch"><span>Sound</span><input id="opt-sound" type="checkbox" role="switch"></label>
+          <label class="switch"><span>Music</span><input id="opt-music" type="checkbox" role="switch"></label>
+          <label class="switch"><span>Vibration</span><input id="opt-buzz" type="checkbox" role="switch"></label>
+          <label class="switch"><span>Full screen shake</span><input id="opt-shake" type="checkbox" role="switch"></label>
+        </div>
+        <button data-go="main" class="back">Back</button>
+      </div>
+    </div>
+  </div>
+  <div id="build" class="veil" hidden>
+    <div class="card" role="dialog" aria-labelledby="buildtitle">
+      <div class="top"><h2 id="buildtitle">Sandbox</h2>
+        <label><span>Name</span><input id="levelname" maxlength="30" autocomplete="off" spellcheck="false"></label>
+        <label><span>Terrain</span><select id="terrains"></select></label>
+        <span class="sizes"><span>Size</span><button data-size="w-" aria-label="Narrower">−</button><button data-size="w+" aria-label="Wider">+</button><span>×</span><button data-size="h-" aria-label="Shorter">−</button><button data-size="h+" aria-label="Longer">+</button></span>
+      </div>
+      <div class="board"><canvas id="plan" aria-label="Plan of the level"></canvas></div>
+      <div id="box"></div>
+      <p id="buildsay" role="status"></p>
+      <div class="row"><button id="playlevel" class="main">Play</button><button id="savelevel">Save to file</button><button id="openlevel">Open file…</button><button id="undo">Undo</button><button id="wipe">Clear</button><button id="leavebuild">Main menu</button></div>
     </div>
   </div>
   <div id="credits" class="veil" hidden>
@@ -118,9 +155,8 @@
     <div class="card" role="dialog" aria-labelledby="lobbytitle">
       <h2 id="lobbytitle">Multiplayer</h2>
       <div data-pane="list">
-        <div class="fields two">
+        <div class="fields">
           <label><span>Your name</span><input id="myname" maxlength="16" autocomplete="off" spellcheck="false"></label>
-          <label><span>Your goblin</span><select id="mygoblin" autocomplete="off"></select></label>
         </div>
         <h3>Games to join</h3>
         <div id="games"></div>
@@ -133,6 +169,7 @@
           <label><input type="radio" name="mode" value="coop" checked><span>Co-op</span></label>
           <label><input type="radio" name="mode" value="cooprush"><span>Co-op Boss Rush</span></label>
           <label><input type="radio" name="mode" value="versus"><span>Vs.</span></label>
+          <label><input type="radio" name="mode" value="puzzle"><span>Vs. Puzzle</span></label>
         </fieldset>
         <label class="switch"><span>Friendly fire</span><input id="friendly" type="checkbox" role="switch" aria-describedby="firenote"><small id="firenote"></small></label>
         <button class="main">Start<small>Opens the game for friends to join</small></button>
@@ -145,6 +182,7 @@
         <p id="roomabout"></p>
         <div id="crew"></div>
         <button id="ready" class="main"></button>
+        <button id="othergoblin" class="back">Change goblin</button>
       </div>
       <p id="lobbysay" role="status"></p>
       <button id="lobbyback">Back</button>
@@ -157,6 +195,15 @@
       <div id="goods"></div>
       <ul id="bar" class="drinks"></ul>
       <div class="row"><button id="next" class="main"></button></div>
+    </div>
+  </div>
+  <div id="keep" class="veil" hidden>
+    <div class="card" role="dialog" aria-labelledby="keepname">
+      <h2 id="keepname">Game saved!</h2>
+      <p id="keepwhat"></p>
+      <p>It’s kept in this browser. Save a copy to a file as well? You can open that on any device, from Load Game.</p>
+      <p id="keepsay" role="status"></p>
+      <div class="row"><button id="keepyes" class="main">Save to file</button><button id="keepno">No thanks</button></div>
     </div>
   </div>
   <div id="loot" class="veil" hidden>
@@ -185,7 +232,7 @@
       <h2>Kaput!</h2>
       <p id="why"></p>
       <div id="result"></div>
-      <div class="row"><button id="again" class="main">Fight again</button><button id="afresh" hidden>New puzzles</button><button id="quit">Main menu</button></div>
+      <div class="row"><button id="again" class="main">Fight again</button><button id="reload" hidden></button><button id="editlevel" hidden>Edit level</button><button id="afresh" hidden>New puzzles</button><button id="quit">Main menu</button></div>
     </div>
   </div>
   <script type="module" src="/src/main.js"></script>

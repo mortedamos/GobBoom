@@ -1,10 +1,15 @@
 // Draws a new battlefield each round, as { terrain, rows, huts, gate, entry }. Same letters as
-// meadow.js, plus ~ for river, = for a bridge over it and H under a hut.
-import { HUT_CHANCE, HUT_COUNTS, HUT_SIZES, RIVER_CHANCE, TERRAINS } from './tuning.js';
+// meadow.js, plus ~ for water, = for a bridge over it, H under a hut and a blank for no floor.
+import { DUNGEON, HUT_CHANCE, HUT_COUNTS, HUT_SIZES, RIVER_CHANCE, TERRAINS } from './tuning.js';
 
 // About 12 by 12 tiles of ground, but anything from square to long and narrow.
 const AREA = [128, 150];
 const SIDE = [9, 15];
+// The first rounds stay that size. After them the arenas grow, up to a point.
+const growth = (round = 1) => Math.min(0.6, Math.max(0, round - 3) * 0.075);
+const SHAPE_CHANCE = 0.5;            // of an arena that isn't a plain rectangle
+const PLAIN = ['ship', 'tabletop'];  // terrains that always are one
+const LAKE_CHANCE = 0.4;
 
 const WALLS = [['WWW', 'W..'], ['WWW'], ['WWWW'], ['WWW', 'W.W'], ['WW', 'W.', 'WK'], ['W..', '.W.', '..W']];
 const CRATES = [['.C.', 'CKC', '.C.'], ['CC', 'CK'], ['CC'], ['CKC']];
@@ -21,8 +26,22 @@ export const HULLS = [[9, 14], [9, 15], [10, 13], [10, 14], [10, 15], [11, 13], 
 const CANNONS = [['W.W'], ['W.W.W'], ['W..W']];
 const CARGO = [['CC', 'C.'], ['CC'], ['CKC'], ['.C', 'CC'], ['CCC'], ['CC', 'CK']];
 const MASTS = [['T']];
+// In the dungeon C is a sarcophagus or an old bookcase and T a pillar.
+const CRYPT = [['C.C'], ['C'], ['CC'], ['C.C', '...', 'C.C']];
+const PILLARS = [['T..T'], ['T.T', '...', 'T.T'], ['T'], ['T...T']];
+const RUBBLE = [['WWW', 'W..'], ['WWWW'], ['WW', 'W.'], ['W.WW'], ['WWW', '..W'], ['WWW', 'W.W']];
+// In the factory W is a riveted iron wall, T a boiler and C a crate of cogs. The arrows are conveyor belts.
+const BELTS = [['>>>>>'], ['>>>>>>'], ['>>>>'], ['>>>v', '...v', '...v'], ['>>>>>', '.....', '<<<<<']];
+const BOILERS = [['T'], ['T.T'], ['TT']];
+const COGS = [['CC'], ['CC', 'C.'], ['CKC'], ['C']];
+// On the tabletop W is a model castle wall, T a little tree and C a stack of counters. The digits are dice.
+const D20 = [['2']];
+const DICE = [['6'], ['6'], ['8'], ['4']];
 const TREES = [['T'], ['T'], ['T.', '.T'], ['TT']];
 
+// No water in or under these.
+const DRY = ['castle', 'tavern', 'ship', 'dungeon', 'factory', 'tabletop'];
+const NO_HUTS = ['tavern', 'dungeon', 'factory', 'tabletop'];
 // How many of each to put down.
 const PLENTY = {
   meadow: [[WALLS, 2], [CRATES, 2], [KEGS, 4], [TREES, 4]],
@@ -32,15 +51,21 @@ const PLENTY = {
   castle: [[WALLS, 6], [CRATES, 3], [KEGS, 4]],
   tavern: [[BARS, 1], [TABLES, 5], [KEGS, 5]],
   ship: [[CANNONS, 3], [MASTS, 3], [CARGO, 5], [KEGS, 4]],
+  dungeon: [[RUBBLE, 4], [PILLARS, 3], [CRYPT, 3], [KEGS, 4]],
+  factory: [[BELTS, 4], [WALLS, 1], [BOILERS, 2], [COGS, 3], [KEGS, 5]],
+  tabletop: [[D20, 1], [DICE, 3], [WALLS, 2], [CRATES, 2], [TREES, 3], [KEGS, 4]],
 };
 
-const turned = (s) => [...s[0]].map((_, x) => s.map((row) => row[x]).reverse().join(''));
+const ROUND = { '>': 'v', v: '<', '<': '^', '^': '>' };          // a belt turns with its piece
+const turned = (s) => [...s[0]].map((_, x) => s.map((row) => ROUND[row[x]] || row[x]).reverse().join(''));
 
-function size(random, last) {
+function size(random, last, round, odd) {
+  const more = growth(round);
+  const most = SIDE[1] + Math.round(more * 6);
   for (;;) {
-    const w = SIDE[0] + Math.floor(random() * (SIDE[1] - SIDE[0] + 1));
-    const area = AREA[0] + random() * (AREA[1] - AREA[0]);
-    const h = Math.min(SIDE[1], Math.max(SIDE[0], Math.round(area / w)));
+    const w = SIDE[0] + (odd ? 1 : 0) + Math.floor(random() * (most - SIDE[0] - (odd ? 1 : 0) + 1));
+    const area = (AREA[0] + random() * (AREA[1] - AREA[0])) * (1 + more) * (odd ? 1.18 : 1);
+    const h = Math.min(most, Math.max(SIDE[0], Math.round(area / w)));
     if (!last || Math.abs(w - last.rows[0].length) >= 2) return [w, h];
   }
 }
@@ -48,7 +73,7 @@ function size(random, last) {
 // Can every open tile be walked to from every other?
 function connected(field) {
   const open = [];
-  field.forEach((row, y) => row.forEach((c, x) => { if (c === '.' || c === 'G' || c === '=') open.push(`${x},${y}`); }));
+  field.forEach((row, y) => row.forEach((c, x) => { if ('.G=<>^v'.includes(c)) open.push(`${x},${y}`); }));
   const left = new Set(open);
   const edge = [open[0]];
   left.delete(open[0]);
@@ -86,6 +111,45 @@ function river(field, random) {
   return true;
 }
 
+// Takes corners, a side or the middle out of a rectangle: L, T, Z, U, O and plus shapes.
+function carve(field, random) {
+  const [w, h] = [field[0].length, field.length];
+  const between = (a, b) => a + Math.floor(random() * (b - a + 1));
+  const cut = (x, y, a, b) => { for (let j = y; j < y + b; j++) for (let i = x; i < x + a; i++) field[j][i] = ' '; };
+  const corner = (n, a, b) => cut(n % 2 ? w - a : 0, n > 1 ? h - b : 0, a, b);
+  const [a, b] = [between(3, Math.max(3, Math.min(6, w - 6))), between(3, Math.max(3, Math.min(6, h - 6)))];
+  const n = between(0, 3);
+  const small = () => between(2, 3);
+  const shapes = {
+    L: () => corner(n, a, b),
+    T: () => { const [i, j] = [Math.min(3, Math.floor((w - 5) / 2)), Math.min(b, 5)]; corner(n & 2, i, j); corner((n & 2) + 1, i, j); },
+    Z: () => { const [i, j] = [small(), small()]; corner(n & 1, i, j); corner(3 - (n & 1), i, j); },
+    U: () => { const deep = Math.min(5, Math.floor(h * 0.4)); cut(Math.floor(w / 2) - 1, n & 1 ? 0 : h - deep, 3, deep); },
+    O: () => { const [i, j] = [w > 12 ? 4 : w % 2 ? 3 : 2, h > 12 ? 4 : h % 2 ? 3 : 2]; cut(Math.floor((w - i) / 2), Math.floor((h - j) / 2), i, j); },
+    plus: () => { for (let i = 0; i < 4; i++) corner(i, 2, 2); },
+  };
+  const names = Object.keys(shapes);
+  shapes[names[Math.floor(random() * names.length)]]();
+}
+
+// A pond, clear of the edges, on its own or running into the river.
+function lake(field, random, keep) {
+  const [w, h] = [field[0].length, field.length];
+  for (let tries = 0; tries < 30; tries++) {
+    const [a, b] = [2 + Math.floor(random() * 3), 2 + Math.floor(random() * 2)];
+    const [x0, y0] = [2 + Math.floor(random() * (w - a - 3)), 2 + Math.floor(random() * (h - b - 3))];
+    const cells = [];
+    // Big ones lose a corner or two, so that they aren't square.
+    for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) if (a * b < 6 || !(i % (a - 1) === 0 && j % (b - 1) === 0) || random() < 0.4) cells.push([x0 + i, y0 + j]);
+    if (cells.some(([x, y]) => !'.~'.includes(field[y][x]) || keep.some(([i, j]) => Math.max(Math.abs(i - x), Math.abs(j - y)) < 3))) continue;
+    if (cells.some(([x, y]) => [-1, 0, 1].some((j) => [-1, 0, 1].some((i) => '= '.includes(field[y + j]?.[x + i] ?? ' '))))) continue;
+    const fresh = cells.filter(([x, y]) => field[y][x] === '.');
+    for (const [x, y] of fresh) field[y][x] = '~';
+    if (fresh.length && connected(field)) return;
+    for (const [x, y] of fresh) field[y][x] = '.';
+  }
+}
+
 // A place in a wall for a gate, clear of the corners and any river, as { side, at }.
 // The far walls are 'right' (along the top row) and 'left' (down the first
 // column), as the player sees them; near: the wall opposite that one.
@@ -93,9 +157,11 @@ export function opening(field, side, random, near = false) {
   const [w, h] = [field[0].length, field.length];
   const n = side === 'right' ? w : h;
   const edge = !near ? 0 : side === 'right' ? h - 1 : w - 1;
-  const dry = (i) => (side === 'right' ? field[edge][i] : field[i][edge]) !== '~';
+  // Water or no floor, there or a step in, won't do.
+  const step = near ? -1 : 1;
+  const dry = (i) => [edge, edge + step].every((e) => !'~ '.includes((side === 'right' ? field[e][i] : field[i][e]) ?? '.'));
   const spots = Array.from({ length: n }, (_, i) => i).filter((i) => i >= 2 && i <= n - 3 && [i - 1, i, i + 1].every(dry));
-  return { side, at: spots[Math.floor(random() * spots.length)] };
+  return { side, at: spots.length ? spots[Math.floor(random() * spots.length)] : -1 };
 }
 export const doorstep = ({ side, at }, edge) => (side === 'right' ? [at, edge] : [edge, at]);
 
@@ -103,10 +169,10 @@ export const doorstep = ({ side, at }, edge) => (side === 'right' ? [at, edge] :
 export function tour(wanted = null) {
   let left = [];
   let now = null;
-  return (random, last) => {
+  return (random, last, terrain, through, round) => {
     if (!left.length) left = TERRAINS.filter((t) => t !== now);
     now = wanted || left.splice(Math.floor(random() * left.length), 1)[0];
-    return makeField(random, last, now);
+    return makeField(random, last, now, null, round);
   };
 }
 
@@ -114,10 +180,12 @@ export function tour(wanted = null) {
 // wanted: the terrain to use, or nothing for a random one.
 // through: the side of the gate the goblin left the last area by, if it is
 // coming straight from there. It walks in on the opposite side.
-export function makeField(random = Math.random, last = null, wanted = null, through = null) {
-  let [w, h] = size(random, last);
+// round: later ones have bigger arenas.
+export function makeField(random = Math.random, last = null, wanted = null, through = null, round = 1) {
   const pick = (list) => list[Math.floor(random() * list.length)];
   const terrain = wanted || pick(TERRAINS);
+  const odd = !PLAIN.includes(terrain) && random() < SHAPE_CHANCE;
+  let [w, h] = size(random, last, round, odd);
   // Ships lie side by side, so the way off is over the same side as the way on.
   const beam = terrain === 'ship' && (through || (random() < 0.5 ? 'left' : 'right'));
   if (beam) {
@@ -125,13 +193,25 @@ export function makeField(random = Math.random, last = null, wanted = null, thro
     do { [w, h] = pick(HULLS); if (beam === 'right') [w, h] = [h, w]; } while (Math.abs(w - w0) + Math.abs(h - h0) < 2);
   }
   const field = Array.from({ length: h }, () => Array(w).fill('.'));
-  if (!['castle', 'tavern', 'ship'].includes(terrain) && random() < RIVER_CHANCE) while (!river(field, random));
+  if (odd) {
+    carve(field, random);
+    // Every side still needs somewhere for a gate.
+    if (['left', 'right'].some((side) => [false, true].some((near) => opening(field, side, () => 0, near).at < 0)) || !connected(field)) for (const row of field) row.fill('.');
+  }
+  const wild = !DRY.includes(terrain);
+  if (wild && !odd && random() < RIVER_CHANCE) while (!river(field, random));
   // The jungle's pyramid takes one far wall, and can't stand in a river.
   const upstream = field[0].includes('~') ? 'right' : field.some((row) => row[0] === '~') ? 'left' : null;
   const gate = opening(field, (terrain === 'jungle' && upstream) || beam || (random() < 0.5 ? 'left' : 'right'), random);
   const entry = through && opening(field, through, random, true);
-  const [gx, gy] = entry ? doorstep(entry, (through === 'right' ? h : w) - 1) : [Math.floor(w / 2), Math.floor(h / 2)];
+  let [gx, gy] = entry ? doorstep(entry, (through === 'right' ? h : w) - 1) : [Math.floor(w / 2), Math.floor(h / 2)];
   const [ox, oy] = doorstep(gate, 0);
+  // The middle may be a hole, or too close to one.
+  if (field[gy][gx] !== '.') {
+    const open = field.flatMap((row, y) => row.map((c, x) => [x, y, c])).filter(([x, y, c]) => c === '.' && Math.max(Math.abs(x - ox), Math.abs(y - oy)) > 3);
+    [[gx, gy]] = open.sort((p, q) => Math.hypot(p[0] - gx, p[1] - gy) - Math.hypot(q[0] - gx, q[1] - gy));
+  }
+  if (wild && random() < LAKE_CHANCE) for (let n = random() < 0.35 ? 2 : 1; n > 0; n--) lake(field, random, [[gx, gy], [ox, oy]]);
   field[gy][gx] = 'G';
   const byBridge = (x, y) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => field[y + dy]?.[x + dx] === '=');
 
@@ -155,9 +235,9 @@ export function makeField(random = Math.random, last = null, wanted = null, thro
       for (const [x, y] of cells) field[y][x] = '.';
     }
   };
-  // Huts first, while there is room for the big ones. Nobody builds a shed indoors.
+  // Huts first, while there is room for the big ones. Nobody builds a shed indoors, or on a table.
   const huts = [];
-  for (let n = terrain !== 'tavern' && random() < HUT_CHANCE ? pick(HUT_COUNTS) : 0; n > 0; n--) {
+  for (let n = !NO_HUTS.includes(terrain) && random() < HUT_CHANCE ? pick(HUT_COUNTS) : 0; n > 0; n--) {
     const [a, b] = pick(HUT_SIZES);
     const cells = stamp([Array(b).fill('H'.repeat(a))]);
     if (!cells) continue;
@@ -165,6 +245,19 @@ export function makeField(random = Math.random, last = null, wanted = null, thro
     const [x2, y2] = cells.at(-1);
     huts.push({ x, y, w: x2 - x + 1, h: y2 - y + 1 });
   }
-  for (const [shapes, n] of PLENTY[terrain]) for (let i = 0; i < n; i++) stamp(shapes);
-  return { terrain, rows: field.map((row) => row.join('')), huts, gate, entry };
+  // Bigger arenas need more to fill them.
+  const more = 1 + growth(round);
+  for (const [shapes, n] of PLENTY[terrain]) for (let i = 0; i < Math.round(n * more); i++) stamp(shapes);
+  const drawn = { terrain, rows: field.map((row) => row.join('')), huts, gate, entry };
+  if (terrain !== 'dungeon') return drawn;
+  // A dungeon comes with its traps already set, and sometimes a chest in plain sight.
+  const free = field.flatMap((row, y) => row.map((c, x) => [x, y, c])).filter(([x, y, c]) => c === '.' && [[gx, gy], [ox, oy]].every(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - y)) > 2));
+  const take = () => free.splice(Math.floor(random() * free.length), 1)[0];
+  drawn.traps = [];
+  for (let n = DUNGEON.traps[0] + Math.floor(random() * (DUNGEON.traps[1] - DUNGEON.traps[0] + 1)); n > 0 && free.length; n--) {
+    const [x, y] = take();
+    drawn.traps.push({ type: pick(['jaws', 'fire', 'ice', 'snare']), x, y });
+  }
+  if (free.length && random() < DUNGEON.hoard) { const [x, y] = take(); drawn.hoard = { x, y }; }
+  return drawn;
 }

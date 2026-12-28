@@ -36,11 +36,6 @@ export class Touch {
     }
     // Touching anywhere else puts the menu away, without also aiming or moving.
     document.body.addEventListener('pointerdown', (e) => { if (e.target === document.body) this.showMore(false); });
-    $('#how').addEventListener('click', (e) => {
-      const open = $('#start .card').classList.toggle('howto');
-      e.currentTarget.setAttribute('aria-expanded', open);
-      if (open) $('#start p').scrollIntoView({ block: 'start', behavior: 'smooth' });
-    });
     $('#more').addEventListener('click', (e) => { this.showMore(!document.body.classList.contains('more')); e.currentTarget.blur(); });
     $('#options').addEventListener('click', () => this.showMore(false));
   }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { makeField, tour } from '../src/data/fields.js';
-import { BOSSES, BOSS_HEALTH, HEX, MIRACLE } from '../src/data/bosses.js';
+import { BOSSES, BOSS_HEALTH, HEX, MIRACLE, MONSTERS } from '../src/data/bosses.js';
 import { GOBLINS, PLAYABLE } from '../src/data/goblins.js';
 import { THROWABLE } from '../src/data/tuning.js';
 import { hush, of, randomizer, settle, turn } from './play.js';
@@ -25,7 +25,7 @@ const boom = (w, x, y, type = 'gob') => { w.detonate({ id: 0, type, x, y, chain:
 const winArea = (w) => { w.foes.list = []; w.foes.queue = []; return turn(w); };
 
 test('every goblin but Gobb has a way of fighting', () => {
-  assert.deepEqual(Object.keys(BOSSES).sort(), [...PLAYABLE].sort());
+  assert.deepEqual(Object.keys(BOSSES).sort(), [...PLAYABLE, ...Object.keys(MONSTERS)].sort());
   assert.ok(BOSS_HEALTH(9) > BOSS_HEALTH(1));
 });
 
@@ -56,11 +56,9 @@ test('no boss comes back until you have met the others, and there are none in th
   const { w } = face('laurel', [8, 6]);
   w.random = randomizer(5).random;
   w.foes.mind.toCome = [];
-  const seven = Array.from({ length: 7 }, () => w.foes.mind.choose());
-  assert.equal(new Set(seven).size, 7);
+  const seven = Array.from({ length: 13 }, () => w.foes.mind.choose());
+  assert.equal(new Set(seven).size, 13);
   assert.ok(!seven.includes(w.who));
-  const s = new World(makeField, { mode: 'survival' });
-  assert.equal(s.foes.boss, undefined);
 });
 
 test('what a boss throws hurts you, and leaves a way out', () => {
@@ -126,7 +124,7 @@ test('her Fireworks are smaller than yours, and one step always gets you clear',
   assert.equal(w.blast('firework', 5, 4, null, e).length, 9);
   assert.equal(w.blast('firework', 5, 4).length, 25);
   let thrown = 0;
-  for (let s = 1; s < 40; s++) {
+  for (let s = 1; s < 60; s++) {
     const w = new World(makeField, { mode: 'clear', goblin: 'pilcrow', random: randomizer(s * 313).random });
     w.foes.list = []; w.foes.queue = []; w.foes.startBoss('laurel'); w.foes.settleIn(); w.drain();
     const at = w.foes.mind.target(w.foes.boss, 'firework');
@@ -216,7 +214,7 @@ test('a boss climbs out of the water, the worse for it', () => {
   assert.equal(e.health, health - 2);
 });
 
-test('Boss Rush: everyone once, then everyone again two at a time, on a new terrain each time', () => {
+test('Boss Rush: seven alone, then two at a time and so on, with nobody back before the rest have had a turn', () => {
   const { random } = randomizer(4242);
   const w = new World(tour(), { mode: 'rush', goblin: 'laurel', random });
   const fights = [];
@@ -228,6 +226,7 @@ test('Boss Rush: everyone once, then everyone again two at a time, on a new terr
     fights.push(w.foes.bosses.map((e) => e.who));
     assert.equal(w.foes.list.length, w.foes.bosses.length);
     w.drain();
+    w.chests = [];                // a dungeon's may hold a heart
     w.hearts = 3;
     assert.equal(of(winArea(w), 'roundWon').length, 1);
     assert.equal(w.phase, 'shop');
@@ -236,7 +235,7 @@ test('Boss Rush: everyone once, then everyone again two at a time, on a new terr
     settle(w);
   }
   assert.deepEqual(fights.map((f) => f.length), [1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3]);
-  for (const f of [fights.slice(0, 7), fights.slice(7, 11), fights.slice(11)]) assert.equal(new Set(f.flat()).size, 7);
+  assert.equal(new Set(fights.flat().slice(0, 13)).size, 13);
   for (const f of fights) assert.ok(new Set(f).size === f.length && !f.includes('laurel'));
 });
 
@@ -250,4 +249,159 @@ test('two bosses at once still leave a way out of what they announce', () => {
     for (let i = 0; i < 20 && w.phase === 'play'; i++) { w.hearts = 6; turn(w); if (w.myTurn) { looked++; if (!w.foes.escape()) trapped++; } }
   }
   assert.ok(looked > 200 && trapped < looked * 0.02, `${trapped} of ${looked}`);
+});
+
+// ---- monsters ----
+const armed = (w, x, y, fuse = 2, type = 'gob') => { const b = { id: w.nextId++, type, x, y, state: 'armed', timer: Infinity, fuse, chain: null, own: true, by: w.me }; w.bombs.push(b); return b; };
+
+test('Giltmaw swallows a lit bomb, which goes off inside it and hurts three times over', () => {
+  const { w, e } = face('giltmaw', [6, 5]);
+  Object.assign(e, { full: 0, reload: 9, trick: 9 });
+  armed(w, 7, 5, 3);
+  turn(w);
+  assert.ok(e.belly && !w.bombs.length);
+  assert.ok(w.foes.threats()[0].tiles.some((t) => t.x === 6 && t.y === 5), 'and you are warned');
+  const { health } = e;
+  turn(w);
+  assert.equal(e.health, health - 3);
+  assert.equal(e.belly, null);
+});
+
+test('stunned with a bomb inside, Giltmaw still gives a warning before it bursts', () => {
+  const { w, e } = face('giltmaw', [6, 5]);
+  Object.assign(e, { full: 0, reload: 9, trick: 9, health: 20, most: 20 });
+  armed(w, 7, 5, 3);
+  turn(w);
+  w.foes.dazzle(6, 5, 2);
+  let shown = false;
+  for (let i = 0; i < 6 && e.belly; i++) { shown = e.state === 'windup' && w.foes.threats().length > 0; turn(w); }
+  assert.ok(shown && !e.belly);
+});
+
+test('Giltmaw poses among chests that are not there, and finding it hurts double', () => {
+  const { w, e } = face('giltmaw', [6, 5]);
+  Object.assign(e, { health: 20, most: 20 });
+  assert.ok(w.foes.mind.pose(e));
+  assert.ok(e.posing && e.decoys.length);
+  const [d] = e.decoys;
+  boom(w, d.x, d.y);
+  assert.ok(!e.decoys.includes(d));
+  const { health } = e;
+  if (e.posing) { w.detonate({ id: 0, type: 'gob', x: e.x, y: e.y, chain: null }); assert.equal(e.health, health - 2); }
+  assert.equal(e.posing, 0);
+  assert.equal(e.decoys.length, 0);
+});
+
+test('the Dragon cannot be touched in the air, comes down where it showed, and does not mind fire', () => {
+  const { w, e } = face('dragon', [6, 5]);
+  Object.assign(w.goblin, { x: 3, y: 3, fromX: 3, fromY: 3 });
+  assert.ok(w.foes.mind.soar(e));
+  const { health } = e;
+  boom(w, e.x, e.y, 'barrel');
+  assert.equal(e.health, health);
+  const at = [e.x, e.y];
+  w.hearts = 6;
+  Object.assign(w.goblin, { x: 3, y: 3, fromX: 3, fromY: 3, mode: 'idle' });
+  turn(w);
+  assert.ok(!e.aloft);
+  assert.deepEqual([e.x, e.y], at);
+  w.foes.blasted(e.x, e.y, 1, { type: 'fire' }, w.newChain(), true);
+  assert.equal(e.health, health);
+});
+
+test('the Dragon fills four tiles, has over twice the health, and is hurt once by each blast', () => {
+  const { w, e } = face('dragon', [5, 4]);
+  assert.equal(e.most, Math.round(2.25 * BOSS_HEALTH(w.round, BOSSES.dragon.tough)));
+  for (const [x, y] of [[5, 4], [6, 4], [5, 5], [6, 5]]) {
+    assert.equal(w.foes.at(x, y), e);
+    assert.ok(!w.canEnter(x, y) && !w.canLand('gob', x, y));
+  }
+  assert.ok(w.canEnter(7, 5) && !w.foes.at(4, 4));
+  const { health } = e;
+  boom(w, 6, 6, 'barrel');
+  assert.equal(e.health, health - 3);
+  boom(w, 7, 5);
+  assert.equal(e.health, health - 4);
+});
+
+test('the Dragon always has room: fewer things about, and never on top of any of them', () => {
+  let before = 0, after = 0, moved = 0;
+  for (let s = 1; s < 60; s++) {
+    const w = new World(makeField, { mode: 'clear', goblin: 'laurel', random: randomizer(s * 431).random });
+    w.foes.list = []; w.foes.queue = [];
+    before += w.obstacles.size;
+    w.foes.startBoss('dragon'); w.foes.settleIn(); w.drain();
+    after += w.obstacles.size;
+    const e = w.foes.boss;
+    const at = `${e.x},${e.y}`;
+    let here = false;
+    for (let i = 0; i < 12 && w.phase === 'play' && w.foes.boss; i++) {
+      if (!e.aloft) for (const [x, y] of w.foes.cells(e)) assert.ok(w.inBounds(x, y) && !w.wet(x, y) && !w.obstacleAt(x, y) && !w.someoneAt(x, y), `${w.terrain} ${s} turn ${i}`);
+      w.hearts = 6;
+      turn(w);
+      if (`${e.x},${e.y}` !== at) here = true;
+      if (w.myTurn) assert.ok(w.foes.escape(), `${w.terrain} ${s} turn ${i}`);
+    }
+    moved += here;
+  }
+  assert.ok(after < before * 0.5, `${before} to ${after}`);
+  assert.ok(moved > 50, `${moved} of 59 got about`);
+});
+
+test('puffcaps set each other off, and only hurt the Mycomancer when it is your doing', () => {
+  const { w, e } = face('mycomancer', [6, 5]);
+  Object.assign(e, { health: 20, most: 20, reload: 99, trick: 99 });
+  const cap = (x, y) => w.bombs.push({ id: w.nextId++, type: 'shroom', x, y, state: 'armed', timer: Infinity, fuse: 3, chain: null, foe: e });
+  cap(5, 5); cap(4, 5);
+  w.detonate(w.bombs[1]);
+  settle(w);
+  assert.equal(w.bombs.length, 0);
+  assert.equal(e.health, 20);
+  cap(e.x - 1, e.y); cap(e.x - 2, e.y);
+  w.detonate({ id: 0, type: 'gob', x: e.x - 3, y: e.y, chain: null, own: true, by: w.me });
+  settle(w);
+  assert.equal(e.health, 19);
+});
+
+test('the Bombard rolls at you, and is wide open once it has crashed', () => {
+  const { w, e } = face('bombard', [6, 0]);
+  Object.assign(e, { health: 20, most: 20, reload: 99, trick: 99 });
+  w.place('obstacle', 'wall', 2, 0);
+  Object.assign(w.goblin, { x: 3, y: 0, fromX: 3, fromY: 0 });
+  assert.ok(w.foes.mind.rollOut(e));
+  Object.assign(w.goblin, { x: 4, y: 3, fromX: 4, fromY: 3 });
+  turn(w);
+  assert.deepEqual([e.x, e.state], [3, 'stunned']);
+  boom(w, 3, 0);
+  assert.equal(e.health, 18);
+});
+
+test('the Awakened Oak mends beside a tree, and burns twice as fast', () => {
+  const { w, e } = face('oak', [6, 5]);
+  Object.assign(e, { health: 10, most: 20, reload: 99, trick: 99 });
+  w.place('obstacle', 'tree', 7, 5);
+  for (let i = 0; i < 3; i++) w.foes.mind.drinkSap(e);
+  assert.equal(e.health, 11);
+  w.foes.blasted(6, 5, 1, { type: 'fire' }, w.newChain(), true);
+  assert.equal(e.health, 9);
+  assert.ok(w.foes.mind.grow(e));
+  assert.ok([...w.obstacles.values()].some((o) => o.grown));
+});
+
+test('the Ogre throws your bomb back, and leaves you a way out', () => {
+  let thrown = 0;
+  for (let s = 1; s < 30; s++) {
+    const w = new World(makeField, { mode: 'clear', goblin: 'laurel', random: randomizer(s * 577).random });
+    w.foes.list = []; w.foes.queue = []; w.foes.startBoss('ogre'); w.foes.settleIn(); w.drain();
+    const e = w.foes.boss;
+    const spot = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => [e.x + i, e.y + j]).find((c) => w.isEmpty(...c));
+    if (!spot) continue;
+    e.full = 0;
+    const b = armed(w, ...spot, 3);
+    const n = of(turn(w), 'bossKnack').filter((k) => k.kind === 'hurl').length;
+    if (!n || b.foe !== e) continue;           // or it may have thrown a keg
+    thrown++;
+    if (w.myTurn) assert.ok(w.foes.escape(), `field ${s}`);
+  }
+  assert.ok(thrown > 3, `${thrown} thrown`);
 });

@@ -26,21 +26,23 @@ test('the tiles marked for a throw are exactly where it lands', () => {
   assert.ok(lines.length && lines.every((t) => t.x === 2 || t.y === 1));
 });
 
-test('fields come in many shapes, about as big as 12 by 12, with every tile reachable', () => {
+test('fields come in many shapes and sizes, odd ones too, with every tile reachable', () => {
   const { random } = randomizer(11);
-  const seenTerrain = new Set(); let rivers = 0;
+  const seenTerrain = new Set(); let rivers = 0, odd = 0, lakes = 0;
   const shapes = new Set();
   let last = null; let kegs = 0;
   for (let i = 0; i < 400; i++) {
     const field = makeField(random, last); const f = field.rows;
     const [w, h] = [f[0].length, f.length];
     assert.ok(f.every((row) => row.length === w));
-    assert.ok(w >= 9 && w <= 15 && h >= 9 && h <= 15 && w * h >= 120 && w * h <= 156, `${w}x${h}`);
+    assert.ok(w >= 9 && w <= 18 && h >= 9 && h <= 18, `${w}x${h}`);
+    const floor = f.join('').replaceAll(' ', '').length;
+    assert.ok(floor >= 110 && floor <= 175, `${floor} tiles`);
+    if (floor < w * h) { odd++; assert.notEqual(field.terrain, 'ship'); }
     seenTerrain.add(field.terrain);
     if (f.join('').includes('~')) {
-      rivers++;
-      assert.ok(!['castle', 'tavern', 'ship'].includes(field.terrain));
-      assert.equal(f.join('').split('=').length, 3);
+      assert.ok(!['castle', 'tavern', 'ship', 'dungeon', 'factory', 'tabletop'].includes(field.terrain), field.terrain);
+      if (f.join('').includes('=')) { rivers++; assert.equal(f.join('').split('=').length, 3); } else lakes++;
     }
     if (last) assert.ok(w !== last.rows[0].length || h !== last.rows.length, 'same shape twice running');
     const text = f.join('');
@@ -57,13 +59,13 @@ test('fields come in many shapes, about as big as 12 by 12, with every tile reac
         if (!seen.has(k) && world.canEnter(a + dx, b + dy)) { seen.add(k); edge.push([a + dx, b + dy]); }
       }
     }
-    assert.equal(seen.size, text.replace(field.terrain === 'winter' ? /[^.G=~]/g : /[^.G=]/g, '').length);
+    assert.equal(seen.size, text.replace(field.terrain === 'winter' ? /[^.G=~]/g : /[^.G=<>^v]/g, '').length);
     shapes.add(`${w}x${h}`);
     last = field;
   }
   assert.ok(shapes.size > 10);
   assert.equal(seenTerrain.size, TERRAINS.length);
-  assert.ok(rivers > 80 && rivers < 190, `${rivers} rivers`);
+  assert.ok(rivers > 30 && lakes > 30 && odd > 100, `${rivers} rivers, ${lakes} lakes, ${odd} odd`);
   assert.ok(kegs / 400 >= 5, `${kegs / 400} kegs a field`);
 });
 
@@ -152,9 +154,9 @@ test('nothing can be thrown over an obstacle, but kegs are no bar', () => {
   assert.ok(!hut.landings('gob').some((t) => t.y === 0 && t.x > 0));
 });
 
-test('a bomb thrown at another takes its place and knocks it one tile on', () => {
+test('a bomb thrown at another takes its place and knocks it two tiles on', () => {
   const at = (w, type) => w.bombs.filter((b) => b.type === type).map((b) => [b.x, b.y]);
-  for (const [x, y, to] of [[4, 2, [5, 2]], [4, 4, [5, 5]], [2, 4, [2, 5]], [0, 0, null], [1, 2, [0, 2]]]) {
+  for (const [x, y, to] of [[4, 2, [6, 2]], [4, 4, [6, 6]], [2, 4, [2, 6]], [0, 0, null], [1, 2, [0, 2]]]) {
     const w = hush(new World(Array.from({ length: 7 }, (_, j) => [...'.......'].map((c, i) => (i === 2 && j === 2 ? 'G' : i === x && j === y ? 'K' : c)).join(''))));
     const [keg] = w.bombs;
     if (!to) { assert.equal(w.nudgeOf('gob', x, y), null, 'off the edge'); continue; }
@@ -168,6 +170,17 @@ test('a bomb thrown at another takes its place and knocks it one tile on', () =>
   assert.deepEqual(w.nudgeOf('gob', 3, 1).dir, [1, 0]);
   const v = hush(new World(['G......', '..K....', '.......']));
   assert.deepEqual(v.nudgeOf('gob', 2, 1).dir, [1, 1]);
+});
+
+test('a bomb is knocked one tile if there is no room for two, and stops at water and traps', () => {
+  const push = (row) => { const w = hush(new World([row, '.......'])); return w.nudgeOf('gob', 2, 0); };
+  for (const [row, x, sinks] of [['G.K....', 4], ['G.K.W..', 3], ['G.K.K..', 3], ['G.K.~..', 4, true], ['G.K~...', 3, true]]) {
+    const p = push(row);
+    assert.deepEqual([p.x, p.y, p.sinks], [x, 0, sinks], row);
+  }
+  const w = hush(new World(['G.K....', '.......']));
+  w.traps.push({ id: 98, type: 'jaws', x: 3, y: 0, fromX: 3, fromY: 0 });
+  assert.equal(w.nudgeOf('gob', 2, 0).x, 3);
 });
 
 test('a bomb is only knocked on if the next tile is free', () => {
@@ -187,9 +200,9 @@ test('a knocked bomb keeps its fuse and its owner, and goes off where it stops',
   toss(w, 'barrel', 2, 0);
   settle(w);
   const b = w.bombs.find((o) => o.id === 99);
-  assert.deepEqual([b.x, b.fuse, !!b.foe, b.by], [3, 1, true, undefined]);
+  assert.deepEqual([b.x, b.fuse, !!b.foe, b.by], [4, 1, true, undefined]);
   const booms = of(turn(w), 'explode');
-  assert.deepEqual(booms.map((o) => [o.bomb.type, o.bomb.x]), [['gob', 3], ['barrel', 2]]);
+  assert.deepEqual(booms.map((o) => [o.bomb.type, o.bomb.x]), [['gob', 4]]);
 });
 
 test('bombs knocked into water sink, and those knocked onto a trap set it off', () => {
@@ -211,16 +224,18 @@ test('bombs knocked into water sink, and those knocked onto a trap set it off', 
 test('strong blasts pass through what they break; weak ones crack it and stop', () => {
   const w = new World(['GTd....']);               // rocket power 2, tree 2
   let e = [];
-  toss(w, 'rocket', 5, 0); e = w.drain();
+  toss(w, 'rocket', 5, 0);
+  assert.equal(of(w.drain(), 'explode').length, 0, 'not before the end of the turn');
+  e = turn(w);
   assert.equal(of(e, 'obstacleBroken').length, 1);
   assert.equal(of(e, 'targetDown').length, 1);
   const v = new World(['GWd....']);               // wall 3
-  toss(v, 'rocket', 5, 0); e = v.drain();
+  toss(v, 'rocket', 5, 0); e = turn(v);
   assert.equal(of(e, 'obstacleCracked').length, 1);
   assert.equal(of(e, 'targetDown').length, 0);
   assert.equal(v.obstacleAt(1, 0).toughness, 1);
   turns(v, 4); toss(v, 'rocket', 5, 0);
-  assert.equal(of(v.drain(), 'targetDown').length, 1);
+  assert.equal(of(turn(v), 'targetDown').length, 1);
 });
 
 test('barrels wait for ever until something sets them off', () => {
@@ -240,7 +255,7 @@ test('a chain counts every blast and multiplies the whole pot at the end', () =>
   // kegs are 2 apart, so put barrels between them to carry the chain
   toss(w, 'barrel', 5, 1); turn(w);
   toss(w, 'rocket', 9, 1);
-  const e = settle(w);
+  const e = turn(w);
   const booms = of(e, 'explode');
   const [end] = of(e, 'chainEnd');
   assert.equal(of(e, 'chainEnd').length, 1);
@@ -282,7 +297,7 @@ test('an explosive hit twice counts once, and separate chains stay separate', ()
 test('bombs due on the same turn join one chain if they can reach each other', () => {
   const w = new World(['G........', '.........']);
   w.throws = 2; w.ammo.gob = 2;
-  toss(w, 'gob', 4, 0); settle(w); toss(w, 'gob', 5, 0);
+  toss(w, 'gob', 2, 0); settle(w); toss(w, 'gob', 3, 0);
   const e = turns(w, 2);
   assert.equal(of(e, 'chainEnd').length, 1);
   assert.equal(of(e, 'chainEnd')[0].count, 2);
@@ -303,7 +318,7 @@ test('your own blast flings you up to two tiles, once per chain', () => {
 
 test('things grow back, but never on top of the goblin', () => {
   const w = new World(['Gd..']);
-  toss(w, 'rocket', 3, 0); w.drain();
+  toss(w, 'rocket', 3, 0); turn(w); w.drain();
   turn(w, [1, 0]); turns(w, 6);
   assert.equal(w.targets.length, 0);
   turn(w, [1, 0]);
@@ -311,7 +326,7 @@ test('things grow back, but never on top of the goblin', () => {
 });
 
 test('each explosive comes back after its own number of turns', () => {
-  for (const mode of ['practice', 'survival']) {
+  for (const mode of ['practice', 'clear']) {
     for (const [id, every] of [['gob', 2], ['cross', 4], ['barrel', 3], ['firework', 6]]) {
       const w = new World(['G.........', ...Array(11).fill('..........')], { mode });
       hush(w);

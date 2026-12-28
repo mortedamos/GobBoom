@@ -1,11 +1,10 @@
-import { DRINKS, EXPLOSIVES, HEARTS, PARTY, THROWABLE, VERSUS } from '../data/tuning.js';
+import { DRINKS, DUEL, EXPLOSIVES, HEARTS, PARTY, THROWABLE, VERSUS } from '../data/tuning.js';
 import { POWERS, SPELL_WAIT } from '../data/goblins.js';
 import { WORDS, nickname } from './words.js';
 
 const $ = (sel) => document.querySelector(sel);
 const PRAISE = [[25, 'GOBLIN APOCALYPSE!'], [18, 'UTTER MAYHEM!'], [12, 'KA-KA-KABOOM!'], [8, 'CATASTROPHIC!'], [5, 'GOB-SPLOSION!'], [3, 'Nice boom!']];
 export const MODES = {
-  survival: { name: 'Last Goblin Standing', best: 'gobboom.turns.survival' },
   clear: { name: 'Clear \u2019Em Out', best: 'gobboom.turns.clear' },
   rush: { name: 'Boss Rush', best: 'gobboom.turns.rush' },
   puzzle: { name: 'Puzzle', best: 'gobboom.turns.puzzle' },
@@ -23,7 +22,6 @@ POWER_ART.teleport = '<svg viewBox="0 0 48 48"><g fill="none" stroke-linecap="ro
 POWER_ART.mystery = '<svg viewBox="0 0 48 48"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="#2a1b2e" stroke-width="12" d="M15 16c0-13 19-12 19 0 0 8-10 7-10 15M24 41v.1"/><path stroke="#c9a6ff" stroke-width="6.5" d="M15 16c0-13 19-12 19 0 0 8-10 7-10 15M24 41v.1"/></g></svg>';
 // Until the wait is over, nobody knows which spell comes next.
 const MYSTERY = { name: 'Next spell', blurb: 'A surprise', tint: 0xc9a6ff };
-const HURRY = 7;      // seconds left when an idle player is warned
 
 export class Hud {
   constructor(stage, icons, onPick) {
@@ -79,7 +77,8 @@ export class Hud {
     $('#gold b').textContent = world.gold;
     if (world.fight) this.updateRound(world);
     if (world.puzzle) {
-      $('#round b').textContent = `Puzzle ${world.round}`;
+      const { duel } = this;
+      $('#round b').textContent = duel ? `Room ${Math.min(world.round, DUEL.rooms)} of ${DUEL.rooms} \u00b7 ${duel.toGo} more hit${duel.toGo > 1 ? '' : 's'} a rival` : `Puzzle ${world.round}`;
       $('#round span').textContent = world.phase !== 'play' ? 'Solved!' : `${world.obstacles.size} to destroy`;
       $('#round').classList.remove('hurry');
     }
@@ -113,8 +112,7 @@ export class Hud {
     const { held, chilled, dazed, sheep } = world.goblin;
     const pick = touch.on && world.throws && armed && !chilled && !sheep;      // touch: first a bomb, then a tile
     const aiming = world.selected === 'power' && !world.charging && (!touch.on || touch.holding);
-    const idle = world.versus && this.clock > 0 && this.clock <= HURRY && !world.local.acted;
-    const prompt = this.offline || !world.myTurn ? this.holdUp(world) : idle ? `Hurry! Move, throw or stay put, or lose ${VERSUS.idle} hearts` : aiming ? (world.powerTargets().length ? world.power.ask : world.power.none) : pick && touch.holding ? 'Tap a marked tile to throw' : pick ? `Pick a bomb, or ${held ? 'stay put' : step}`
+    const prompt = this.offline || !world.myTurn ? this.holdUp(world) : aiming ? (world.powerTargets().length ? world.power.ask : world.power.none) : pick && touch.holding ? 'Tap a marked tile to throw' : pick ? `Pick a bomb, or ${held ? 'stay put' : step}`
       : held ? `Snared! ${world.throws ? 'Throw if you like, then stay' : 'Stay'} put this turn`
       : sheep ? `Baa! Sheep can\u2019t throw: ${step}, or stay put` : chilled ? `${dazed ? 'Glitter in your eyes' : 'Frozen hands'}! No throwing: ${step}, or stay put` : world.throws && !armed ? `Nothing ready to throw: ${step}, or stay put`
       : world.puzzle && world.round === 1 && world.unlocked.every((id) => world.ammo[id] === world.capacity(id)) ? 'Destroy everything, but stay out of your own blasts'
@@ -129,6 +127,11 @@ export class Hud {
       this.ticked = this.clock;
       $('#clock').textContent = this.clock ? `${this.clock}` : '';
     }
+    // Playing together: how long until the next beat.
+    const beat = world.coop && !world.over && world.phase === 'play' && !world.waiting ? Math.max(0, Math.min(1, this.beat)) : null;
+    const bar = $('#beat');
+    if (bar.hidden !== (beat === null)) bar.hidden = beat === null;
+    if (beat !== null) bar.style.setProperty('--left', beat);
     if (prompt !== this.prompt) {
       this.prompt = prompt;
       if (prompt) $('#prompt span').textContent = prompt;
@@ -142,13 +145,11 @@ export class Hud {
   holdUp(world) {
     if (!world.coop || world.over || world.phase !== 'play') return '';
     const { local } = world;
-    const names = (list) => new Intl.ListFormat('en', { type: 'conjunction' }).format(list.map((p) => p.name));
     if (this.offline) return 'Lost the connection. Getting back in…';
     if (world.waiting) return world.mine ? '' : `${world.asked.name} is making up their mind`;
     if (local.down && world.versus) return 'Knocked out! You\u2019re back in the next round';
     if (local.down) return 'Knocked out! You\u2019ll be back up once this wave is over';
-    const others = world.living.filter((p) => !p.done && p !== local);
-    return local.done && world.stage === 'plan' && others.length ? `Waiting for ${names(others)}` : '';
+    return local.done && world.stage === 'plan' ? 'Done! Next turn in a moment' : '';
   }
 
   updatePower(world, touch) {
@@ -216,7 +217,9 @@ export class Hud {
   setMode(mode, coop = false) {
     $('#reset').hidden = coop;
     this.offline = false;
-    this.clock = 0;          // seconds left to make a move, once others are waiting
+    this.clock = 0;          // seconds left to answer or shop, once others are waiting
+    this.beat = 1;           // of the time to the next beat, how much is left
+    this.setDuel(null);
     $('#tally').hidden = mode === 'versus';
     this.lastLoot = this.lastOffer = undefined;
     document.body.dataset.mode = ['practice', 'puzzle'].includes(mode) ? mode : 'fight';
@@ -226,6 +229,33 @@ export class Hud {
     this.shown = 0;
     this.chain.className = '';
     $('#over').hidden = true;
+  }
+
+  // Vs. Puzzle: how the rivals are getting on, or nothing.
+  setDuel(duel) { this.duel = duel; this.seen = null; $('#rivals').hidden = !duel; if (duel) { $('#reset').hidden = false; $('#reset').textContent = 'Restart room'; } }
+  updateDuel() {
+    const { rivals } = this.duel;
+    const now = JSON.stringify(rivals.map((p) => [p.seat, p.room, p.left, p.map]));
+    if (now === this.seen) return;
+    this.seen = now;
+    $('#rivals').innerHTML = rivals.map((p) => {
+      const rows = p.map.split('/');
+      const [w, h] = [rows[0].length || 1, rows.length];
+      const marks = rows.flatMap((r, y) => [...r].map((c, x) => (c === '.' ? '' : `<${c === '#' ? 'rect' : 'circle'} ${c === '#' ? `x="${x + 0.08}" y="${y + 0.08}" width=".84" height=".84" rx=".15" fill="#b98f5e"` : `cx="${x + 0.5}" cy="${y + 0.5}" r=".42" fill="${c === 'G' ? '#8dee4f' : '#ff4256'}"`}/>`))).join('');
+      return `<li><b>${safe(p.name)}</b><small>Room ${p.room} \u00b7 ${p.left} left</small><svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><rect width="${w}" height="${h}" fill="#67536d"/>${marks}</svg></li>`;
+    }).join('');
+  }
+  duelOver(duel) {
+    const won = duel.over === duel.me;
+    $('#wept').src = `${import.meta.env.BASE_URL}art/down_${duel.me.goblin}.png`;
+    $('#wept').hidden = won;
+    $('#over h2').textContent = won ? 'You win!' : `${duel.over.name} wins!`;
+    $('#over').classList.toggle('happy', won);
+    $('#why').textContent = duel.players.filter((p) => !p.gone).length < 2 ? 'Everyone else has left' : '';
+    $('#result').innerHTML = `<table><thead><tr><th>Vs. Puzzle</th><th>Room</th><th>Left</th></tr></thead><tbody>${[...duel.players].sort((a, b) => (b === duel.over) - (a === duel.over) || b.room - a.room || a.left - b.left).map((p) => `<tr class="${p === duel.me ? 'mine' : ''}"><td>${safe(p.name)}</td><td>${p === duel.over ? 'Finished' : p.room}</td><td>${p === duel.over ? 0 : p.left}</td></tr>`).join('')}</tbody></table>`;
+    for (const id of ['#again', '#afresh', '#reload', '#editlevel']) $(id).hidden = true;
+    $('#over').hidden = false;
+    $('#quit').focus();
   }
 
   announce(text) {
@@ -252,18 +282,20 @@ export class Hud {
       return;
     }
     const f = world.foes;
+    if (world.sandbox) {
+      $('#round b').textContent = world.source().name;
+      $('#round span').textContent = f.arrivals ? `${f.list.length} left` : 'Free play';
+    }
     const { bosses } = f;
     let status;
     if (world.late || world.phase === 'shop') status = world.mode === 'rush' ? 'Fight won!' : 'Round won!';
     else if (world.phase === 'ending' || world.phase === 'leaving') status = 'Wave cleared!';
-    else if (bosses.length) status = bosses.length > 1 ? `${bosses.length} goblins` : WORDS[bosses[0].who].name;
-    else if (world.mode === 'survival') {
-      status = f.turnsLeft === 1 ? 'Last turn' : `${f.turnsLeft} turns left`;
-    } else {
+    else if (bosses.length) status = bosses.length > 1 ? `${bosses.length} bosses` : WORDS[bosses[0].who].name;
+    else {
       const left = f.list.length + f.queue.length;
       status = left ? `Wave ${f.waveInRound} of ${f.wavesThisRound} \u00b7 ${left} left` : 'Get ready';
     }
-    $('#round b').textContent = world.mode === 'rush' ? `Boss Rush \u00b7 Fight ${world.round}` : `Round ${world.round}${bosses.length ? ' \u00b7 Boss' : ''}`;
+    if (!world.sandbox) $('#round b').textContent = world.mode === 'rush' ? `Boss Rush \u00b7 Fight ${world.round}` : `Round ${world.round}${bosses.length ? ' \u00b7 Boss' : ''}`;
     const bars = $('#bars');
     const here = bosses.map((e) => e.who).join();
     if (bars.dataset.here !== here) {
@@ -272,8 +304,8 @@ export class Hud {
       bars.innerHTML = bosses.map((e) => `<li>${bosses.length > 1 ? `<small>${nickname(e.who)}</small>` : ''}<i></i></li>`).join('');
     }
     bosses.forEach((e, i) => bars.children[i].lastChild.style.setProperty('--left', Math.max(0, e.health / e.most)));
-    $('#round span').textContent = status;
-    $('#round').classList.toggle('hurry', world.mode === 'survival' && world.phase === 'play' && f.turnsLeft <= 3);
+    if (!world.sandbox) $('#round span').textContent = status;
+    $('#round').classList.remove('hurry');
     this.updateDrinks(world);
   }
   updateDrinks(world) {
@@ -410,22 +442,27 @@ export class Hud {
 
   gameOver(world, bestChain) {
     // Scores made together don't go up against your own.
-    const { mine, list } = world.coop ? { mine: { score: world.score }, list: [] } : this.record(world, bestChain);
+    const { sandbox } = world;
+    const { mine, list } = world.coop || sandbox ? { mine: { score: world.score }, list: [] } : this.record(world, bestChain);
     const { puzzle } = world;
     $('#wept').src = `${import.meta.env.BASE_URL}art/down_${world.who}.png`;
     $('#over h2').textContent = !puzzle || world.dead ? 'Kaput!' : 'Out of bombs!';
     $('#why').textContent = !puzzle ? '' : world.dead ? 'You were caught in your own blast' : `${world.obstacles.size} left to destroy`;
-    $('#again').textContent = puzzle ? 'Try again' : 'Fight again';
+    if (world.won) $('#over h2').textContent = 'Level cleared!';
+    $('#over').classList.toggle('happy', !!world.won || world.champion === world.local);
+    $('#again').textContent = puzzle ? 'Try again' : sandbox ? 'Play again' : 'Fight again';
+    $('#editlevel').hidden = !sandbox;
     $('#afresh').hidden = !puzzle;
     $('#again').hidden = world.coop;
     const record = list[0] === mine && mine.score > 0;
-    $('#wept').hidden = world.champion === world.local;
+    $('#wept').hidden = !!world.won || world.champion === world.local;
     if (world.versus) {
       const won = world.champion === world.local;
       $('#over h2').textContent = won ? 'You win!' : `${world.champion.name} wins!`;
       $('#why').textContent = world.crew.length < 2 ? 'Everyone else has left' : '';
       $('#result').innerHTML = `<table><tbody>${[...world.players].sort((a, b) => b.wins - a.wins).map((p) => `<tr class="${p === world.local ? 'mine' : ''}"><td>${safe(p.name)}</td><td>${'★'.repeat(p.wins) || '–'}</td></tr>`).join('')}</tbody></table>`;
-    } else if (world.coop) $('#result').innerHTML = `<b>${num(world.score)}</b><span>Together, in ${world.mode === 'rush' ? 'fight' : 'round'} ${world.round}</span>`;
+    } else if (sandbox) $('#result').innerHTML = `<b>${num(world.score)}</b><span>${safe(world.source().name || 'Sandbox')} \u00b7 best chain \u00d7${bestChain}</span>`;
+    else if (world.coop) $('#result').innerHTML = `<b>${num(world.score)}</b><span>Together, in ${world.mode === 'rush' ? 'fight' : 'round'} ${world.round}</span>`;
     else {
       $('#result').innerHTML = `<b>${num(mine.score)}</b><span>${record ? 'New high score!' : MODES[world.mode].name}</span>
         <table><thead><tr><th>${MODES[world.mode].name}</th><th>${puzzle ? 'Solved' : world.mode === 'rush' ? 'Fight' : 'Round'}</th><th>Chain</th>${puzzle ? '' : '<th>Goblin</th>'}</tr></thead><tbody>

@@ -34,8 +34,8 @@ export const EXPLOSIVES = {
   },
   rocket: {
     name: 'Skewer Rocket', shape: 'line', reach: 6, power: 2,
-    fuse: 0, recharge: 4, tint: 0xd8406e,
-    blurb: 'Straight line · instant',
+    fuse: 1, recharge: 4, tint: 0xd8406e,
+    blurb: 'Straight line · 1 turn',
   },
   barrel: {
     name: 'Big Barrel', shape: 'area', reach: 1, power: 3, solid: true,
@@ -63,6 +63,11 @@ export const EXPLOSIVES = {
 Object.assign(EXPLOSIVES, {
   fireball: { name: 'Fireball', shape: 'area', reach: 1, power: 1, fuse: 2, tint: 0xff7a1e, spell: true, kindles: { chance: 0.4, turns: 2 } },
 });
+// Only bosses use these: the Bombard's shells and the Ogre's boulders, and the Mycomancer's mushrooms.
+Object.assign(EXPLOSIVES, {
+  shell: { name: 'Shell', shape: 'cross', reach: 1, power: 1, fuse: null, tint: 0xffa040 },
+  shroom: { name: 'Puffcap', shape: 'cross', reach: 1, power: 1, fuse: 3, tint: 0xc86bd8 },
+});
 export const THROWABLE = ['gob', 'cross', 'rocket', 'barrel', 'fire', 'firework'];
 
 // regrow: turns until it grows back
@@ -71,7 +76,15 @@ export const OBSTACLES = {
   tree: { toughness: 2, points: 10, regrow: 12 },
   wall: { toughness: 3, points: 20, regrow: 15 },
   spikes: { toughness: 1, points: 5 },              // left by ice elementals; never regrow
+  die: { toughness: Infinity, points: 0 },          // on the tabletop: a blast throws it instead
 };
+
+// ---- things only one terrain has ----
+export const BELTS = { tiles: 2, time: 0.55 };       // the factory's belts carry bombs this far at the end of each turn
+// The tabletop's dice. far: how many tiles one can be thrown. A 20 on the d20 is a critical hit: a heart and
+// some gold for every goblin, and every enemy stunned. A 1 brings another enemy.
+export const DICE = { far: 3, time: 1.25, gold: 25, daze: 2 };
+export const DUNGEON = { traps: [2, 4], hoard: 0.7 };  // how many traps lie waiting, and the chance of a chest in plain sight
 
 export const SPIKE_TURNS = 14;       // before ice spikes melt away
 
@@ -97,7 +110,7 @@ export const CHEST_GOLD = (tiles, luck) => Math.round(12 + tiles * 4 + luck * 12
 export const CHEST_HEARTS = 2;
 
 // ---- terrain ----
-export const TERRAINS = ['meadow', 'castle', 'winter', 'graveyard', 'jungle', 'tavern', 'ship'];     // one at random each round
+export const TERRAINS = ['meadow', 'castle', 'winter', 'graveyard', 'jungle', 'tavern', 'ship', 'dungeon', 'factory', 'tabletop'];     // one at random each round
 export const RIVER_CHANCE = 0.5;     // never in a castle, a tavern or a ship
 export const BRIDGE_TOUGHNESS = 8;   // blast power one chain must land on it: three barrels, say
 export const BRIDGE_REBUILD = 14;    // turns
@@ -106,16 +119,20 @@ export const ICE_TURNS = 4;          // turns a hole in the ice stays open
 // ---- puzzles ----
 export const PUZZLE = {
   // Which bombs a puzzle can use, from which puzzle on.
-  kinds: [{ id: 'gob', from: 1 }, { id: 'cross', from: 3 }, { id: 'rocket', from: 5 }, { id: 'barrel', from: 7 }, { id: 'fire', from: 11 }],
-  kegs: 9,                                                       // powder kegs lying about, from this one on
-  bombs: (level) => Math.min(8, 2 + Math.floor((level + 1) / 4)),
-  grow: (level) => Math.min(3, Math.floor((level + 1) / 6)),      // how much bigger the field gets
+  kinds: [{ id: 'gob', from: 1 }, { id: 'cross', from: 3 }, { id: 'rocket', from: 6 }, { id: 'barrel', from: 10 }, { id: 'fire', from: 15 }],
+  kegs: 13,                                                      // powder kegs lying about, from this one on
+  bombs: (level) => (level < 3 ? 2 : Math.min(8, 3 + Math.floor((level - 3) / 8))),
+  grow: (level) => Math.min(3, Math.floor(level / 10)),      // how much bigger the field gets
   // Bombs beyond what the answer needs: most generous while the kinds are new.
-  spare: (level) => (level < 7 ? 3 : level < 17 ? 4 : 3),
-  drop: (level) => (level < 17 ? 0.25 : 0.15),                   // chance that an obstacle hides another one
-  drops: (level) => (level < 17 ? 4 : 3),                         // and the most in one puzzle
+  spare: (level) => (level < 10 ? 3 : level < 30 ? 4 : 3),
+  drop: (level) => (level < 30 ? 0.25 : 0.15),                   // chance that an obstacle hides another one
+  drops: (level) => (level < 30 ? 4 : 3),                         // and the most in one puzzle
   scenery: 3,                                                    // puzzles before the terrain changes
 };
+
+// Vs. Puzzle. levels: which puzzle each room is as hard as. every: things destroyed for each
+// set of them sent to a rival.
+export const DUEL = { rooms: 5, levels: [2, 4, 7, 11, 16], every: 4 };
 
 export const TARGETS = {
   straw: { health: 1, points: 100, regrow: 3 },
@@ -127,16 +144,19 @@ export const KEG_REGROW = 5;
 export const TICK = 1 / 120;
 
 // ---- the fight ----
-export const HEARTS = 6;
+export const HEARTS = 5;
 export const REVIVED = 2;            // hearts, for a teammate who was knocked out
 export const EXTRA = { enemies: 0.5, health: 0.6 };     // more of each for every goblin after the first
 // Vs.: every goblin for itself.
+// Playing together nobody waits for anybody: everyone gets one turn every so many seconds,
+// taken or not. open: at least this long to act once everything has settled. If whoever keeps
+// time has gone quiet, the next player steps in after `slack` more. ask: to answer a question.
+export const BEAT = { every: 3, open: 1.5, slack: 0.5, early: 0.8, ask: 15 };
 export const VERSUS = {
   wins: 2,                             // rounds, to win the match: best of three
   gold: 40, consolation: 15,           // after each round, and extra for whoever didn't win it
   plunder: 15,                         // extra for a goblin with a nose for gold, with nobody here to rob
-  idle: 2,                             // hearts lost by letting a turn run out without doing anything
-  clock: 15, shop: 30,                 // seconds, once a rival is waiting for you
+  shop: 30,                            // seconds to finish shopping, once a rival is ready
   useless: ['gold', 'trow'],           // drinks, as nobody drops any coins
   // Turns before a drink parachutes in, here: the first, and from each landing to the next. See DROPS.
   drops: { first: 4, every: [6, 9], most: 2 },
@@ -150,7 +170,7 @@ export const PRICES = {
 };
 // The shopkeeper can hear a full purse. Prices rise with what a round pays, so there is
 // usually enough for some of the shop but not all of it.
-const RISE = { clear: [1, 1.5, 2.5, 3.6, 4.2, 4.7, 5], survival: [1, 1, 1, 1.1, 1.3, 1.5, 1.6],
+const RISE = { clear: [1, 1.5, 2.5, 3.6, 4.2, 4.7, 5],
   rush: [1, 1, 1, 1, 1, 1, 1, 1.6, 1.6, 1.6, 1.6, 2.2] };
 export const priceOf = (id, mode, round) => {
   const rise = RISE[mode] || [1];
@@ -159,12 +179,6 @@ export const priceOf = (id, mode, round) => {
 export const SHOP_SLOTS = { explosives: 3, drinks: 2 };
 
 // ---- rounds ----
-export const SURVIVAL = {
-  turns: 20,
-  start: (round) => Math.min(6, 1 + round),                      // waiting for you as the round begins
-  gap: (round) => Math.max(1, Math.round(3.6 - round * 0.5)),   // turns between arrivals
-  most: (round) => Math.min(MAX_ENEMIES, 2 + round),             // enemies on the field at once
-};
 export const wavesIn = (round) => (round <= 2 ? 2 : 3);    // Clear 'Em Out
 export const QUICK = { perEnemy: 6, base: 4, gold: 2, most: 30 };   // turns allowed, and gold per turn saved
 export const AREA_END = 1.3;         // the same, between waves
@@ -181,6 +195,7 @@ export const DRINK_CHANCE = 1 / 4;
 // from one coming into sight to the next, less one for each object destroyed and each heart
 // lost. warning: turns it takes to come down. most: lying about before no more come.
 export const DROPS = { every: [30, 60], warning: 2, most: 3 };
+export const MERRY = 1.2;           // drinks turn up this much more often in the tavern
 export const DRINK_DROUGHT = 3;      // after this many dry enemies the next one always drops
 export const PARTY = 3;              // drinks at once for Beverage Goblin
 export const DRINKS = {
@@ -232,7 +247,8 @@ export const MAX_TRAPS = 7;
 // Troublemakers beside an explosive: how often they kick it at you, how many tiles it rolls, seconds a tile.
 export const KICK = { chance: 0.5, range: 4, time: 0.13 };
 // A bomb thrown at another knocks it one tile on, in this many seconds.
-export const NUDGE_TIME = 0.26;
+export const NUDGE_TIME = 0.26;      // for one tile
+export const NUDGE_TILES = 2;        // how far a bomb is knocked, given the room
 export const TRAP_POINTS = 20;
 export const STAGGER = 2;            // turns lost by an enemy that survives a blast
 export const CRASH = 3;              // turns lost by a knight that hits something solid

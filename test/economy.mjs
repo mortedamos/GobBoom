@@ -4,7 +4,7 @@ import { makeField } from '../src/data/fields.js';
 import { HEARTS, THROWABLE } from '../src/data/tuning.js';
 import { randomizer, turn } from './play.js';
 const N = +process.argv[2] || 12, out = {};
-for (const mode of ['clear', 'survival']) for (const who of ['grizzleghast', 'mumbleypeg']) {
+for (const mode of ['clear']) for (const who of ['grizzleghast', 'mumbleypeg']) {
   const inc = [], cost = [], all = [], bought = [], stuck = [];
   for (let s = 1; s <= N; s++) {
     const { random, pick } = randomizer(s * 7919);

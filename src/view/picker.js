@@ -24,10 +24,10 @@ export class Picker {
     $('#goblins').addEventListener('change', (e) => { this.show(e.target.value); onChange(); });
     const play = () => {
       if (!this.mode) return;
-      const { mode } = this;
+      const { mode, instead } = this;
       this.close();
       this.choose(this.chosen);
-      onPlay(mode);
+      if (instead) instead(this.chosen); else onPlay(mode);
     };
     $('#pickgo').addEventListener('click', play);
     $('#goblins').addEventListener('dblclick', play);
@@ -42,8 +42,10 @@ export class Picker {
   // Remembered for next time.
   choose(id) { this.chosen = id; this.hud.save(SAVED, id); }
 
-  open(mode) {
+  // instead: for a game that is waiting for the choice already. Called with whichever goblin it is.
+  open(mode, instead = null) {
     this.mode = mode;
+    this.instead = instead;
     $('#start').hidden = true;
     $('#pick').hidden = false;
     const input = $(`#goblins [value=${this.chosen}]`);
@@ -52,8 +54,12 @@ export class Picker {
     input.focus();
   }
 
-  close() { this.mode = null; $('#pick').hidden = true; }
-  back() { this.close(); $('#start').hidden = false; }
+  close() { this.mode = this.instead = null; $('#pick').hidden = true; }
+  back() {
+    const { instead } = this;
+    this.close();
+    if (instead) instead(null); else $('#start').hidden = false;
+  }
 
   show(id) {
     this.chosen = id;

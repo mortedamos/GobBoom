@@ -53,7 +53,7 @@ export class Weather {
     // Brazier flames: three nested tongues that lick upward.
     const tongue = new THREE.ConeGeometry(0.2, 0.62, 7).translate(0, 0.31, 0);
     const heat = [0xe2561e, 0xf79a2a, 0xffe27a].map((color) => new THREE.MeshBasicMaterial({ color }));
-    this.fires = Array.from({ length: 4 }, () => {
+    this.fires = Array.from({ length: 9 }, () => {
       const fire = new THREE.Group();
       heat.forEach((m, i) => { const t = new THREE.Mesh(tongue, m); t.position.z = i * 0.09; t.position.x = i * 0.05; t.userData.size = 1 - i * 0.27; fire.add(t); });
       stage.scene.add(fire);

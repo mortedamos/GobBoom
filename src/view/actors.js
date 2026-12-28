@@ -1,14 +1,18 @@
 // Keeps one model on screen for every obstacle, dummy and explosive.
 import * as THREE from 'three';
-import { CHAIN_DELAY, DRINKS, EXPLOSIVES, FALL_TIME, FLIGHT_TIME } from '../data/tuning.js';
+import { DICE, CHAIN_DELAY, DRINKS, EXPLOSIVES, FALL_TIME, FLIGHT_TIME } from '../data/tuning.js';
 import { makeChute, makeCoins, makeDrink, makeExplosive, makeTarget, makeTrap, obstacleModels } from './models.js';
 import { Wreckage, hides, hutModel, makeChest, makeOpenChest, middle } from './huts.js';
 import { rigging } from './ship.js';
+import { crypt } from './dungeon.js';
+import { machinery } from './factory.js';
+import { pieces } from './tabletop.js';
+import { makeDie, poseDie } from './dice.js';
 import { furniture } from './tavern.js';
 import { flashMat, toonMat } from './toon.js';
 import { PITCH, YAW } from './stage.js';
 
-const CHUTE = [0, 1.5, 2.7];          // how high a drink hangs, by turns left
+const FALL = [0.75, 9];               // how long a drink takes to come down once its shadow is full size, and from how high
 const HOVER = [0, 2.6, 3.8];          // how high a fireball waits, by turns left
 const backOut = (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 
@@ -34,6 +38,34 @@ export function numeral(n) {
   numerals[n].colorSpace = THREE.SRGBColorSpace;
   return numerals[n];
 }
+
+const SHADE = [1.25, 0.95, 0.5];        // the size of a falling drink's shadow, by turns left
+// Soft at the edges.
+function shadow() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const f = g.createRadialGradient(32, 32, 4, 32, 32, 32);
+  f.addColorStop(0, 'rgb(20 10 30 / .72)'); f.addColorStop(0.7, 'rgb(20 10 30 / .55)'); f.addColorStop(1, 'rgb(20 10 30 / 0)');
+  g.fillStyle = f; g.fillRect(0, 0, 64, 64);
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+}
+// Leaning the way it will fly.
+const aimed = (make, [dx, dz]) => () => {
+  const root = new THREE.Group();
+  const m = make();
+  m.position.y = 0.16;
+  m.rotation.set(dz * 1.15, 0, -dx * 1.15);
+  root.add(m);
+  Object.assign(root.userData, m.userData);
+  return root;
+};
+
+// Terrains with things of their own for every kind of obstacle.
+const PIECES = { tavern: furniture, ship: rigging, dungeon: crypt, factory: machinery, tabletop: pieces };
+const nowhere = { obstacleAt: () => null };
+// Something to show for one kind of obstacle.
+export const sampleOf = (type, terrain) => PIECES[terrain]?.({ id: 1, type, x: 0, y: 1 }, nowhere).make || obstacleModels(type, terrain)[0];
 
 export class Actors {
   // pictures: the fire and ice traps.
@@ -91,9 +123,16 @@ export class Actors {
         v.root.rotation.z *= 0.35 / Math.max(o.w, o.h);
         continue;
       }
+      if (o.type === 'die') {
+        v ||= this.add(o.id, () => makeDie(o.sides, o.face), 'die');
+        this.pose(v, dt);
+        const k = 1 - Math.max(0, o.air) / DICE.time;
+        poseDie(v.root, o, k, X(o.fromX + (o.x - o.fromX) * Math.min(1, k / 0.88)), X(o.fromY + (o.y - o.fromY) * Math.min(1, k / 0.88)));
+        continue;
+      }
       if (!v) {
         const kinds = obstacleModels(o.type, world.terrain);
-        const piece = o.type === 'spikes' ? null : { tavern: furniture, ship: rigging }[world.terrain]?.(o, world);
+        const piece = o.type === 'spikes' ? null : PIECES[world.terrain]?.(o, world);
         v = this.add(o.id, piece ? piece.make : kinds[o.id % kinds.length], 'obstacle');
         v.root.position.set(X(o.x), 0, X(o.y));
         if (piece) v.root.rotation.y = piece.turn;
@@ -136,6 +175,17 @@ export class Actors {
       if (k === 1) v.root.rotation.z = Math.max(0, Math.sin(time * 2.2) - 0.93) * Math.sin(time * 45) * 1.6;
       this.fx.glint(v.root.position.x, v.root.position.z, dt);
     }
+    // Giltmaw, and the chests that aren't there. It can't help breathing.
+    for (const e of world.foes.list) for (const c of e.posing ? [e, ...e.decoys] : []) {
+      const id = `mimic${c.id}`;
+      seen.add(id);
+      const v = this.views.get(id) || this.add(id, makeChest, 'decoy');
+      this.pose(v, dt, 1.1);
+      v.root.position.set(X(c.x), 0, X(c.y));
+      v.root.rotation.y = YAW;
+      if (c === e) v.root.scale.y *= 1 + Math.max(0, Math.sin(time * 2.4)) * 0.09;
+      this.fx.glint(v.root.position.x, v.root.position.z, dt);
+    }
     this.opened = this.opened.filter((o) => {
       o.t += dt;
       o.root.scale.setScalar(1.1 * Math.max(0.01, Math.min(1, (1.7 - o.t) * 4)) * (1 + Math.max(0, 0.25 - o.t)));
@@ -151,8 +201,15 @@ export class Actors {
       this.pose(v, dt, 1.15);
       // Beside the coins the same enemy dropped, not inside them.
       v.root.position.set(X(b.x) - (b.dropped ? 0 : 0.24), 0.12 + Math.sin(time * 3.4 + b.id) * 0.08, X(b.y) + (b.dropped ? 0 : 0.24));
-      // Let go of its parachute, the last bit of the way is quick.
-      if (b.dropped && v.age < 0.35) v.root.position.y += CHUTE[1] * (1 - (v.age / 0.35) ** 2);
+      if (b.dropped) {
+        // In it comes, parachute and all, which folds up once it is down.
+        v.down = (v.down || 0) + dt;
+        const k = Math.min(1, v.down / FALL[0]);
+        if (k < 1) { v.age = 1; v.root.position.y += FALL[1] * (1 - k) ** 1.6; }
+        if (!v.chute) { v.chute = makeChute(DRINKS[b.type].tint); v.root.add(v.chute); }
+        v.chute.scale.setScalar(Math.max(0.001, 1 - Math.max(0, v.down - FALL[0]) * 4));
+        v.chute.visible = v.down < FALL[0] + 0.25;
+      }
       v.root.rotation.set(0, YAW + Math.sin(time * 1.4) * 0.5, 0.12);
       v.root.visible = b.left > 3 || Math.sin(time * 22) > -0.2;
       this.fx.glint(v.root.position.x, v.root.position.z, dt);
@@ -189,11 +246,18 @@ export class Actors {
         continue;
       }
       seen.add(b.id);
-      const v = this.views.get(b.id) || this.add(b.id, makeExplosive[b.type], 'bomb');
+      const v = this.views.get(b.id) || this.add(b.id, b.dir ? aimed(makeExplosive[b.type], b.dir) : makeExplosive[b.type], 'bomb');
       const def = EXPLOSIVES[b.type];
       if (b.state === 'flying' && b.rolls) {
         // Kicked or knocked on: tumbles along the ground, in smaller and smaller bounces.
         const k = 1 - Math.min(1, Math.max(0, b.timer) / b.rolls);         // 0 until it is hit
+        if (b.belt) {                                                      // carried along, upright
+          v.root.position.set(X(b.fromX + (b.x - b.fromX) * k), 0.05, X(b.fromY + (b.y - b.fromY) * k));
+          v.root.rotation.set(0, YAW, Math.sin(time * 40) * 0.03);
+          v.age = 1;
+          this.badge(v, b.fuse);
+          continue;
+        }
         const [dx, dz] = [b.x - b.fromX, b.y - b.fromY];
         v.root.position.set(X(b.fromX + dx * k), 0.12 + Math.abs(Math.sin(k * Math.PI * 2.5)) * 0.5 * (1 - k), X(b.fromY + dz * k));
         v.root.rotation.set(dz * k * 3.6, 0, -dx * k * 3.6);
@@ -212,7 +276,7 @@ export class Actors {
         v.age = 1;
         continue;
       }
-      v.root.rotation.set(0, YAW, 0);
+      v.root.rotation.set(0, b.dir ? 0 : YAW, 0);
       v.root.position.set(X(b.x), 0, X(b.y));
       let white = false;
       if (b.state === 'triggered') {
@@ -239,30 +303,19 @@ export class Actors {
   }
 
   // Pop in when new, wobble when hit.
-  // A drink swaying down under a parachute, over a ring where it will land.
+  // All there is to see of a drink on its way down: its shadow, bigger the nearer it gets.
   parachute(p, seen, dt, time) {
     seen.add(p.id);
     let v = this.views.get(p.id);
     if (!v) {
-      v = this.add(p.id, () => new THREE.Group(), 'parcel');
-      const { tint } = DRINKS[p.type];
-      v.load = new THREE.Group();
-      const bottle = makeDrink[p.type]();
-      bottle.scale.setScalar(1.15);
-      v.load.add(bottle, makeChute(tint));
-      v.ring = new THREE.Mesh(this.ringGeo ||= new THREE.RingGeometry(0.3, 0.42, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: tint, transparent: true, depthWrite: false }));
-      v.ring.position.y = 0.05;
-      v.ring.renderOrder = 1;
-      v.root.add(v.load, v.ring);
-      v.root.position.set(this.stage.x(p.x), 0, this.stage.x(p.y));
-      v.up = CHUTE[2] + 3;
+      const make = () => new THREE.Mesh(this.shadeGeo ||= new THREE.CircleGeometry(0.5, 32).rotateX(-Math.PI / 2), this.shadeMat ||= shadow());
+      v = this.add(p.id, make, 'parcel');
+      v.root.renderOrder = 1;
+      v.root.position.set(this.stage.x(p.x), 0.05, this.stage.x(p.y));
+      v.size = 0.05;
     }
-    v.up += (CHUTE[Math.min(2, Math.max(1, p.due))] - v.up) * (1 - Math.exp(-dt * 2.5));
-    v.load.position.y = v.up + Math.sin(time * 2) * 0.06;
-    v.load.rotation.set(Math.sin(time * 1.3) * 0.08, YAW, Math.sin(time * 1.7) * 0.14);
-    v.ring.scale.setScalar(1 + Math.sin(time * 5) * 0.1);
-    this.badge(v, p.due);
-    v.badge.position.y = 0.45;
+    v.size += (SHADE[Math.min(2, Math.max(0, p.due))] - v.size) * (1 - Math.exp(-dt * 1.4));
+    v.root.scale.setScalar(v.size * (1 + Math.sin(time * 3) * 0.04));
   }
 
   // A ball of fire in the air.

@@ -31,7 +31,7 @@ test('fields sometimes have huts, in every size, always on open ground', () => {
     assert.equal(f.rows.join('').split('H').length - 1, f.huts.reduce((n, a) => n + a.w * a.h, 0));
   }
   assert.deepEqual([...sizes].sort(), ['1x1', '1x2', '2x2', '2x3']);
-  assert.ok(some > 180 && some < 290, `${some} of 400 fields`);
+  assert.ok(some > 120 && some < 250, `${some} of 400 fields`);
 });
 
 test('a hut blocks every tile it stands on', () => {
@@ -71,7 +71,7 @@ test('a chest can hold everything promised, and nobody can tell beforehand', () 
   for (let i = 0; i < 700; i++) {
     const w = lot(3, 2, { random });
     w.unlocked = ['gob', 'barrel'];
-    w.hearts = 3;
+    w.hearts = 2;
     assert.ok(!('chest' in w.obstacleAt(3, 3)));
     power('barrel', w, 2, 3);
     if (!w.chests.length) continue;
@@ -84,7 +84,7 @@ test('a chest can hold everything promised, and nobody can tell beforehand', () 
     if (open.prize) {
       seen[open.prize] = (seen[open.prize] || 0) + 1;
       assert.equal(w.loot, null);
-      if (open.prize === 'trap') assert.equal(w.hearts, 2);
+      if (open.prize === 'trap') assert.equal(w.hearts, 1);
     } else {
       assert.equal(w.loot, c);
       assert.equal(c.items.length, 3);
@@ -93,7 +93,7 @@ test('a chest can hold everything promised, and nobody can tell beforehand', () 
         seen[item.kind] = (seen[item.kind] || 0) + 1;
         assert.ok(w.take(n));
         if (item.kind === 'gold') assert.ok(w.gold > before.gold);
-        if (item.kind === 'hearts') assert.ok(w.hearts >= 5);
+        if (item.kind === 'hearts') assert.ok(w.hearts >= 4);
         if (item.kind === 'drink') assert.ok(w.drinking(item.id));
         if (item.kind === 'unlock') { assert.equal(w.unlocked.length, before.unlocked + 1); assert.equal(w.ammo[item.id], 1); }
       }

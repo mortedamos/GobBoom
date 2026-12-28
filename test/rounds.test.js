@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
-import { priceOf, DRINKS, DRINK_DROUGHT, DRINK_TURNS, DROPS, HEARTS, MEAD_EVERY, PRICES, SURVIVAL, THROWABLE } from '../src/data/tuning.js';
+import { priceOf, DRINKS, DRINK_DROUGHT, DRINK_TURNS, DROPS, HEARTS, MEAD_EVERY, PRICES, THROWABLE } from '../src/data/tuning.js';
 import { hush, of, randomizer, settle, turn, turns } from './play.js';
 
 const quiet = (map = ['G.........', '..........', '..........'], mode = 'clear') => {
@@ -27,20 +27,6 @@ test("Clear 'Em Out: two waves, then a shop, then a fresh field", () => {
   assert.ok(w.foes.list.length > 0);
   assert.equal(w.phase, 'play');
   assert.ok(w.obstacles.size > 5);
-});
-
-test('Last Goblin Standing: the round ends after its last turn, and enemies flee', () => {
-  const w = new World(makeField, { mode: 'survival' });
-  const e = [];
-  for (let i = 1; i < SURVIVAL.turns; i++) { w.goblin.safe = true; w.hearts = HEARTS; e.push(...turn(w)); }
-  assert.equal(of(e, 'roundWon').length, 0);
-  assert.ok(w.foes.list.length > 0 && w.foes.list.length <= SURVIVAL.most(1));
-  assert.ok(!of(e, 'arriving').some((a) => a.enemy.type === 'wizard'));
-  w.hearts = HEARTS;
-  const f = turn(w);
-  assert.equal(of(f, 'roundWon').length, 1);
-  assert.ok(of(f, 'retreat').length > 0);
-  assert.equal(w.phase, 'shop');
 });
 
 test('gold and drinks left on the ground are swept up before the shop', () => {
@@ -104,8 +90,8 @@ test('a bought explosive is unlocked for one round', () => {
 
 test('prices rise with the rounds, more in the mode that pays more', () => {
   assert.equal(priceOf('gold', 'clear', 1), PRICES.gold);
-  for (const mode of ['clear', 'survival']) for (let r = 1; r < 12; r++) assert.ok(priceOf('gold', mode, r + 1) >= priceOf('gold', mode, r));
-  assert.ok(priceOf('gold', 'clear', 5) > priceOf('gold', 'survival', 5));
+  for (const mode of ['clear', 'rush']) for (let r = 1; r < 12; r++) assert.ok(priceOf('gold', mode, r + 1) >= priceOf('gold', mode, r));
+  assert.ok(priceOf('gold', 'clear', 5) > priceOf('gold', 'rush', 5));
   assert.equal(priceOf('gold', 'clear', 30), priceOf('gold', 'clear', 7));      // up to a point
   const w = quiet();
   w.round = 4;
@@ -283,10 +269,10 @@ test('a drink always turns up after a long dry spell, and it is one you lack', (
   assert.equal(w.bottles[0].type, 'mead');
 });
 
-test('both modes hold together over many random rounds', () => {
+test('the shop and the drinks hold together over many random rounds', () => {
   const { random, pick } = randomizer(4242);
   const types = THROWABLE;
-  for (const mode of ['survival', 'clear']) {
+  for (const mode of ['clear']) {
     const w = new World(makeField, { mode, random });
     let drinks = 0; let bought = 0; let earned = 0;
     for (let i = 0; i < 9000 && w.round < 8; i++) {
@@ -329,7 +315,7 @@ test('a treasure trow fetches gold within three tiles, round walls but not over 
 
 // ---- drinks from the sky ----
 // Nobody about, but not so hushed that no drinks come.
-const airy = (rows, mode = 'survival', roll = 0) => {
+const airy = (rows, mode = 'clear', roll = 0) => {
   const dice = { roll };
   const w = new World(rows, { mode, random: () => dice.roll });
   hush(w);
@@ -341,7 +327,7 @@ const BARE = ['G........', '.........', '....C.CC.', '.........', '.........'];
 
 test('drinks parachute in at random, wherever there is a fight', () => {
   for (const [roll, wait] of [[0, DROPS.every[0]], [0.999, DROPS.every[1]]]) {
-    const { w } = airy(BARE, 'survival', roll);
+    const { w } = airy(BARE, 'clear', roll);
     assert.equal(w.nextParcel, wait);
     turns(w, wait - 1);
     assert.equal(w.parcel, null);
@@ -361,7 +347,7 @@ test('drinks parachute in at random, wherever there is a fight', () => {
 });
 
 test('each object destroyed and each heart lost brings the next drink a turn closer', () => {
-  const { w } = airy(BARE, 'survival', 0.999);
+  const { w } = airy(BARE, 'clear', 0.999);
   const from = w.nextParcel;
   w.detonate({ id: 900, type: 'gob', x: 7, y: 1, chain: null });      // one crate of the three
   settle(w);

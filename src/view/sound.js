@@ -60,7 +60,7 @@ export class Sound {
 
     // Music has its own path, so booms don't squash it, and dips under them.
     this.music = c.createGain();
-    this.music.gain.value = this.silent ? 0 : MUSIC_LEVEL;
+    this.music.gain.value = this.silent || this.tuneless ? 0 : MUSIC_LEVEL;
     this.dip = c.createGain();
     this.music.connect(this.dip).connect(c.destination);
     this.band = c.createGain();            // the tracks, which hush for a solo
@@ -223,11 +223,13 @@ export class Sound {
   get silent() { return this.muted || this.away; }
   wake() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); }
   setMuted(m) { this.muted = m; this.level(); }
+  // Just the music.
+  setMusic(on) { this.tuneless = !on; this.level(); }
   setAway(a) { this.away = a; if (!a) this.wake(); this.level(); }
   level() {
     if (!this.ctx) return;
     this.master.gain.setTargetAtTime(this.silent ? 0 : 0.75, this.ctx.currentTime, 0.02);
-    this.music.gain.setTargetAtTime(this.silent ? 0 : MUSIC_LEVEL, this.ctx.currentTime, 0.02);
+    this.music.gain.setTargetAtTime(this.silent || this.tuneless ? 0 : MUSIC_LEVEL, this.ctx.currentTime, 0.02);
   }
 
   env(gain, attack, length, at, echo) {
@@ -299,6 +301,11 @@ export class Sound {
   }
 
   hop() { this.tone('sine', 250 + Math.random() * 40, 460, 0.12, 0.08); }
+  // A puff of steam: a soft rush of air that dies away. boiler: out of a narrow pipe, so higher.
+  steam(boiler) {
+    this.hiss('bandpass', boiler ? 5200 : 3600, boiler ? 3400 : 1900, 0.13, 0.75, { attack: 0.07 });
+    this.hiss('highpass', 6500, 4800, 0.035, 0.5, { attack: 0.04 });
+  }
   thud() { this.tone('sine', 150, 60, 0.3, 0.1); this.hiss('lowpass', 900, 200, 0.12, 0.06); }
   bump() { this.tone('square', 120, 70, 0.09, 0.09); }
   toss() { this.hiss('bandpass', 700, 2200, 0.22, 0.17, { attack: 0.05, q: 2 }); }
@@ -381,12 +388,24 @@ export class Sound {
   riff() { [0, 3, 7, 10, 12].forEach((s, i) => this.tone('sawtooth', 294 * 2 ** (s / 12), 294 * 2 ** (s / 12), 0.06, i === 4 ? 0.7 : 0.18, { delay: 0.2 + i * 0.11, attack: 0.02, echo: true })); }
   poof() { this.hiss('lowpass', 1500, 260, 0.4, 0.4, { attack: 0.02 }); this.tone('sine', 420, 120, 0.12, 0.22); }
   stomp() { this.clip('stomp', 0.4, 1, 0.8); this.tone('sine', 90, 36, 0.4, 0.2); }
+  // The monsters.
+  roar() { this.clip('roar', 0.5); }
+  flap() { this.clip('flap', 0.45); this.hiss('lowpass', 500, 160, 0.4, 0.4, { attack: 0.08 }); }
+  cannon() { this.clip('cannon', 0.8); this.tone('sine', 110, 30, 0.6, 0.3); }
+  rumble() { this.clip('rumble', 0.45); }
+  groan() { this.clip('groan', 0.45); }
+  sprout() { this.clip('sprout', 0.45); }
+  grunt() { this.clip('grunt', 0.45); }
+  slurp() { this.tone('sine', 260, 880, 0.16, 0.22, { attack: 0.02 }); this.hiss('bandpass', 700, 2400, 0.2, 0.2, { q: 4 }); }
+  gobble() { this.creak(); this.tone('sine', 420, 90, 0.25, 0.3, { delay: 0.12 }); }
   punch() { this.clip('punch', 0.75); this.tone('sine', 140, 34, 0.7, 0.35); }
   splash() { this.hiss('lowpass', 2400, 350, 0.5, 0.45, { attack: 0.02 }); this.hiss('bandpass', 900, 2600, 0.2, 0.35, { delay: 0.12, q: 2 }); for (let i = 0; i < 4; i++) this.tone('sine', 300 + i * 70, 620 + i * 90, 0.08, 0.09, { delay: 0.2 + i * 0.09 }); }
   creak() { this.tone('sawtooth', 130, 90, 0.12, 0.3); this.hiss('bandpass', 700, 450, 0.25, 0.25, { q: 6 }); }
   tumble() { this.tone('sine', 1250, 170, 0.12, 0.8, { attack: 0.03 }); this.tone('sine', 110, 40, 0.45, 0.22, { delay: 0.85 }); this.hiss('lowpass', 900, 160, 0.3, 0.2, { delay: 0.85 }); }
   rattle() { for (let i = 0; i < 7; i++) this.tone('triangle', 700 + Math.random() * 700, 480, 0.13, 0.05, { delay: i * 0.05 + Math.random() * 0.02, echo: true }); }
   fiddle() { [0, 2, 4, 5].forEach((s, i) => this.tone('sawtooth', note(s + 5), note(s + 5), 0.05, 0.12, { delay: i * 0.1, attack: 0.02 })); }
+  belt() { this.hiss('bandpass', 320, 420, 0.16, 0.5, { attack: 0.08, q: 3 }); for (let i = 0; i < 4; i++) this.tone('square', 190, 150, 0.035, 0.04, { delay: i * 0.12 }); }
+  dice() { [0, 0.07, 0.13, 0.17].forEach((d, i) => { this.tone('triangle', 1300 - i * 120, 700, 0.16 - i * 0.03, 0.04, { delay: d }); this.hiss('bandpass', 2600, 1400, 0.16 - i * 0.03, 0.03, { delay: d, q: 3 }); }); }
   regrow() { this.tone('sine', 330, 640, 0.05, 0.12); }
 
   // A coin-like run up the scale; longer chains get more notes.
@@ -404,7 +423,7 @@ export class Sound {
 // Shift the pitch of every effect a little each time it plays. One shift covers
 // the whole effect, so chords stay chords.
 for (const name of Object.getOwnPropertyNames(Sound.prototype)) {
-  if (/^(constructor|silent|setAway|wake|level|start|loadSong|setSong|loadBooms|clip|setMuted|env|tone|hiss|setFizz)$/.test(name)) continue;
+  if (/^(constructor|silent|setAway|wake|level|start|loadSong|setSong|loadBooms|clip|setMuted|setMusic|env|tone|hiss|setFizz)$/.test(name)) continue;
   const play = Sound.prototype[name];
   Sound.prototype[name] = function varied(...args) {
     const before = this.pitch;

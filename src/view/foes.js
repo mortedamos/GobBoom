@@ -3,10 +3,12 @@ import * as THREE from 'three';
 import { makeGlow, shine } from './flair.js';
 import { CHARGE_STEP, ENEMIES, FALL_TIME } from '../data/tuning.js';
 import { GOBLINS, PLAYABLE } from '../data/goblins.js';
+import { MONSTERS } from '../data/bosses.js';
 import { PITCH, YAW } from './stage.js';
 import { brighten } from './goblin.js';
 import { Auras } from './auras.js';
 import { HIDDEN } from './skull.js';
+import { BASE, glaze, handle, makeBase } from './mini.js';
 
 const FOOT = 9 / 128;
 const LOOK = {
@@ -27,6 +29,7 @@ const LOOK = {
   digger: { size: 1.65, stand: 0, act: 1 },
   // What Grizzleghast turns them into. The chicken is on the same sheet.
   sheep: { size: 1.3, stand: 0, act: 1 },
+  ...MONSTERS,
 };
 const UNDEAD = { knight: 'shadowsteed', dwarf: 'skeleton', wizard: 'wisp', archer: 'bonearcher', longbow: 'bonearcher', trouble: 'digger' };
 export const SKINS = Object.keys(LOOK);
@@ -34,6 +37,8 @@ export const SKINS = Object.keys(LOOK);
 const BIG = 1.6;
 for (const id of PLAYABLE) LOOK[`goblin_${id}`] = { size: BIG * GOBLINS[id].size, stand: 0, act: 1 };
 const WING = { size: 0.58, root: [0.05, 0.77], droop: 0.42 };      // Laurel's: see goblin.js
+const SKY = 9;                   // how high the Dragon goes
+const DIVE = 0.2;
 const GLITTER = [0xff6fc4, 0xb87bff, 0xffe066, 0x74e4ff, 0xffffff];
 export class EnemyViews {
   // downs: each goblin in tears, for a boss that has been beaten.
@@ -44,6 +49,7 @@ export class EnemyViews {
     this.views = new Map();
     this.flying = [];
     this.dying = [];
+    this.tongues = [];
     this.beaten = [];        // bosses having a good cry, until you leave
     this.downs = downs;
     this.wing = wing;
@@ -79,7 +85,7 @@ export class EnemyViews {
   }
 
   add(e, terrain) {
-    const skin = e.who ? `goblin_${e.who}` : (terrain === 'graveyard' && UNDEAD[e.type]) || e.type;
+    const skin = MONSTERS[e.who] ? e.who : e.who ? `goblin_${e.who}` : (terrain === 'graveyard' && UNDEAD[e.type]) || e.type;
     const root = new THREE.Group();
     const lean = new THREE.Group();
     const { frames, mat, ghost } = this.art[skin];
@@ -106,15 +112,37 @@ export class EnemyViews {
     root.add(lean, shadow, mark, pips);
     this.stage.scene.add(root);
     const v = { root, lean, sprite, behind, shadow, mark, pips, flip: 1, wobble: 9, skin, own: skin, big: skin === 'bonearcher' && e.type === 'longbow' ? 1.18 : 1 };
-    if (e.type === 'ice' || e.type === 'flame') this.auras.add(v, e.type);
+    if (terrain === 'tabletop') this.mount(v, e);
+    else if (e.type === 'ice' || e.type === 'flame') this.auras.add(v, e.type);
     if (e.who) this.costume(v, e);
     this.views.set(e.id, v);
     return v;
   }
 
+  // On the tabletop: varnished, and on a base.
+  mount(v, e) {
+    v.radius = e.wide ? 1 : MONSTERS[e.who] || ['knight', 'titan'].includes(e.type) ? 0.56 : 0.46;
+    v.base = makeBase(v.radius, e.wide);
+    v.root.add(v.base);
+    v.sprite.position.y = v.behind.position.y = BASE;
+    this.paint(v);
+  }
+  // Under the figure's feet, however it is held.
+  seat(v) {
+    if (!v.base) return;
+    v.base.visible = v.lean.visible;
+    v.base.position.copy(v.lean.position);
+    v.base.rotation.set(0, YAW, v.lean.rotation.z);
+  }
+  paint(v) {
+    const art = this.art[v.skin];
+    v.sprite.material = v.base ? (art.plastic ||= glaze(art.mat)) : art.mat;
+    v.behind.material = art.ghost;
+  }
+
   // The Bishop's glow, for as long as his gods will save him, and Laurel's wings.
   costume(v, e) {
-    v.shadow.scale.setScalar(1.15);
+    v.shadow.scale.setScalar(e.wide ? 2.7 : MONSTERS[e.who] ? 1.7 : 1.15);
     const { size } = LOOK[v.skin];
     if (e.who === 'stabscotch') {
       v.glow = makeGlow();
@@ -147,17 +175,29 @@ export class EnemyViews {
     if (v.wings) {
       const [wx, wy] = GOBLINS.laurel.wings[frame];
       const h = size / Math.cos(PITCH);
-      const beat = Math.cos(time * 38);
+      const beat = v.base ? 0 : Math.cos(time * 38);
       v.wings.forEach((w, i) => {
         const side = i ? -1 : 1;
         w.visible = !e.sheep;
-        w.position.set((wx - 0.5) * size, (1 - wy - FOOT) * h, -0.04);
+        w.position.set((wx - 0.5) * size, (1 - wy - FOOT) * h + (v.base ? BASE : 0), -0.04);
         w.scale.x = side * WING.size * size * (0.86 + beat * 0.17);
         w.rotation.z = -side * (WING.droop + beat * 0.13);
       });
-      if (Math.random() < dt * 14) spark(GLITTER[Math.floor(Math.random() * GLITTER.length)], 0.4, 0.9);
+      if (!v.base && Math.random() < dt * 14) spark(GLITTER[Math.floor(Math.random() * GLITTER.length)], 0.4, 0.9);
     }
-    if (e.sheep) return;
+    if (e.sheep || v.base) return;
+    const smoke = (up, tint, strength = 0.6) => this.fx.vapour.add(x + (Math.random() - 0.5) * 0.5, up, z, 0.16, 1.4, { rise: 0.7, drift: 0.16, strength, tint });
+    if (e.who === 'giltmaw' && !e.posing) {
+      if (Math.random() < dt * 5) spark(0xffd23e, 1.4, 0.6);
+      if (e.belly && Math.random() < dt * 22) { smoke(size * 0.5, 0x5a525a); spark(0xff7a1e, 2.6, 0.5); }
+    }
+    if (e.who === 'dragon' && !e.aloft) {
+      if (Math.random() < dt * (e.state === 'windup' ? 55 : 6)) this.fx.bit(this.fx.sparks, x + v.flip * -size * 0.3, size * 0.62, z, 0.7, 1.4, 0.1, 0.5, Math.random() > 0.5 ? 0xff7a1e : 0xffe27a);
+      if (e.state === 'windup' && Math.random() < dt * 12) smoke(size * 0.65, 0x6b6068);
+    }
+    if (e.who === 'mycomancer' && Math.random() < dt * 9) spark(Math.random() > 0.5 ? 0xd99be8 : 0xffe9a8, 0.5, 1.1, size * (0.4 + Math.random() * 0.4));
+    if (e.who === 'bombard' && Math.random() < dt * (e.state === 'stunned' ? 14 : e.state === 'windup' ? 7 : 1.5)) smoke(size * 0.6, e.state === 'stunned' ? 0xe8e4ea : 0x7d747b);
+    if (e.who === 'oak' && Math.random() < dt * (e.sap ? 12 : 4)) spark(e.sap ? 0xb8f07a : Math.random() > 0.5 ? 0x7fae3e : 0xd9b04a, e.sap ? 1.6 : -0.1, 1.2, size * (0.5 + Math.random() * 0.4));
     if (e.who === 'plumbbob' && Math.random() < dt * 6) this.fx.vapour.add(x + (Math.random() - 0.5) * 0.4, size * 0.9, z, 0.14, 1.6, { rise: 0.6, drift: 0.16, strength: 0.6, tint: 0x5d575e });
     if (e.who === 'grizzleghast' && Math.random() < dt * (e.state === 'windup' ? 40 : 7)) spark(Math.random() > 0.5 ? 0x5fc8ff : 0xd6f3ff, 2.4, 0.6);
     if (e.who === 'spooncroft' && (e.sad || e.frenzy) && Math.random() < dt * 14) spark(e.sad ? 0x7fb4ff : 0xff9fc0, e.sad ? 0 : 2.2, 0.5, size * 1.1);
@@ -171,7 +211,8 @@ export class EnemyViews {
     map.colorSpace = THREE.SRGBColorSpace;
     const size = LOOK[v.skin].size * 0.9;
     const h = size / Math.cos(PITCH);
-    v.sprite.material = new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.35 });
+    const plain = new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.35 });
+    v.sprite.material = v.base ? glaze(plain) : plain;
     v.sprite.geometry = new THREE.PlaneGeometry(size, h).translate(0, h / 2 - FOOT * h - 0.05, 0);
     v.behind.visible = false;
     if (v.glow) v.glow.visible = false;
@@ -185,6 +226,7 @@ export class EnemyViews {
     v.lean.position.set(0, 0, 0);
     v.lean.rotation.set(0, YAW, 0);
     v.lean.scale.set(1, 1, 1);
+    this.seat(v);
     this.beaten.push(v);
   }
   // The field has changed, so nobody is left sitting on it.
@@ -196,7 +238,9 @@ export class EnemyViews {
     const seen = new Set();
     for (const e of world.foes.list) {
       seen.add(e.id);
-      this.pose(this.views.get(e.id) || this.add(e, world.terrain), e, world, dt, time);
+      const v = this.views.get(e.id) || this.add(e, world.terrain);
+      this.pose(v, e, world, dt, time);
+      this.seat(v);
     }
     for (const [id, v] of this.views) {
       if (seen.has(id)) continue;
@@ -205,11 +249,19 @@ export class EnemyViews {
     }
     this.flying = this.flying.filter((f) => this.fly(f, dt));
     for (const v of this.beaten) {
-      const sob = this.stage.calm ? 0 : Math.max(0, Math.sin(time * 2.2)) * Math.sin(time * 19);
+      const sob = this.stage.calm || v.base ? 0 : Math.max(0, Math.sin(time * 2.2)) * Math.sin(time * 19);
       v.lean.scale.set(1 - sob * 0.02, 1 + sob * 0.035, 1);
       const { x, z } = v.root.position;
       if (Math.random() < dt * 5) this.fx.bit(this.fx.sparks, x, 0.95, z, 0.9, 2.6, 0.07, 0.55, 0xbfe6ff);
     }
+    this.tongues = this.tongues.filter((m) => {
+      m.t += dt;
+      const k = Math.sin(Math.min(1, m.t / 0.42) * Math.PI);
+      m.mesh.scale.set(1, 1, Math.max(0.01, m.far * k));
+      if (m.t < 0.42) return true;
+      this.stage.scene.remove(m.mesh);
+      return false;
+    });
     this.dying = this.dying.filter((d) => {
       d.t += dt;
       d.root.position.x = d.x + Math.sin(d.t * 70) * 0.05;
@@ -225,16 +277,18 @@ export class EnemyViews {
     this.wear(v, e.sheep ? 'sheep' : v.own);
     const look = LOOK[v.skin];
     const arriving = e.state === 'arrive';
-    v.root.position.set(this.stage.x(p.x), 0, this.stage.x(p.y));
+    const mid = e.wide ? 0.5 : 0;            // a big one's x and y are its corner
+    v.root.position.set(this.stage.x(p.x + mid), 0, this.stage.x(p.y + mid));
     v.lean.visible = v.shadow.visible = v.pips.visible = !arriving;
     v.mark.visible = arriving;
     if (arriving) {
       v.mark.position.y = 0.05;
       v.mark.rotation.y = time * 3;
-      v.mark.scale.setScalar(1.2 + Math.sin(time * 12) * 0.2);
+      v.mark.scale.setScalar((e.wide ? 2.4 : 1.2) + Math.sin(time * 12) * 0.2);
       return;
     }
     if (e.sheep) { this.baa(v, e, p, dt, time); if (e.who) this.dressBoss(v, e, 0, look.size, dt, time); return; }
+    if (e.posing) { v.lean.visible = v.shadow.visible = false; return; }      // see Actors
     v.wobble += dt;
     const now = e.turns <= 1;              // the attack lands this turn
     const up = Math.min(1, e.t * 5);
@@ -247,7 +301,7 @@ export class EnemyViews {
     if (e.state === 'move' && p.k < 1) {
       lift = Math.sin(p.k * Math.PI) * 0.3;
       turn = Math.sin(p.k * Math.PI) * -0.08;
-      if (e.who) frame = 2;
+      if (e.who) frame = look.move ?? 2;
       if (e.flit) lift *= 5;
       if (e.type === 'titan') { frame = 1; lift *= 0.4; }
       if (e.type === 'ice' || e.type === 'flame') { frame = 1; lift *= 0.6; }
@@ -285,8 +339,27 @@ export class EnemyViews {
       this.stars(v, time, dt, look.size);
     }
     if (v.wobble < 0.4) { const w = Math.sin(v.wobble * 45) * (0.4 - v.wobble); sx += w; sy -= w; }
-    if (e.who === 'laurel' && e.state !== 'stunned') lift += 0.24 + Math.sin(time * 2.6) * 0.05;
-    if (e.who === 'rahrah' && !this.stage.calm) turn += (Math.random() - 0.5) * (0.03 + 0.03 * Object.keys(e.brews).length);
+    if (v.base) {
+      ({ lift, turn, reach } = handle(v, e, p, time, dt, now));
+      frame = look.act;
+      sx = sy = 1;
+    }
+    // The Dragon: up from where it was, a shadow over where it is going, and down again.
+    v.shadow.scale.setScalar(v.wide ||= v.shadow.scale.x);
+    if (e.aloft) {
+      const k = Math.min(1, e.t / 0.6);
+      v.root.position.set(this.stage.x(e.tookOff.x + (e.x - e.tookOff.x) * k + mid), 0, this.stage.x(e.tookOff.y + (e.y - e.tookOff.y) * k + mid));
+      lift = k * k * SKY;
+      if (!v.base) frame = look.move;
+      v.dive = 0;
+      v.shadow.scale.setScalar(v.wide * (1.15 + Math.sin(time * 5) * 0.1));
+    } else if (v.dive < DIVE) {
+      v.dive += dt;
+      lift = SKY * Math.max(0, 1 - v.dive / DIVE);
+    }
+    if (e.belly && !v.base) { sx += 0.1 + Math.sin(time * 18) * 0.04; sy += 0.05; }
+    if (e.who === 'laurel' && e.state !== 'stunned' && !v.base) lift += 0.24 + Math.sin(time * 2.6) * 0.05;
+    if (e.who === 'rahrah' && !this.stage.calm && !v.base) turn += (Math.random() - 0.5) * (0.03 + 0.03 * Object.keys(e.brews).length);
 
     // Every picture faces right; mirror it to face the other way on screen.
     const right = e.dir[0] * Math.cos(YAW) - e.dir[1] * Math.sin(YAW);
@@ -307,8 +380,7 @@ export class EnemyViews {
   wear(v, skin) {
     if (v.skin === skin) return;
     v.skin = skin;
-    v.sprite.material = this.art[skin].mat;
-    v.behind.material = this.art[skin].ghost;
+    this.paint(v);
   }
 
   // As a sheep or a chicken: hopping about, none the wiser.
@@ -326,8 +398,15 @@ export class EnemyViews {
     if (e.state === 'stunned') { turn = Math.sin(time * 9) * 0.12; this.stars(v, time, dt, LOOK.sheep.size); }
     v.lean.position.set(0, moving ? Math.sin(p.k * Math.PI) * 0.45 : 0, 0);
     v.lean.rotation.set(0, YAW, turn * v.flip);
-    v.lean.scale.set(sx * v.flip, 2 - sx + Math.sin(time * 4 + e.id) * 0.02, 1);
-    this.frame(v, (chicken ? 2 : 0) + Number(moving));
+    const big = e.wide ? 1.8 : 1;            // a dragon makes a lot of sheep
+    v.lean.scale.set(sx * v.flip * big, (2 - sx + Math.sin(time * 4 + e.id) * 0.02) * big, 1);
+    if (v.base) {
+      const { lift, turn: tip } = handle(v, e, p, time, dt, e.sheep <= 1);
+      v.lean.position.y = lift;
+      v.lean.rotation.z = tip * v.flip;
+      v.lean.scale.set(v.flip * big, big, 1);
+    }
+    this.frame(v, (chicken ? 2 : 0) + Number(moving && !v.base));
     if (v.aura) v.aura.group.visible = false;
     v.shadow.position.y = 0.02;
     v.pips.position.y = LOOK.sheep.size * 1.12;
@@ -340,7 +419,7 @@ export class EnemyViews {
     const { x, z } = v.root.position;
     if (Math.random() < dt * (now ? 40 : 12)) this.fx.bit(this.fx.sparks, x + v.flip * 0.5, 1.5, z, 0.8, 2, 0.1, 0.4, 0x7dffb8);
     if (e.state === 'cast') {
-      this.fx.puff(this.stage.x(e.mark.x), 0.4 + (1 - e.t / FALL_TIME) * 8, this.stage.x(e.mark.y), 0, 1.5, 0, 0.42, 0.13, 0x2fe08a);
+      this.fx.puff(this.stage.x(e.mark.x + 0.5), 0.4 + (1 - e.t / FALL_TIME) * 8, this.stage.x(e.mark.y + 0.5), 0, 1.5, 0, 0.42, 0.13, 0x2fe08a);
     }
   }
 
@@ -351,10 +430,24 @@ export class EnemyViews {
     this.fx.bit(this.fx.sparks, x + Math.cos(a) * 0.45, size * 0.95, z + Math.sin(a) * 0.45, 0.2, 1.6, 0.13, 0.35, 0xffe14d);
   }
 
+  // Out and back again, as far as the last tile.
+  lick(enemy, tiles) {
+    if (!tiles.length) return;
+    this.tongue ||= [new THREE.BoxGeometry(0.24, 0.1, 1).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: 0xe8607e })];
+    const mesh = new THREE.Mesh(...this.tongue);
+    mesh.position.set(this.stage.x(enemy.x), 0.6, this.stage.x(enemy.y));
+    mesh.rotation.y = Math.atan2(enemy.dir[0], enemy.dir[1]);
+    mesh.scale.z = 0.01;
+    this.stage.scene.add(mesh);
+    this.tongues.push({ mesh, far: tiles.length + 0.2, t: 0 });
+  }
+
   wobble(id) { const v = this.views.get(id); if (v) v.wobble = 0; }
 
   clear() {
     this.dismiss();
+    for (const m of this.tongues) this.stage.scene.remove(m.mesh);
+    this.tongues = [];
     for (const v of [...this.views.values(), ...this.flying, ...this.dying]) this.stage.scene.remove(v.root);
     this.views.clear();
     this.flying = [];
@@ -381,7 +474,7 @@ export class EnemyViews {
     const { size } = LOOK[v.skin];
     const { x, z } = v.root.position;
     this.fx.skulls.burst(x + v.lean.position.x, v.lean.position.y + (size * v.big * (0.5 - FOOT)) / Math.cos(PITCH), z + v.lean.position.z, size * v.big);
-    this.dying.push({ root: v.root, x, t: 0, v, who: enemy.who });
+    this.dying.push({ root: v.root, x, t: 0, v, who: this.downs[enemy.who] && enemy.who });
   }
 
   fly(f, dt) {

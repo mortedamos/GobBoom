@@ -9,7 +9,7 @@ const key = (x, y) => `${x},${y}`;
 const AROUND = [-1, 0, 1].flatMap((j) => [-1, 0, 1].map((i) => [i, j])).filter(([i, j]) => i || j);
 
 // Every tile a blast could cover with nothing in its way.
-function cover(type, x, y, dir) {
+export function cover(type, x, y, dir) {
   const { shape, reach } = EXPLOSIVES[type];
   if (shape === 'area') return [[x, y], ...AROUND.map(([i, j]) => [x + i, y + j])];
   const tiles = shape === 'line' ? [] : [[x, y]];
@@ -108,7 +108,7 @@ export function idle(w) {
 }
 
 // Ways to walk from the goblin's tile, or one given: key -> path of directions.
-function walks(w, from = w.goblin, most = Infinity, shut = null) {
+export function walks(w, from = w.goblin, most = Infinity, shut = null) {
   const paths = new Map([[key(from.x, from.y), []]]);
   const queue = [[from.x, from.y]];
   for (const [x, y] of queue) {
@@ -148,7 +148,9 @@ function carryOut(w, step, moves) {
     if (best && path.length >= best.path.length) continue;
     const [sx, sy] = at.split(',').map(Number);
     if (dir) {
-      if (sx === x && sy === y && !risky.has(at)) best = { path, away: [] };
+      // It flies at the end of the turn, so there is time to step aside.
+      if (sx !== x || sy !== y || w.bombAt(x, y)) continue;
+      for (const [to, away] of walks(w, { x, y }, fuse)) if (!risky.has(to)) { best = { path, away }; break; }
       continue;
     }
     if ((sx === x && sy === y) || Math.hypot(sx - x, sy - y) > range || !w.canLand(type, x, y) || !w.clearThrow(x, y, { x: sx, y: sy })) continue;

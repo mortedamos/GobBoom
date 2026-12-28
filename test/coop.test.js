@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World, DIRS } from '../src/sim/world.js';
+import { MONSTERS } from '../src/data/bosses.js';
 import { makeField } from '../src/data/fields.js';
 import { COIN_TURNS, DROPS, HEARTS, REVIVED, TICK, VERSUS } from '../src/data/tuning.js';
 import { SEATS, hueOf } from '../src/view/mates.js';
@@ -17,9 +18,15 @@ function pair({ friendly = false, who = ['gobb', 'gobb'], mode = 'clear' } = {})
   const [a, b] = w.players;
   a.place(1, 1); b.place(7, 7);
   const run = (n = 400) => { const e = []; for (let i = 0; i < n; i++) { w.update(1 / 60); e.push(...w.drain()); } return e; };
-  const act = (p, more) => { w.hear({ seat: p.seat, act: { at: w.step, ...more } }); return run(); };
+  const beat = (at = w.step) => { w.hear({ seat: a.seat, act: { kind: 'beat', at } }); return run(); };
+  // Time is up as soon as everyone has done something.
+  const act = (p, more) => {
+    w.hear({ seat: p.seat, act: { at: w.step, ...more } });
+    const events = run();
+    return w.phase === 'play' && !w.over && w.living.every((q) => q.done) ? [...events, ...beat()] : events;
+  };
   const bomb = (p, x, y, type = 'gob') => w.bombs.push({ id: w.nextId++, type, x, y, state: 'armed', timer: Infinity, fuse: 1, chain: null, own: true, by: p });
-  return { w, a, b, run, act, bomb };
+  return { w, a, b, run, act, beat, bomb };
 }
 
 test('players who pick the same goblin are tinted apart, and nobody else is', () => {
@@ -30,8 +37,8 @@ test('players who pick the same goblin are tinted apart, and nobody else is', ()
   assert.equal(new Set(SEATS).size, 4);
 });
 
-test('the turn goes on once everyone has moved or stayed', () => {
-  const { w, a, b, act } = pair();
+test('the turn goes on with the beat, whoever has moved', () => {
+  const { w, a, b, act, beat } = pair();
   const { step } = w;
   act(a, { kind: 'move', dir: [1, 0] });
   assert.equal(a.goblin.x, 2);
@@ -39,9 +46,12 @@ test('the turn goes on once everyone has moved or stayed', () => {
   assert.ok(a.done && !w.myTurn, 'one move each');
   act(a, { kind: 'move', dir: [1, 0] });
   assert.equal(a.goblin.x, 2, 'a second one is ignored');
-  act(b, { kind: 'move', dir: null });
-  assert.equal(w.step, step + 1);
-  assert.ok(w.myTurn);
+  assert.equal(w.step, step, 'however long it takes');
+  assert.equal(of(beat(), 'beat').length, 1);
+  assert.equal(w.step, step + 1, 'without waiting for Bob');
+  assert.ok(w.myTurn && !b.done);
+  beat(step);
+  assert.equal(w.step, step + 1, 'two calling time at once still make one beat');
 });
 
 test('what you do waits to come back before it happens', () => {
@@ -133,11 +143,11 @@ test('everyone waits while one of them answers, and only that one can', () => {
 });
 
 test('the others play on when someone leaves', () => {
-  const { w, a, b, act, run } = pair();
-  act(a, { kind: 'move', dir: null });
+  const { w, a, b, act, run, beat } = pair();
   const { step } = w;
   w.hear({ t: 'gone', seat: 1 });
   run();
+  beat();
   assert.ok(b.gone);
   assert.equal(w.step, step + 1);
   act(a, { kind: 'move', dir: [1, 0] });
@@ -245,31 +255,28 @@ test('fireworks dazzle rivals, but not whoever threw them', () => {
   assert.ok(!g.a.goblin.chilled);
 });
 
-test('letting a turn run out in Vs. costs 2 hearts, unless you did something with it', () => {
-  const { w, a, b, act } = vs();
-  const late = { kind: 'late' };
-  act(a, { kind: 'move', dir: null });
-  const { step } = w;
-  const events = act(b, late);
-  assert.equal(of(events, 'late').length, 1);
-  assert.equal(b.hearts, HEARTS - VERSUS.idle);
-  assert.equal(a.hearts, HEARTS, 'choosing to stay is free');
-  assert.equal(w.step, step + 1, 'and the turn goes on');
-  act(b, { kind: 'throw', type: 'gob', x: 7, y: 4 });
-  act(b, late);
-  assert.ok(b.done);
-  assert.equal(b.hearts, HEARTS - VERSUS.idle, 'a throw counts');
-  act(a, { kind: 'move', dir: null });
-  assert.equal(b.hearts, HEARTS - VERSUS.idle);
-  b.hearts = VERSUS.idle;
-  act(a, { kind: 'move', dir: null });
-  assert.equal(of(act(b, late), 'bout')[0].winner, a, 'it can lose you the round');
+test('doing nothing costs nothing, in any mode', () => {
+  for (const g of [vs(), pair()]) {
+    for (let i = 0; i < 5; i++) g.beat();
+    assert.deepEqual([g.a.hearts, g.b.hearts], [HEARTS, HEARTS]);
+  }
 });
 
-test('nobody is punished for being slow in co-op', () => {
-  const { a, act } = pair();
-  act(a, { kind: 'late' });
-  assert.ok(a.hearts === HEARTS && !a.done);
+test('a key pressed a moment too soon counts for the next turn, and one long before does not', () => {
+  const { w, a, run } = pair();
+  w.stage = 'moves';
+  w.press([1, 0]);
+  run(10);
+  assert.equal(a.goblin.x, 2);
+  w.hear({ seat: 1, act: { kind: 'beat', at: w.step } });
+  w.press([1, 0]);                // done for this turn, but the beat is about to come
+  run(300);
+  assert.equal(a.goblin.x, 3);
+  w.press([1, 0]);
+  run(120);
+  w.hear({ seat: 1, act: { kind: 'beat', at: w.step } });
+  run(300);
+  assert.equal(a.goblin.x, 3);
 });
 
 test('bombs never fall from the sky in Vs., however long a round lasts', () => {
@@ -325,7 +332,7 @@ test('whoever stays when all the others have left wins', () => {
 });
 
 // ---- all the copies ----
-const LOCAL = new Set(['source', 'events', 'hurry', 't', 'wait', 'timer', 'endTimer', 'spare', 'inbox', 'sent', 'local', 'me', 'selected', 'acting', 'still']);
+const LOCAL = new Set(['source', 'early', 'events', 'hurry', 't', 'wait', 'timer', 'endTimer', 'spare', 'inbox', 'sent', 'local', 'me', 'selected', 'acting', 'still']);
 const stateOf = (w) => {
   const seen = new Map();
   return JSON.stringify(w, (k, v) => {
@@ -369,7 +376,8 @@ export function party(seed, { mode = 'clear', turns = 60, ticks = 60_000, tamper
     if (w.offer) { if (w.mine) w.answer(random() < 0.5); return; }
     if (w.loot) { if (w.mine) { if (random() < 0.5) w.take(pick(w.loot.items.length)); else if (random() < 0.5) w.takeAll(); else w.leaveChest(); } return; }
     if (w.phase === 'shop') { if (random() < 0.7 && w.offers.length) w.buy(w.offers[pick(w.offers.length)].id); else w.nextRound(); return; }
-    if (!w.myTurn) return;
+    if (w.planning && random() < (w.myTurn ? 0.08 : 0.4)) { w.callTime(); return; }
+    if (!w.myTurn) { if (random() < 0.2) w.press(DIRS[pick(4)]); return; }
     if (random() < 0.6) {
       w.select(w.kit[pick(w.kit.length)]);
       let spots = w.landings(w.selected);
@@ -377,7 +385,6 @@ export function party(seed, { mode = 'clear', turns = 60, ticks = 60_000, tamper
       if (bombs.length) spots = bombs;
       if (spots.length) { const t = spots[pick(spots.length)]; w.requestThrow(t.x, t.y); return; }
     }
-    if (mode === 'versus' && random() < 0.1) { w.expire(); return; }
     w.press(random() < 0.15 ? null : DIRS[pick(4)]);
   };
   for (let tick = 0; tick < ticks && copies[0].w.step < turns && !copies.every((c) => c.w.over); tick++) {
@@ -406,7 +413,7 @@ test('every copy stays the same, whoever is playing at it and however late thing
     assert.ok(p.copies[0].w.step > 30 || p.copies[0].w.over, `seed ${seed} got stuck at turn ${p.copies[0].w.step}: ${p.copies[0].w.phase}`);
     for (const k of p.kinds) kinds.add(k);
   }
-  for (const k of ['move', 'throw', 'gone']) assert.ok(kinds.has(k), k);
+  for (const k of ['move', 'throw', 'beat', 'gone']) assert.ok(kinds.has(k), k);
 });
 
 test('copies of a match stay the same too, to the end', () => {
@@ -438,6 +445,21 @@ test('nudged bombs are in the same place on every copy, however fast each one ru
     for (const k in total) total[k] += p.nudges[k];
   }
   assert.ok(total.all > 40 && total.others > 5 && total.sunk && total.sprung, JSON.stringify(total));
+});
+
+test('the monsters do the same thing on every copy', () => {
+  const ids = Object.keys(MONSTERS);
+  const did = new Set();
+  for (let seed = 1; seed <= 12; seed++) {
+    const who = [ids[seed % 6], ids[(seed + 1 + (seed > 6)) % 6]];
+    const p = party(seed, { mode: 'rush', turns: 45, shove: true, tamper: (copies) => {
+      for (const { w } of copies) { w.foes.list = []; w.foes.startBoss(who); w.foes.settleIn(); for (const e of w.foes.bosses) e.health = e.most = 60; }
+      const { emit } = copies[0].w;
+      copies[0].w.emit = function (type, data) { did.add(data?.kind || data?.enemy?.plan || type); emit.call(this, type, data); };
+    } });
+    assert.equal(same(p), null, `seed ${seed}: ${who}`);
+  }
+  for (const k of ['gulp', 'burst', 'pose', 'hurl', 'soar', 'breath', 'sow', 'shell', 'roll', 'roots', 'grow', 'club', 'lash']) assert.ok(did.has(k), k);
 });
 
 test('time goes in the same steps on every copy, however fast it draws', () => {

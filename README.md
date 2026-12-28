@@ -2,9 +2,9 @@
 
 You are a goblin with too many explosives. See [DESIGN.md](DESIGN.md) for the full plan.
 
-The game is turn-based: throw a bomb if you like, then move one tile. Then bombs and enemies take their turn.
+Alone, the game is turn-based: throw a bomb if you like, then move one tile. Then bombs and enemies take their turn. Online, a new turn comes every 3 seconds for everyone.
 
-**Now playable:** build steps 1 to 3. Play Clear 'Em Out or Last Goblin Standing across seven terrains and nine kinds of enemy, face the other goblins one after another in Boss Rush, or clear arenas with a handful of bombs in Puzzle mode. There's a shop between rounds, six explosives, seven drinks and high scores for each mode.
+**Now playable:** build steps 1 to 3. Play Clear 'Em Out across ten terrains, face the other goblins and six monsters in Boss Rush, or clear arenas with a handful of bombs in Puzzle mode, or build and share levels in the Sandbox. There's a shop between rounds, six explosives, seven drinks and high scores for each mode.
 
 ## Play
 
@@ -20,7 +20,7 @@ Every push to `main` is tested, built and published to https://mortedamos.github
 | W A S D or arrows | Move one tile, ending your turn |
 | Space | Stay put, ending your turn |
 | Mouse, left click | Aim, throw (before you move) |
-| Throw at another bomb or a keg | Knock it one tile on, if there is room |
+| Throw at another bomb or a keg | Knock it two tiles on, or one if that is all there is room for |
 | Tap an explosive, then a marked tile | Throw on a touch screen (before you move) |
 | On-screen arrows, Stay | Move or stay put on a touch screen |
 | Drag, with no explosive picked | Look around the field on a touch screen |
@@ -31,7 +31,7 @@ Every push to `main` is tested, built and published to https://mortedamos.github
 
 ## Multiplayer (in progress)
 
-Co-op, Co-op Boss Rush and Vs. are for 2 to 4 players. In Vs. there are no enemies: the last goblin standing wins the round, and the first to two rounds wins the match. Drinks parachute in every few turns, marked 2 turns ahead. Once a rival has finished their turn you have 15 seconds to finish yours; let them run out without moving, throwing or choosing to stay put and you lose 2 hearts (`VERSUS` in `src/data/tuning.js`). Each seat has a colour, used for the name and ring; players who pick the same goblin have theirs tinted in it too (`SEATS` in `src/view/mates.js`). To try it, run the relay beside `npm run dev`, then open the game in two tabs and pick Multiplayer:
+Co-op, Co-op Boss Rush and Vs. are for 2 to 4 players. In Vs. there are no enemies: the last goblin standing wins the round, and the first to two rounds wins the match. Drinks parachute in every few turns; a growing shadow shows where. Vs. Puzzle is a race through the same five rooms (`src/sim/duel.js`); to the relay it is a Vs. game with the terrain `puzzle`. The turn moves on every 3 seconds whether or not you have acted (`BEAT` in `src/data/tuning.js`). Each seat has a colour, used for the name and ring; players who pick the same goblin have theirs tinted in it too (`SEATS` in `src/view/mates.js`). To try it, run the relay beside `npm run dev`, then open the game in two tabs and pick Multiplayer:
 
     npm run relay
 
@@ -52,10 +52,10 @@ Every copy must work everything out alike, so the rules may not use `Math.random
 
 - `src/data/tuning.js`: every number worth changing (fuses, warnings, reach, power, waits, prices, points)
 - `src/data/fields.js`: draws a new battlefield each round
-- `src/data/goblins.txt`: the goblins' names, descriptions, talents and everything they say, as plain text to edit
-- `src/data/bosses.js`: how each goblin fights as a boss
+- `src/data/goblins.txt`: the goblins' names, descriptions and talents, and everything they and the monster bosses say, as plain text to edit
+- `src/data/bosses.js`: how each goblin and monster fights as a boss
 - `src/data/meadow.js`: a hand-drawn field that the tests use
 - `src/sim/`: the rules, with no graphics (`world.js`, `enemies.js` for enemies and waves, and `boss.js` for bosses)
-- `audio/music/`: `title.mp3` plays on the start screen, `lobby.mp3` in the multiplayer lobby, `level_between.mp3` in the shop, `boss.mp3` in boss fights, and `meadow.mp3`, `castle.mp3`, `winter.mp3`, `graveyard.mp3`, `jungle.mp3`, `tavern.mp3` and `pirate.mp3` on their terrains. Add or replace a file to change it; a terrain without one uses the meadow's
+- `audio/music/`: `title.mp3` plays on the start screen, `lobby.mp3` in the multiplayer lobby, `level_between.mp3` in the shop, `boss.mp3` in boss fights, and `meadow.mp3`, `castle.mp3`, `winter.mp3`, `graveyard.mp3`, `jungle.mp3`, `tavern.mp3` and `pirate.mp3` on their terrains (`dungeon.mp3`, `factory.mp3` and `tabletop.mp3` are still to come). Add or replace a file to change it; a terrain without one uses the meadow's
 - `src/view/`: models, explosions, sound, camera and on-screen display
 - `npm test`: checks the rules

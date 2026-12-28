@@ -1,6 +1,6 @@
 # Gob-Boom! design
 
-*Draft 7, 25 December 2026: eight goblins to choose from, seven terrains, a puzzle mode, rivers, traps, sheds and treasure chests. Steps 1 to 3 of the build order are playable. All numbers are starting points to tune by playing.*
+*Draft 8, 28 December 2026: eight goblins to choose from, ten terrains, puzzles, a sandbox, online play, rivers, traps, sheds and treasure chests. Steps 1 to 3 of the build order are playable. All numbers are starting points to tune by playing.*
 
 You are a goblin with too many explosives. Hop around a small, colorful battlefield, set up chain reactions, grab the gold, drink whatever the enemies drop, and buy worse ideas between rounds.
 
@@ -27,7 +27,7 @@ Each round, and each wave within it, has a new field, about as big as 12×12 til
 - Left click throws. Keys 1–6 or the mouse wheel switch explosives.
 - Throws go in a straight line. Crates, trees, walls and buildings block them, so blast a way through or step around. Kegs, enemies and rivers don't.
 - Throwing comes before moving, so you can throw and step away.
-- **Nudging:** throw at another explosive and yours takes its tile, knocking it one tile on, in whichever of 8 directions is nearest to the throw. An arrow and a ring show where it will stop.
+- **Nudging:** throw at another explosive and yours takes its tile, knocking it two tiles on, or one if there is no room for two, in whichever of 8 directions is nearest to the throw. An arrow and a ring show where it will stop.
   - The next tile must be free: no obstacle, explosive, enemy or goblin. Otherwise you can't throw there.
   - It works on powder kegs, your own bombs, enemies' and other players'. A nudged bomb keeps its fuse and its owner.
   - Into open water, it sinks (a keg turns up again elsewhere later). Onto a trap, it sets the trap off, and a fire trap then lights the bomb.
@@ -39,7 +39,7 @@ Each round, and each wave within it, has a new field, about as big as 12×12 til
 |---|---|---|---|---|---|
 | **Gob Bomb** | Plus, 1 tile each way | End of your next turn | 1 | Every 2nd turn | Always yours |
 | **Cross Cracker** | Straight cross, 4 tiles each way | End of your next turn | 1 | Every 4th turn | 20 |
-| **Skewer Rocket** | Line, 6 tiles from the goblin | At once | 2 | Every 4th turn | 25 |
+| **Skewer Rocket** | Line, 6 tiles from where it is lit | End of the turn | 2 | Every 4th turn | 25 |
 | **Big Barrel** | 3×3 area | Only when something sets it off | 3 | Every 3rd turn | 20 |
 | **Firepot** | 3×3 area | End of this turn, then burns for 3 turns | 1 | Every 5th turn | 25 |
 | **Firework** | 5×5 area | End of this turn | 0: stuns enemies for 4 turns | Every 6th turn | 20 |
@@ -94,13 +94,13 @@ Paying at the end means the first kill in a long chain is worth as much as the l
 
 ## 5. Getting hurt
 
-- The goblin has 6 hearts.
+- The goblin has 5 hearts.
 - Your own blast costs 1 heart whatever its power, and flings you up to 2 tiles, comically. You can't be hurt again that turn.
 - One chain can only hurt you once.
 
 ## 6. Terrain and enemies
 
-Each round picks one of seven terrains at random, or the start screen can fix one for the whole run:
+Each round picks one of ten terrains at random:
 
 | Terrain | What is different |
 |---|---|
@@ -111,6 +111,9 @@ Each round picks one of seven terrains at random, or the start screen can fix on
 | **Jungle temple** | A mossy flagstone plaza below a stepped pyramid built of stone blocks. Broken colonnades stand in for long walls, and jade idols and clay urns for crates. Palms, parrots, fireflies and burning braziers. |
 | **Tavern** | An adventurers' tavern with a plank floor. There is always a long bar with stools, as tough as a wall, and round tables with chairs in place of trees and crates. Tall timbered walls on the two far sides hold a lit hearth, a quest board, bottle shelves, a dragon's head and crossed swords; the near walls are low so the room can be seen into. No rivers, and no sheds, so no treasure chests. Doors lead along a passage to the next room. Outside is the rest of the town: cobbled streets, houses, shops with signs, market stalls, lamp posts and a clock tower. |
 | **Pirate ship** | The main deck of a whole ship, longer than it is wide, with a bow, a raised stern deck and two rows of gun ports high above the water. Three masts stand in for trees, and crates, rope coils and fish barrels are the cargo. Cannons, as tough as walls, line the rails; they are scenery and don't fire. Deck cabins can hide treasure chests. No rivers. Ships lie side by side, and a plank leads from the gate to the next one, so the way off is always over the side opposite the way on. Rocks, islands, sharks and gulls around it. |
+| **Dungeon** | Flagstones and torchlit walls, with traps in plain sight and often a chest. |
+| **Factory** | Steel, brass, gears and steam. Conveyor belts carry bombs along. |
+| **Tabletop** | A games night: giant dice that blasts throw about, snacks, soda cans and miniature scenery. |
 
 - **Rivers** cross about half the fields, except castles, taverns and ships. Nobody can walk on water and bombs can't land in it, but shots and blasts cross it. Every river has two bridges.
 - **Bridges** break only when one chain lands 8 blast power on them, such as three Big Barrels. They are rebuilt after 14 turns.
@@ -123,7 +126,7 @@ Each round picks one of seven terrains at random, or the start screen can fix on
 |---|---|---|---|---|---|
 | **Mounted knight** | 2 | 2 | Lines up with you, rears for 1 turn, then charges in a straight line. Costs 2 hearts. Hitting something solid stuns it for 3 turns, and hitting a barrel sets it off. | 100 | 10 |
 | **Musket dwarf** | 1 | 2 | Keeps its distance, aims along a visible line for 2 turns, then fires. Costs 1 heart. | 120 | 12 |
-| **Wizard** | 3 | 1 | Teleports, marks a 3×3 area with you at its edge for 2 turns, then drops a fireball. Costs 1 heart. | 150 | 15 |
+| **Wizard** | 3 | 1 | Teleports, marks a 2×2 area with you in one corner for 2 turns, then drops a fireball. Costs 1 heart. | 150 | 15 |
 | **Archer** | 1 | 1 | Marks the single tile you are on, 1 turn ahead, and shoots over walls. Costs 1 heart. | 110 | 11 |
 | **Longbow** (from round 4) | 3 | 2 | Like the archer, but marks up to 3 tiles. Always leaves a way out. | 170 | 17 |
 | **Troublemaker** (from round 2) | 2 | 1 | Keeps away and throws traps near you. Half the time, one standing beside an explosive kicks it up to 4 tiles towards you, lit or not. | 130 | 13 |
@@ -161,7 +164,7 @@ Each round picks one of seven terrains at random, or the start screen can fix on
 | **Trow Tonic** | A treasure trow runs out and fetches gold within 3 tiles of you |
 
 - Drinking the same drink again resets its 15 turns. Time in the shop doesn't count.
-- Drinks also come **by parachute** in every mode with fighting. A ring and a countdown mark the tile 2 turns ahead. It is always one that every goblin still standing is about equally far from, on foot. One comes into sight 30 to 60 turns after the last, at random. Every object destroyed and every heart lost takes a turn off that. None come while three are lying about (`DROPS` in `src/data/tuning.js`).
+- Drinks also come **by parachute** in every mode with fighting. Only its shadow shows at first, on the tile it will land on, growing for 2 turns until the drink drops in. It is always one that every goblin still standing is about equally far from, on foot. One comes into sight 30 to 60 turns after the last, at random. Every object destroyed and every heart lost takes a turn off that. None come while three are lying about (`DROPS` in `src/data/tuning.js`). In the tavern, enemies drop drinks 20% more often and the wait for the next one is shorter to match (`MERRY`).
 - **In Vs.** there are no enemies to drop any, so parachutes are the main way: the first after 4 turns, then 6 to 9 turns after each landing, with at most two lying about. Liquid Gold and Trow Tonic never come, as nobody drops coins (`VERSUS.drops`).
 - Playing together, each name tag has a little bottle for every drink that player is on, with its tile emptying as it wears off. A green outline marks a Beverage Goblin.
 - Only three drinks work at once. Picking up a fourth pauses the game and asks whether to swap it for the oldest. A drink turned down stays on the ground. Drinks left at the end of a round are offered the same way, and the shop says which drink a purchase would replace.
@@ -171,7 +174,7 @@ Each round picks one of seven terrains at random, or the start screen can fix on
 
 ## 8. The goblins
 
-After picking Clear 'Em Out or Last Goblin Standing, the player chooses a goblin. All eight are available from the start, and the last one picked is remembered. What they can do is in `src/data/goblins.js`; their names, descriptions and lines are in `src/data/goblins.txt`.
+After picking Clear 'Em Out, or joining an online game, the player chooses a goblin. All eight are available from the start, and the last one picked is remembered. What they can do is in `src/data/goblins.js`; their names, descriptions and lines are in `src/data/goblins.txt`.
 
 | Goblin | Main talent | Second talent |
 |---|---|---|
@@ -201,24 +204,23 @@ After picking Clear 'Em Out or Last Goblin Standing, the player chooses a goblin
 
 ## 9. Runs and modes
 
-Both modes are a series of rounds with a shop between them. Losing all hearts ends the run. High scores are saved separately for each mode, in the browser.
+Clear 'Em Out and Boss Rush are a series of rounds with a shop between them. Losing all hearts ends the run. High scores are saved separately for each mode, in the browser.
 
-- **Last Goblin Standing (survival):** each round lasts 20 turns and enemies keep arriving. The aim is the highest score.
 - **Clear 'Em Out (defeat everyone):** each round has 2–3 waves. Each wave has an area of its own (see below). Clear them all to finish. Every third round (3, 6, 9 and so on) then ends with a boss (below). Waves stop growing at 11 enemies. Finishing in few turns pays up to 30 bonus gold.
 - **Puzzle:** no enemies, no hearts and no shop. Each arena comes with a few bombs, and every obstacle has to go.
   - Puzzles never run out. Each is built around the blast shapes of the bombs it gives: crates along a cross, trees in a row for a rocket, thickets for a Firepot, walls round a barrel that something else must light.
   - The generator then plays its own answer by the real rules, and throws the puzzle away if that fails. So every puzzle can be solved, though often in more than one way.
-  - On top of the bombs its answer needs, each puzzle gives spares for mistakes: 3 in puzzles 1 to 6, 4 in puzzles 7 to 16 while new bombs are joining, then 3. At least half are Gob Bombs.
-  - About 1 obstacle in 4 hides another bomb of a kind in the kit, at most 4 in a puzzle. From puzzle 17 it is about 1 in 7, at most 3. It drops when the obstacle is destroyed and waits there until the goblin walks over it. Being out of bombs doesn't lose while one can still be reached. The hiding places are part of the puzzle, so trying again finds them in the same spots.
+  - On top of the bombs its answer needs, each puzzle gives spares for mistakes: 3 in puzzles 1 to 9, 4 in puzzles 10 to 29 while new bombs are joining, then 3. At least half are Gob Bombs.
+  - About 1 obstacle in 4 hides another bomb of a kind in the kit, at most 4 in a puzzle. From puzzle 30 it is about 1 in 7, at most 3. It drops when the obstacle is destroyed and waits there until the goblin walks over it. Being out of bombs doesn't lose while one can still be reached. The hiding places are part of the puzzle, so trying again finds them in the same spots.
   - Aiming shows how many of the chosen bomb each obstacle in the blast would take, as it is now: a skull for one, or else the number. It assumes that every one of them reaches it, and counts the flames a Firepot leaves.
   - Bombs don't come back and nothing regrows. There's no turn limit.
   - Running out of bombs loses, and so does one hit from your own blast. **Try again** resets the same puzzle and the score you came in with.
   - Chains score as usual, and the best five runs are kept. Only solved puzzles count.
-  - It starts with Gob Bombs alone. Cross Crackers join at puzzle 3, rockets at 5, barrels at 7, powder kegs at 9 and Firepots at 11. The answer needs 2 bombs at first and one more every four puzzles, up to 8 at puzzle 23. The terrain changes every three puzzles.
-- **Bosses:** after three rounds of waves in Clear 'Em Out comes one of the other goblins, alone in an area of its own, and another after every three rounds from then on. It is never the one you are playing, and none comes back until you have met the rest. A boss throws the same bombs you do, dodges some of what it can see coming, and shows every attack a turn before it lands. It never throws one you couldn't step out of.
+  - It starts with Gob Bombs alone. Cross Crackers join at puzzle 3, rockets at 6, barrels at 10, powder kegs at 13 and Firepots at 15. The answer needs 2 bombs at first, 3 from puzzle 3 and one more every eight puzzles after that, up to 8 at puzzle 43. The terrain changes every three puzzles.
+- **Bosses:** after three rounds of waves in Clear 'Em Out comes a boss, one of the other goblins or a monster, alone in an area of its own, and another after every three rounds from then on. It is never the one you are playing, and none comes back until you have met the rest. A goblin boss throws the same bombs you do and dodges some of what it can see coming. Every boss shows its attacks a turn before they land, and never makes one you couldn't step out of.
   - Health is 4 plus 1.5 a round, up to 15, and less for the trickier ones. A bar at the top shows it. Only a blast of power 3 staggers a boss, a dazzle lasts 2 turns at most, and it stays a sheep for 2. Water costs it 2 hearts instead of drowning it.
   - All its bombs go off the very next turn. From round 5, so from the second boss on, the slower ones throw more often.
-  - Beating one is worth 500 points, 25 gold and a drink. It counts as three enemies toward the quick bonus. It then sits and cries until you leave.
+  - Beating one is worth 500 points, 25 gold and a drink. It counts as three enemies toward the quick bonus. A beaten goblin then sits and cries until you leave.
   - Everything worth tuning is in `src/data/bosses.js`. `node test/bosses.mjs 25 4` plays every fight 25 times with a player who doesn't look 4 times in 10.
 
 | Boss | How it fights |
@@ -231,19 +233,53 @@ Both modes are a series of rounds with a shop between them. Losing all hearts en
 | Spooncroft | Throws two bombs after he is hurt. His ballad has him throw without a pause for 4 turns |
 | Rahrah | Drinks as she fights: two throws, bigger blasts, a heart, or moving as well as throwing. Drops an extra drink |
 | Grizzleghast | Marks your tile, and turns you into a sheep that can't throw for 2 turns if you stay on it. A knock breaks the spell. One cast in 6 turns him into a chicken |
+| Giltmaw | A treasure chest with teeth. Bites, and licks gold out of your pocket from 4 tiles away. Swallows any lit bomb within 2 tiles, which goes off inside it for triple damage; spits kegs at you. Now and then it hides among chests that aren't there, healing until you find it. A hit while it hides counts double. Its one tell is that it breathes. Drops 30 extra gold |
+| Cinderwick the Dragon | Fills 2×2 tiles and has 2.25 times the health a boss would have. Each blast hurts it once, however many of its tiles are hit. Its arena loses at least 60% of its obstacles, so there is room to move. Breathes fire two tiles wide that fans out, leaving flames. Takes off, often just before a blast, and lands on the tiles it marked. Can't be hit in the air, or hurt by fire |
+| Morel the Mycomancer | Plants puffcaps, up to 7, that burst after 3 turns or as soon as anything sets them off. They only do harm to it when you set them off or nudge them |
+| Bombard Bob | Shells three places at once, or rolls straight at you until something stops it. A crash leaves it stunned, and hits then count double |
+| Grandfather Knot, the Awakened Oak | Grows trees around it, up to 6, and heals a heart for every 3 turns beside one. Its roots strike four tiles, and its branches hit hard up close. Fire hurts it double |
+| Big Mungo the Ogre | Picks up explosives within 2 tiles and throws them at you, then needs 3 turns before the next. Throws boulders, and swings a club for 2 hearts |
 
-- **Boss Rush:** bosses only, each fight on a new terrain, with all seven terrains used before one repeats (unless you picked one in the menu). First the other seven goblins one at a time, then all seven again two at a time, then three, up to all of them at once. When there are too few left to make up the number, someone comes back for more.
+- The monsters' art and sounds are from Kingdom Marches. `MONSTERS` in `src/data/bosses.js` says how each is drawn. Their lines are in `goblins.txt`.
+
+- **Boss Rush:** bosses only, each fight on a new terrain, with every terrain used before one repeats. Seven fights against one boss, then four against two, three against three, two each against four, five and six, and seven at once from then on. Nobody comes back until all thirteen have had a turn.
   - Several bosses together have less health each: 65% for two, 50% for three, 45% for four, then 40%. They still never leave you without a way out when they attack, and their bombs hurt each other.
   - The shop opens after every fight, and you get 2 hearts back before the next. Prices rise with the size of the group.
-  - `node test/rush.mjs` plays whole runs: a careful player gets past fight 16, a careless one usually falls between fights 5 and 9.
+  - `node test/rush.mjs` plays whole runs: a careful player usually gets past fight 12, a careless one mostly falls between fights 4 and 8.
 
-- **Gates:** every arena has a gate in one of its two far walls. Once a wave is beaten the goblin runs up to it, blows it open (laughing about it half the time) and dashes through into the next area: the same terrain in a different shape, entered from the opposite side past the wreck of the gate. Gold and drinks left behind are collected first, and every bomb is ready again. The last wave's gate leads to the shop, or to the boss when there is one, and the boss's to the shop, as does the one at the end of a survival round. Pressing a key or clicking hurries the scene along.
+- **Gates:** every arena has a gate in one of its two far walls. Once a wave is beaten the goblin runs up to it, blows it open (laughing about it half the time) and dashes through into the next area: the same terrain in a different shape, entered from the opposite side past the wreck of the gate. Gold and drinks left behind are collected first, and every bomb is ready again. The last wave's gate leads to the shop, or to the boss when there is one, and the boss's to the shop. Pressing a key or clicking hurries the scene along.
 - When a round is won, remaining enemies flee, gold and drinks on the ground are collected for you, and the next round starts on a fresh field. The first enemies are already there when it begins.
 - **Shop:** 3 random explosives and 2 random drinks after each round. Drinks cost 35 to 50 gold after round 1.
-  - Prices rise as rounds pay more, so there is usually enough for some of the shop but not all of it. In Clear 'Em Out they climb to 4.5 times by round 7. In Last Goblin Standing, which pays much less, they stay level for three rounds and reach 1.6 times.
+  - Prices rise as rounds pay more, so there is usually enough for some of the shop but not all of it. In Clear 'Em Out they climb to 4.5 times by round 7.
   - Captain Mumbleypeg earns enough extra to buy most or all of it in Clear 'Em Out. `node test/economy.mjs` plays random rounds and compares gold with prices.
 
 Rounds get harder by adding more enemies, new mixes and shorter gaps, not by giving enemies more health. Bosses and permanent unlocks come later.
+
+### Arenas
+
+- **Size:** the first rounds keep to the small sizes, and later ones get bigger.
+- **Shape:** arenas can be rectangles, or L, T, Z, U, O and plus shapes (`src/data/fields.js`). Ships, tabletops and puzzles are always plain squares or rectangles.
+- **Lakes:** outdoor arenas can have one or two small lakes, on their own or joined to a river. The ground is never cut in two by them.
+- **Dungeon:** torches on the walls, 2 to 4 traps lying in plain sight, and often a chest. No sheds.
+- **Factory:** steel, brass, gears and steam, which puffs from boilers and floor grates with a soft hiss. Conveyor belts carry bombs and powder kegs 2 tiles at the end of each turn (`BELTS`). They don't move goblins or enemies.
+- **Tabletop:** everyone is the size of a gaming miniature, among giant dice, snacks and soda cans. Dice can't be destroyed. A blast throws them up to 3 tiles. A 20 on the d20 gives every goblin a heart and 25 gold and stuns all enemies for 2 turns; a 1 brings another enemy (`DICE`). Enemies and bosses are plastic miniatures there (`src/view/mini.js`): in their usual colors, as if painted and varnished, on a round base (the Dragon's is square and fills its 2×2 tiles), and in one fixed pose. They are picked up and put down to move, rattle before an attack and tip forward to make it.
+
+### Sandbox
+
+Build a level: pick a terrain and size, then paint ground, obstacles, bombs, enemies and bosses. Play it, or save it to a file that anyone can open from Load Game or the Sandbox. A level with enemies is won when they are all gone; one without is free play. Every explosive is unlocked. `src/data/levels.js` reads the files and refuses anything that isn't a sound level.
+
+### Saving
+
+- Clear 'Em Out and Boss Rush are saved in the browser after each boss, on leaving its area. The game then asks whether to save a file as well. A loaded run opens in the shop after that boss.
+- Puzzle is saved at every puzzle, and asks about a file after every five.
+- Quick Load opens the newest save. There are two places: one for the latest Clear 'Em Out or Boss Rush run, and one for Puzzle. Load Game lists both, and opens files. Dying doesn't delete a save.
+
+### Playing together
+
+- **On a beat:** Co-op, Co-op Boss Rush and Vs. don't wait for anyone. Every 3 seconds the turn moves on, and each player can throw and move once in that time (`BEAT`). A bar under the prompt shows the time left. A key pressed just too early counts for the next beat.
+- A question, such as what to take from a chest, still pauses the game for everyone, for 15 seconds at most.
+- Every copy of the game stays alike because the beat itself goes through the relay, in the same order for all.
+- **Vs. Puzzle:** everyone races through the same five rooms, each in a copy of their own, with no waiting. Every 4 things you destroy send 3 or 4 more to whichever rival is furthest ahead, laid out to suit one kind of bomb, and that bomb with them. Your own blast, or running out of bombs, starts your room again. First through the last room wins. Small maps show how rivals are doing (`src/sim/duel.js`, `DUEL`).
 
 ## 10. Look
 

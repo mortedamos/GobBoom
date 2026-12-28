@@ -67,13 +67,13 @@ test('musket balls stop at walls and set off the first explosive they hit', () =
   assert.equal(of(turns(v, 6), 'windup').length, 0);
 });
 
-test('a wizard marks 3x3 off to one side, burns it two turns later, and teleports', () => {
+test('a wizard marks 2x2 with the goblin in a corner, burns it two turns later, and teleports', () => {
   const map = ['...........', '...........', '..G........', '..K........', '...........', '...........'];
   const [w, z] = fight(map, ['wizard', 8, 1]);
   assert.equal(of(turns(w, 2), 'fireball').length, 0);
-  assert.equal(w.foes.threats()[0].tiles.length, 9);
-  assert.notDeepEqual(z.mark, { x: 2, y: 2 });
-  z.mark = { x: 2, y: 3 };
+  assert.equal(w.foes.threats()[0].tiles.length, 4);
+  assert.ok(w.foes.threats()[0].tiles.some((t) => t.x === 2 && t.y === 2));
+  z.mark = { x: 2, y: 2 };
   const e = turn(w);
   assert.equal(of(e, 'fireball').length, 1);
   assert.equal(of(e, 'explode').length, 1);
@@ -88,7 +88,7 @@ test('one step the right way always leaves a fireball, wherever it is aimed', ()
     w.random = () => r;
     turn(w);
     const away = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => w.canEnter(1 + dx, 1 + dy)
-      && Math.max(Math.abs(1 + dx - z.mark.x), Math.abs(1 + dy - z.mark.y)) > 1);
+      && !w.foes.missile(z.mark).some((t) => t.x === 1 + dx && t.y === 1 + dy));
     assert.ok(away, JSON.stringify(z.mark));
     const e = [...turn(w), ...turn(w, away)];
     assert.equal(of(e, 'fireball').length, 1);
@@ -341,7 +341,7 @@ test('losing the last heart ends the run and stops the controls', () => {
 });
 
 test('enemies are on the field from the first moment, in every wave', () => {
-  for (const mode of ['clear', 'survival']) {
+  for (const mode of ['clear']) {
     const w = new World(makeField, { mode });
     assert.equal(w.foes.list.length, 2, mode);
     assert.ok(w.foes.list.every((f) => f.state === 'wait' && w.foes.distance(f.x, f.y) >= 4));

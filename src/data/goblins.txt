@@ -291,7 +291,7 @@ Description: One to sip, one to gulp, one to hold, and one just in case.
 
 Talents:
 - Can have 4 drinks working at once, not 3
-- Drinks last 18 turns, not 15, and enemies drop them more often
+- Drinks last 20 turns, not 15, and enemies drop them more often
 
 Start of a level:
 - I’ve had NINE coffees!
@@ -411,6 +411,129 @@ Won:
 
 Kaput:
 - Gobb try again…
+
+
+# The monsters below are only ever bosses, so they need no title or talents.
+
+=== giltmaw ===
+Name: Giltmaw
+Short name: Giltmaw
+
+Start of a level:
+- Open me. Go on.
+- Finders keepers. Keepers EATERS.
+
+Talent works:
+- Nom!
+- That one was spicy.
+- Mine! All mine!
+
+Hurt:
+- My hinges!
+- Hey! That's a feature!
+
+Kaput:
+- Fine. Take it all.
+
+
+=== dragon ===
+Name: Cinderwick the Dragon
+Short name: Cinderwick
+
+Start of a level:
+- Oh good. A snack that brought its own seasoning.
+- I was having such a lovely nap.
+
+Talent works:
+- Mind your heads!
+- Too slow, little one.
+
+Hurt:
+- My scales!
+- I just polished those!
+
+Kaput:
+- Back to bed, then...
+
+
+=== mycomancer ===
+Name: Morel the Mycomancer
+Short name: Morel
+
+Start of a level:
+- Mind the seedlings, please!
+- Welcome to my garden. Tread carefully.
+
+Talent works:
+- Grow, my lovelies!
+- Another one for the patch.
+
+Hurt:
+- My cap!
+- Not the mushrooms!
+
+Kaput:
+- I'll be compost by spring...
+
+
+=== bombard ===
+Name: Bombard Bob
+Short name: Bombard Bob
+
+Start of a level:
+- LOADED!
+- STAND STILL, PLEASE!
+
+Talent works:
+- FIRE!
+- INCOMING!
+
+Hurt:
+- MIND THE BARREL!
+- WHO TURNED ME ROUND?
+
+Kaput:
+- Pfffft.
+
+
+=== oak ===
+Name: Grandfather Knot
+Short name: Grandfather Knot
+
+Start of a level:
+- Hrrrm. You're the one who blew up my nephew.
+- Get off... my... roots.
+
+Talent works:
+- Up you come, saplings.
+- Ahhh. Good soil.
+
+Hurt:
+- Timb... no. Not yet.
+- Is that SMOKE?
+
+Kaput:
+- Timberrrr...
+
+
+=== ogre ===
+Name: Big Mungo
+Short name: Big Mungo
+
+Start of a level:
+- Mungo play CATCH!
+- You throw. Mungo throw back.
+
+Talent works:
+- You drop this!
+- Mungo good at catch!
+
+Hurt:
+- Ow! Not fair!
+- Mungo not ready!
+
+Kaput:
+- Mungo go home now.
 
 
 === gods ===

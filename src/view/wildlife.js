@@ -10,8 +10,8 @@ const KINDS = {
   stag: { size: 1.75, foot: 14 / 128, run: 6, room: 1.1 },
   rabbit: { size: 0.62, foot: 8 / 128, run: 4.5, room: 0.7 },
 };
-const HERDS = { meadow: ['deer', 'deer', 'stag', 'rabbit', 'rabbit'], winter: ['stag', 'deer', 'rabbit'], graveyard: [], castle: [], jungle: [], tavern: [], ship: [] };
-const FLOCKS = { meadow: 3, winter: 2, graveyard: 3, castle: 2, jungle: 4, tavern: 3, ship: 3 };
+const HERDS = { meadow: ['deer', 'deer', 'stag', 'rabbit', 'rabbit'], winter: ['stag', 'deer', 'rabbit'], graveyard: [], castle: [], jungle: [], tavern: [], ship: [], dungeon: [], factory: [], tabletop: [] };
+const FLOCKS = { meadow: 3, winter: 2, graveyard: 3, castle: 2, jungle: 4, tavern: 3, ship: 3, dungeon: 0, factory: 0, tabletop: 0 };
 const FEATHERS = { meadow: 0x6b5444, winter: 0xb5493a, graveyard: 0x23222a, castle: 0x8d92a3, tavern: 0x8d92a3, ship: 0xf4f4f0, jungle: [0xd8382f, 0x2f7fd0, 0x3fae49] };       // parrots
 
 export class Wildlife {

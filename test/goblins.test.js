@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { World } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
 import { GOBLINS, PLAYABLE, POWERS, SPELL_WAIT } from '../src/data/goblins.js';
+import { MONSTERS } from '../src/data/bosses.js';
 import { readScript } from '../src/data/script.js';
 import { DRINKS, ENEMIES, GOLD_CHANCE, GOLD_DROUGHT, HEARTS } from '../src/data/tuning.js';
 import { hush, of, randomizer, settle, turn, turns } from './play.js';
@@ -24,7 +25,7 @@ const OPEN = ['G........', '.........', '.........', '.........', '.........'];
 test('goblins.txt reads cleanly and covers every goblin', () => {
   const { goblins, gods, problems } = readScript(readFileSync(new URL('../src/data/goblins.txt', import.meta.url), 'utf8'));
   assert.deepEqual(problems, []);
-  assert.deepEqual(Object.keys(goblins).sort(), Object.keys(GOBLINS).sort());
+  assert.deepEqual(Object.keys(goblins).sort(), [...Object.keys(GOBLINS), ...Object.keys(MONSTERS)].sort());
   for (const id of PLAYABLE) for (const fact of ['name', 'short', 'role', 'line']) assert.ok(goblins[id][fact], `${id} ${fact}`);
   assert.ok(gods.length);
   assert.equal(PLAYABLE.length, 8);
@@ -128,11 +129,11 @@ test('new fires never cut short longer ones', () => {
   assert.deepEqual(w.fires, [{ x: 3, y: 3, left: 3 }]);
 });
 
-test('Rahrah holds four drinks for 18 turns, and is asked about a fifth', () => {
+test('Rahrah holds four drinks for 20 turns, and is asked about a fifth', () => {
   const { w } = fight('rahrah', OPEN);
   for (const type of ['gold', 'boom', 'stout', 'cider']) w.drink({ type });
   assert.equal(Object.keys(w.drinks).length, 4);
-  assert.equal(w.drinks.gold, 18);
+  assert.equal(w.drinks.gold, 20);
   assert.equal(w.pickUp({ type: 'punch' }), false);
   assert.equal(w.offer.lost, 'gold');
 });
@@ -333,7 +334,7 @@ test('teleporting goes to any free tile within 6, and picks up what is there', (
 });
 
 test('hundreds of turns of mayhem as every goblin never break the rules', () => {
-  for (const [n, goblin] of PLAYABLE.entries()) for (const mode of ['clear', 'survival']) {
+  for (const [n, goblin] of PLAYABLE.entries()) for (const mode of ['clear', 'rush']) {
     const { random, pick } = randomizer(n * 7 + 11);
     const w = new World((r, last, terrain, through) => makeField(r, last, terrain, through), { mode, goblin, random });
     let used = 0;

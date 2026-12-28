@@ -4,14 +4,15 @@ import { rude } from '../../server/profanity.js';
 import { PLAYABLE } from '../data/goblins.js';
 import { Link, RELAY, listGames } from '../net/relay.js';
 import { hueOf } from './mates.js';
-import { WORDS } from './words.js';
 
 const $ = (s) => document.querySelector(s);
 const NAME = 'gobboom.name';
 const EVERY = 6_000;         // ms between looks at the list
 const safe = (words) => String(words).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-const MODES = { coop: 'Co-op', cooprush: 'Co-op Boss Rush', versus: 'Vs.' };
-const about = ({ mode, friendly }) => (mode === 'versus' ? MODES.versus : `${MODES[mode]} · Friendly fire ${friendly ? 'on' : 'off'}`);
+const MODES = { coop: 'Co-op', cooprush: 'Co-op Boss Rush', versus: 'Vs.', puzzle: 'Vs. Puzzle' };
+// The relay knows nothing of Vs. Puzzle: to it, that is a Vs. game somewhere called 'puzzle'.
+const real = (mode) => (mode === 'puzzle' ? 'versus' : mode);
+const about = ({ mode, friendly, terrain }) => (mode === 'versus' && terrain === 'puzzle' ? MODES.puzzle : mode === 'versus' ? MODES.versus : `${MODES[mode]} · Friendly fire ${friendly ? 'on' : 'off'}`);
 const PROPER = /^[\p{L}\p{M}\p{N} _.'!?-]+$/u;           // as in server/rooms.js
 const NO = {
   bad: 'Something in there isn’t allowed.',
@@ -37,7 +38,6 @@ export class Lobby {
     $('#multi').hidden = !RELAY;
     if (!RELAY) return;
     $('#myname').value = hud.load(NAME) || '';
-    $('#mygoblin').innerHTML = PLAYABLE.map((id) => `<option value="${id}">${safe(WORDS[id].name)}</option>`).join('');
     const on = (s, type, run) => $(s).addEventListener(type, run);
     on('#multi', 'click', () => { onClick(); this.open(); });
     on('#lobbyback', 'click', () => { onClick(); this.back(); });
@@ -59,8 +59,9 @@ export class Lobby {
       onClick();
       this.link?.send({ t: 'ready', ready: !this.mine?.ready });
     });
+    on('#othergoblin', 'click', () => { onClick(); this.choose(); });
     on('#lobby', 'input', () => this.say(''));
-    window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.pane) this.back(); });
+    window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.pane && !$('#lobby').hidden) this.back(); });
     this.fire();
   }
 
@@ -68,7 +69,6 @@ export class Lobby {
     $('#start').hidden = true;
     $('#lobby').hidden = false;
     this.onSong('lobby');
-    $('#mygoblin').value = this.picker.chosen;
     this.show('list', words);
   }
 
@@ -81,7 +81,7 @@ export class Lobby {
     $('#start').hidden = false;
     this.onSong('title');
   }
-  hangUp() { this.link?.leave(); this.link = this.play = null; this.busy(false); }
+  hangUp() { if (this.picker.instead) this.picker.close(); this.link?.leave(); this.link = this.play = null; this.busy(false); }
 
   show(pane, words = '') {
     this.pane = pane;
@@ -142,23 +142,25 @@ export class Lobby {
     const wrong = this.wrong(name, 'yourself');
     if (wrong) { this.say(wrong); $('#myname').focus(); return null; }
     this.hud.save(NAME, name);
-    this.picker.choose($('#mygoblin').value);
     return { name, goblin: this.picker.chosen };
   }
   // Rivals' bombs always hurt, so there is nothing to choose.
   fire() {
-    const vs = $('#newform').elements.mode.value === 'versus';
+    const { value } = $('#newform').elements.mode;
+    const vs = real(value) === 'versus';
     const box = $('#friendly');
     if (vs && !box.disabled) this.wanted = box.checked;
     if (vs) box.checked = true; else if (box.disabled) box.checked = this.wanted;
     box.disabled = vs;
-    $('#firenote').textContent = vs ? 'Always on in Vs. Last goblin standing wins the round, first to two wins the match' : box.checked ? 'Your bombs, and whatever they set off, hurt your team' : 'Your bombs can’t hurt your team';
+    $('#firenote').textContent = value === 'puzzle' ? 'No use here: everyone has their own room. Destroy things to send more to your rival. First through five rooms wins' : vs ? 'Always on in Vs. Last goblin standing wins the round, first to two wins the match' : box.checked ? 'Your bombs, and whatever they set off, hurt your team' : 'Your bombs can’t hurt your team';
   }
   make() {
     const game = $('#newname').value.trim();
     const wrong = this.wrong(game, 'the game');
     if (wrong) { this.say(wrong); $('#newname').focus(); return; }
-    this.connect({ game, password: $('#newpass').value, create: true, mode: $('#newform').elements.mode.value, friendly: $('#friendly').checked });
+    const mode = $('#newform').elements.mode.value;
+    this.kind = mode;
+    this.connect({ game, password: $('#newpass').value, create: true, mode: real(mode), friendly: $('#friendly').checked });
   }
   connect(hello) {
     const me = this.me();
@@ -178,6 +180,8 @@ export class Lobby {
       Object.assign(this, { game: m.game, seat: m.seat, started: false });
       this.busy(false);
       this.show('room');
+      if (m.created && this.kind === 'puzzle') this.link.send({ t: 'setup', mode: 'versus', friendly: true, terrain: 'puzzle' });
+      this.choose();
     } else if (m.t === 'lobby') this.room(m);
     else if (m.t === 'start') {
       const { link } = this;
@@ -188,6 +192,7 @@ export class Lobby {
       this.play = this.onStart({ start: m, seat: this.seat, send: (act) => link.send({ t: 'act', act }) });
     } else if (m.t === 'no' || m.t === 'lost') {
       const words = NO[m.why || 'lost'] || NO.bad;
+      if (m.t === 'lost' && this.picker.instead) { this.picker.close(); $('#lobby').hidden = false; }
       if (this.pane === 'room' && m.t === 'no') { this.say(words); return; }
       this.link = null;
       this.busy(false);
@@ -195,9 +200,21 @@ export class Lobby {
     }
   }
 
-  room({ players, host, mode, friendly }) {
+  // Which goblin to be, once in the room. Nobody can start without you meanwhile.
+  choose() {
+    const { link } = this;
+    link.send({ t: 'ready', ready: false });
+    $('#lobby').hidden = true;
+    this.picker.open('room', (id) => {
+      $('#lobby').hidden = false;
+      if (id && link === this.link) link.send({ t: 'ready', ready: false, goblin: id });
+      if (!document.body.classList.contains('touch')) $('#ready').focus();
+    });
+  }
+
+  room({ players, host, mode, friendly, terrain }) {
     this.mine = players.find((p) => p.seat === this.seat);
-    $('#roomabout').textContent = about({ mode, friendly });
+    $('#roomabout').textContent = about({ mode, friendly, terrain });
     $('#crew').innerHTML = [0, 1, 2, 3].map((seat) => {
       const p = players.find((q) => q.seat === seat);
       if (!p) return '<div class="free"><i></i><strong>Free</strong><small></small></div>';

@@ -355,7 +355,7 @@ class Copy {
       const start = this.line.got.find((m) => m.t === 'start');
       if (!start) return;
       const source = (random, last, terrain, through) => makeField(random, last, terrain || start.terrain, through);
-      this.world = new World(source, { mode: 'survival', random: randomizer(start.seed).random, goblin: start.players[0].goblin });
+      this.world = new World(source, { mode: 'clear', random: randomizer(start.seed).random, goblin: start.players[0].goblin });
     }
     const w = this.world;
     for (let i = 0; i < 50 && !w.over; i++) {

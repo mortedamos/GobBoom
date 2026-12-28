@@ -131,6 +131,8 @@ test('barrels with nothing to light them count as running out', () => {
   settle(w);
   w.throwNow('rocket', 0, 1);
   settle2(w);
+  w.press(null);
+  settle2(w);
   assert.equal(w.failed, 'empty');
 });
 

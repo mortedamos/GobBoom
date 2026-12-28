@@ -75,7 +75,7 @@ export const GOBLINS = {
   rahrah: {
     jitters: true, tint: 0xff6a3c, size: 1.05, pose: 2,
     hands: [[0.27, 0.69], [0.24, 0.18], [0.8, 0.51]], cheer: 3,
-    knack: { drinks: 4, drinkTurns: 18, drinkChance: DRINK_CHANCE + 0.1 },
+    knack: { drinks: 4, drinkTurns: 20, drinkChance: DRINK_CHANCE + 0.1 },
   },
   grizzleghast: {
     tint: 0x6fd6c8, size: 1.18, pose: 1,
