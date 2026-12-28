@@ -44,6 +44,8 @@ body:not([data-mode=fight]) :is(#hearts, #gold, #drinks), body:not([data-mode=fi
 #round { position: absolute; left: 50%; translate: -50% 0; min-width: 190px; padding: 5px 18px 7px; text-align: center; background: var(--panel); border-radius: 10px; }
 #round b { display: block; font: 400 13px/1.4 var(--title); color: var(--gold); }
 #round span { font: 400 20px/1.2 var(--title); font-variant-numeric: tabular-nums; }
+#editnow:not([hidden]) { display: block; }
+#editnow { margin: 5px auto 4px; padding: 4px 12px; font-size: 14px; white-space: nowrap; pointer-events: auto; background: var(--raised); border-radius: 7px; }
 #round.hurry span { color: #ff6a5a; }
 #round i { display: block; height: 9px; margin: 5px 0 3px; border-radius: 5px; background: linear-gradient(#ff4256, #ff4256) 0 / calc(var(--left, 1) * 100%) 100% no-repeat #4a3a50; transition: background-size .3s; }
 #bars { list-style: none; padding: 0; } #bars[hidden] { display: none; }
@@ -307,6 +309,9 @@ body:not(.touch) :is(#pad, #more, .full, .bytouch), body[data-mode=menu] :is(#pa
 .touch #score { font-size: 32px; }
 .touch #round { left: auto; right: var(--right); top: calc(max(12px, env(safe-area-inset-top)) + 38px); translate: 0; min-width: 0; padding: 3px 9px; text-align: right; }
 .touch #round:has(small) { right: calc(var(--right) + 56px); }
+.touch #editnow { position: absolute; top: 51px; right: 54px; margin: 0; min-height: 44px; padding: 6px 14px; background: var(--panel); border-radius: 10px; }     /* beside the menu */
+.touch #editnow kbd { display: none; }
+.touch #banner { width: max-content; max-width: 94vw; white-space: normal; text-align: center; }
 .touch #round b { display: inline; margin-right: 7px; } .touch #round span { font-size: 14px; }
 .touch #floaters { font-size: 21px; } .touch #drinks { margin-top: 16px; } .touch #drinks img { width: 28px; height: 28px; } .touch #drinks small { display: none; }
 .touch #drinks li { padding: 1px 9px 1px 4px; } .touch .drinks .party { padding: 2px 9px !important; } .touch .drinks .party strong { font-size: 13px; }
@@ -330,6 +335,7 @@ body:not(.touch) :is(#pad, #more, .full, .bytouch), body[data-mode=menu] :is(#pa
   .touch #banner { bottom: calc(var(--low) + var(--slot) + 62px); }
   .touch #chain { top: 12%; }
   .touch #hearts svg { width: 21px; } .touch #gold { margin-top: 4px; }
+  .touch #editnow { right: 108px; }
   .touch.more #options { grid-template-columns: repeat(3, 1fr); }
   /* Score on the left, table on the right. */
   #wept { float: left; width: 84px; height: 84px; margin: 0; } .touch #over .card { padding: 10px 20px 12px; } .touch #over h2 { font-size: 34px; }

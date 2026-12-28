@@ -205,6 +205,7 @@ window.addEventListener('keydown', (e) => {
     else if (e.code === 'Space' || KEYS[e.code]) e.preventDefault();
     return;
   }
+  if (e.code === 'Escape' && world.sandbox) { if (!e.repeat) editLevel(); return; }
   if (KEYS[e.code]) {
     e.preventDefault();
     if (e.repeat) return;
@@ -278,7 +279,16 @@ const sandbox = new Sandbox({
   faces: { ...Object.fromEntries(SKINS.map((id) => [id, art[id]])), ...Object.fromEntries(PLAYABLE.map((id) => [id, art[`goblin_${id}`]])), start: art.goblin },
 });
 $('#sandbox').addEventListener('click', () => { sound.start(); sound.select(); sandbox.open(); });
-$('#editlevel').addEventListener('click', () => { const l = level; menu(); if (!sandbox.own) { sandbox.remember(); sandbox.level = structuredClone(l); } sandbox.open(); });
+// Back to building the level being played. Somebody else's takes the place of the one on the bench.
+function editLevel() {
+  const l = level;
+  menu();
+  const swap = !sandbox.own && JSON.stringify(l) !== JSON.stringify(sandbox.level);
+  if (swap) { sandbox.remember(); sandbox.level = structuredClone(l); }
+  sandbox.open();
+  if (swap) sandbox.say('Undo brings back the level you were building before.');
+}
+for (const q of ['#editlevel', '#editnow']) $(q).addEventListener('click', (e) => { e.currentTarget.blur(); sound.select(); editLevel(); });
 const mainMenu = new Menu({ hud, sound, haptics, setCalm, click: () => { sound.start(); sound.select(); }, resume, play: (level) => sandbox.play(level) });
 $('#reset').addEventListener('click', (e) => {
   e.target.blur();

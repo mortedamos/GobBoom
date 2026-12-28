@@ -13,7 +13,8 @@ const boom = (w, type, x, y) => w.detonate({ id: 0, type, x, y, chain: null });
 const give = (w, ...ids) => ids.forEach((type) => w.drink({ type }));
 
 test("Clear 'Em Out: two waves, then a shop, then a fresh field", () => {
-  const w = new World(makeField, { mode: 'clear' });
+  // Not a dungeon, where there is gold lying about from the start.
+  const w = new World((random, last, _, ...rest) => makeField(random, last, 'meadow', ...rest), { mode: 'clear' });
   w.obstacles.clear();
   const e = w.drain();
   for (let i = 0; i < 40 && w.phase !== 'shop'; i++) { if (w.foes.list.length) w.foes.list = []; e.push(...turn(w)); }

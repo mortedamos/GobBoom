@@ -266,7 +266,7 @@ Rounds get harder by adding more enemies, new mixes and shorter gaps, not by giv
 
 ### Sandbox
 
-Build a level: pick a terrain and size, then paint ground, obstacles, bombs, enemies and bosses. Play it, or save it to a file that anyone can open from Load Game or the Sandbox. A level with enemies is won when they are all gone; one without is free play. Every explosive is unlocked. `src/data/levels.js` reads the files and refuses anything that isn't a sound level.
+Build a level: pick a terrain and size, then paint ground, obstacles, bombs, enemies and bosses. Play it, or save it to a file that anyone can open from Load Game or the Sandbox. A level with enemies is won when they are all gone; one without is free play. Every explosive is unlocked. **Edit level** (or Esc) goes back to the builder at any time while playing, and the level is kept in the browser as you build. `src/data/levels.js` reads the files and refuses anything that isn't a sound level.
 
 ### Saving
 

@@ -224,6 +224,7 @@ export class Hud {
     this.lastLoot = this.lastOffer = undefined;
     document.body.dataset.mode = ['practice', 'puzzle'].includes(mode) ? mode : 'fight';
     $('#reset').textContent = mode === 'puzzle' ? 'Restart puzzle' : 'Restart';
+    $('#editnow').hidden = mode !== 'sandbox';
     $('#shop').hidden = true;
     this.lastDrinks = null;
     this.shown = 0;
