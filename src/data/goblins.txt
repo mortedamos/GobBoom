@@ -75,7 +75,7 @@ Description: Or was it 157? He carries a holy symbol for each, and shouts for al
 
 Talents:
 - Any drink also restores a heart
-- Once a round, one of his gods saves him from losing his last heart
+- Once a round, a god saves him from losing his last heart: 3 hearts, all bombs ready and a drink
 
 Start of a level:
 - Let us bray!

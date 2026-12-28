@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { makeField, tour } from '../src/data/fields.js';
-import { BOSSES, BOSS_HEALTH, HEX, MIRACLE, MONSTERS } from '../src/data/bosses.js';
+import { BOSSES, BOSS_HEALTH, BOSS_LIFE, HEX, MIRACLE, MONSTERS } from '../src/data/bosses.js';
 import { GOBLINS, PLAYABLE } from '../src/data/goblins.js';
 import { THROWABLE } from '../src/data/tuning.js';
 import { hush, of, randomizer, settle, turn } from './play.js';
@@ -311,7 +311,7 @@ test('the Dragon cannot be touched in the air, comes down where it showed, and d
 
 test('the Dragon fills four tiles, has over twice the health, and is hurt once by each blast', () => {
   const { w, e } = face('dragon', [5, 4]);
-  assert.equal(e.most, Math.round(2.25 * BOSS_HEALTH(w.round, BOSSES.dragon.tough)));
+  assert.equal(e.most, Math.round(BOSS_LIFE * Math.round(2.25 * BOSS_HEALTH(w.round, BOSSES.dragon.tough))));
   for (const [x, y] of [[5, 4], [6, 4], [5, 5], [6, 5]]) {
     assert.equal(w.foes.at(x, y), e);
     assert.ok(!w.canEnter(x, y) && !w.canLand('gob', x, y));

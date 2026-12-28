@@ -70,12 +70,21 @@ test('Stabscotch heals from any drink, and is saved from the last heart once a r
   w.drink({ type: 'mead' });
   assert.equal(w.hearts, HEARTS);
   w.hearts = 2;
+  w.drinks = { gold: 5, mead: 5, brew: 5 };
+  w.ammo.gob = 0;
+  w.recharging = [{ type: 'gob', turns: 2 }];
+  w.drain();
   w.hurt(3, { x: 1, y: 0 }, 0);
-  assert.equal(w.hearts, 1);
+  assert.equal(w.hearts, 3);
   assert.equal(w.over, false);
-  assert.ok(of(w.drain(), 'hurt')[0].saved);
+  assert.deepEqual([w.ammo.gob, w.recharging.length], [w.capacity('gob'), 0]);
+  assert.equal(Object.keys(w.drinks).length, 3);       // no room for another
+  const seen = w.drain();
+  assert.ok(of(seen, 'hurt')[0].saved);
+  assert.equal(of(seen, 'drink').length, 0);
   settle(w);
   turn(w);
+  w.hearts = 1;
   w.hurt(1, { x: 1, y: 0 }, 0);
   assert.equal(w.over, true);
   const { w: next } = fight('stabscotch', OPEN);
@@ -83,6 +92,12 @@ test('Stabscotch heals from any drink, and is saved from the last heart once a r
   next.phase = 'shop';
   next.nextRound();
   assert.equal(next.blessed, true);
+  const { w: dry } = fight('stabscotch', OPEN);
+  dry.drinks = { gold: 5, mead: 5 };
+  dry.hearts = 1;
+  dry.hurt(1, { x: 1, y: 0 }, 0);
+  assert.equal(Object.keys(dry.drinks).length, 3);     // something he didn't have
+  assert.equal(dry.hearts, 4);                         // and any drink restores one more
 });
 
 test('Laurel\u2019s glitter dazes beside the blast, titans included, and Fireworks last longer', () => {

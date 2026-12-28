@@ -338,7 +338,7 @@ export class World {
     this.each((p) => {
       this.unlocked = T.THROWABLE.filter((id) => id === 'gob' || this.sandbox || this.bought.includes(id));
       this.bought = [];
-      this.blessed = this.knack.miracle;
+      this.blessed = !!this.knack.miracle;
       p.ready = false;
       if (this.versus) this.hearts = T.HEARTS;
     });
@@ -1629,11 +1629,12 @@ export class World {
 
   wound(cost) {
     const saved = this.blessed && cost >= this.hearts;
-    if (saved) { cost = this.hearts - 1; this.blessed = false; }
+    if (saved) { cost = this.hearts; this.blessed = false; }
     this.hasten(Math.min(cost, this.hearts));
     this.hearts = Math.max(0, this.hearts - cost);
     this.heartbroken = this.knack.heartbreak;
     this.emit('hurt', { cost, saved });
+    if (saved) this.miracle();
     if (!this.hearts && this.coop) {
       this.me.down = true;
       this.emit('downed');
@@ -1643,6 +1644,18 @@ export class World {
       this.over = true;
       this.emit('kaput');
     }
+  }
+
+  // The Bishop's gods step in: hearts, every bomb ready again, and a drink if he has room for one.
+  miracle() {
+    this.hearts = Math.min(T.HEARTS, this.knack.miracle);
+    const bombs = this.recharging.length > 0;
+    for (const { type } of this.recharging) this.ammo[type] = this.capacity(type);
+    this.recharging = [];
+    this.emit('miracle', { hearts: this.hearts, bombs });
+    if (Object.keys(this.drinks).length >= this.knack.drinks) return;
+    const fresh = this.brews.filter((id) => !this.drinks[id]);
+    if (fresh.length) this.drink({ type: fresh[Math.floor(this.random() * fresh.length)] });
   }
 
   fling(source, distance) {

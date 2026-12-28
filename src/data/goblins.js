@@ -16,7 +16,7 @@ const PLAIN = {
   embers: 0,                    // chance that its bombs leave a turn of fire
   burns: 0,                     // extra turns from Firepots
   shrug: 0,                     // chance to ignore a chain of its own that catches it
-  miracle: false,               // saved from the last heart, once a round
+  miracle: 0,                   // hearts given back on losing the last one, once a round, with every bomb and a drink
   ballad: 0,                    // a chain this long takes a turn off every wait
   heartbreak: false,            // the next chain after being hurt starts one step up
   gobRange: 0,                  // extra tiles for Gob Bombs
@@ -48,7 +48,7 @@ export const GOBLINS = {
   stabscotch: {
     tint: 0xb58cf0, size: 1.18,
     hands: [[0.16, 0.64], [0.26, 0.19], [0.84, 0.53]], cheer: 1,
-    knack: { drinkHeals: 1, miracle: true },
+    knack: { drinkHeals: 1, miracle: 3 },
   },
   laurel: {
     tint: 0xff8fd8, size: 1.05, pose: 3,

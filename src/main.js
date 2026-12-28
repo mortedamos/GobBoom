@@ -558,6 +558,11 @@ const react = {
     if (me) { hud.hurt(); stage.shake(0.35); }
     if (cost) hud.floater(`-${cost}`, goblin.pos.x, 1.2, goblin.pos.z, 0xff4256, 1.3);
   },
+  miracle({ hearts, bombs }) {
+    const { x, z } = goblin.pos;
+    wait(0.7, () => { hud.floater(`+${hearts} hearts`, x, 0.2, z, 0xe58a9a, 1.1); sound.sparkle(); });
+    if (bombs) wait(2, () => hud.floater('All bombs ready!', x, 0.2, z, 0xffe98a, 1.1));
+  },
   kaput() {
     const ended = world;
     // In a race you go straight back to the start of the room.

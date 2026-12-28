@@ -6,6 +6,7 @@ import { GOBLINS } from './goblins.js';
 export const BOSS_HEALTH = (round, tough = 1) => Math.max(3, Math.round(Math.min(15, 4 + round * 1.5) * tough));
 // Boss Rush: one at a time for seven fights, then two at a time, and so on. Nobody comes back
 // until everyone has had a turn.
+export const BOSS_LIFE = 0.85;                         // of all that, for every boss there is, however many at once
 export const RUSH = {
   size: (fight) => 1 + [7, 11, 14, 16, 18, 20].filter((last) => fight > last).length,      // at once
   tough: (n) => [1, 0.65, 0.5, 0.45][n - 1] || 0.4,    // of a boss's usual health, with n of them there

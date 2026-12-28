@@ -1,7 +1,7 @@
 // A boss is one of the other goblins, or a monster. Goblins throw the same bombs you do.
 // Like every enemy they all show where they will strike a turn before they do.
 import * as T from '../data/tuning.js';
-import { BARRELS, BOSS, BOSSES, BOSS_HEALTH, BREATH, BREW, COMMUNIONS, FILCH, FRENZY, GROVE, HERDING, HEX, HOARD, HURL, LASH, MIRACLE, POSE, PUFFCAPS, REACH, ROLL, RUSH, SHELLS, SMITE, SHRUG, WEAK, knackOf } from '../data/bosses.js';
+import { BARRELS, BOSS, BOSSES, BOSS_HEALTH, BOSS_LIFE, BREATH, BREW, COMMUNIONS, FILCH, FRENZY, GROVE, HERDING, HEX, HOARD, HURL, LASH, MIRACLE, POSE, PUFFCAPS, REACH, ROLL, RUSH, SHELLS, SMITE, SHRUG, WEAK, knackOf } from '../data/bosses.js';
 import { dist } from './world.js';
 
 const { EXPLOSIVES } = T;
@@ -43,9 +43,10 @@ export class BossMind {
   prepare(e, who, crowd = 1) {
     const { tough, trick, wide, health: times = 1 } = BOSSES[who];
     const health = Math.round(Math.max(2, Math.round(BOSS_HEALTH(this.world.round, tough) * RUSH.tough(crowd) * (1 + T.EXTRA.health * (this.world.crew.length - 1)))) * times);
+    const life = Math.max(2, Math.round(health * BOSS_LIFE));
     Object.assign(e, {
       ...(wide && { wide }),
-      who, health, most: health, plan: null, reload: 1, trick: trick?.first ?? Infinity,
+      who, health: life, most: life, plan: null, reload: 1, trick: trick?.first ?? Infinity,
       loot: 0,          // the Captain: gold taken from you
       blessed: who === 'stabscotch',
       sad: false,       // Spooncroft: hurt since his last throw

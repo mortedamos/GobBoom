@@ -179,7 +179,7 @@ After picking Clear 'Em Out, or joining an online game, the player chooses a gob
 | Goblin | Main talent | Second talent |
 |---|---|---|
 | **Captain Mumbleypeg** | Enemies beaten within 2 tiles of her drop double gold | Enemies drop gold 8 times in 10, not 6 |
-| **Bishop Stabscotch** | Any drink also restores a heart | Once a round, one of his 142 gods saves him from losing his last heart |
+| **Bishop Stabscotch** | Any drink also restores a heart | Once a round, one of his 142 gods saves him from losing his last heart. He gets 3 hearts, every bomb is ready again, and he is given a random drink he doesn't have, if he has fewer than 3 |
 | **Laurel Ipsum** | Her bombs throw glitter 1 tile past the blast. Each enemy it touches has a 25% chance to be dazed for 2 turns, even a Titan | Fireworks daze for 5 turns, not 4 |
 | **Ranger Pilcrow** | Throws every explosive 1 tile further. His Skewer Rockets fly 1 tile further | Enemies beaten by the blast of a bomb he nudged are 10% likelier to drop a drink (35%, not 25%) and drop 10% more gold, rounded up |
 | **Professor Plumbbob** | His bombs have a 25% chance to leave fire for a turn. Firepots burn for 4 turns, not 3 | 50% chance that his own blasts don't hurt him when they catch him. Everyone else's always do |
@@ -218,7 +218,7 @@ Clear 'Em Out and Boss Rush are a series of rounds with a shop between them. Los
   - Chains score as usual, and the best five runs are kept. Only solved puzzles count.
   - It starts with Gob Bombs alone. Cross Crackers join at puzzle 3, rockets at 6, barrels at 10, powder kegs at 13 and Firepots at 15. The answer needs 2 bombs at first, 3 from puzzle 3 and one more every eight puzzles after that, up to 8 at puzzle 43. The terrain changes every three puzzles.
 - **Bosses:** after three rounds of waves in Clear 'Em Out comes a boss, one of the other goblins or a monster, alone in an area of its own, and another after every three rounds from then on. It is never the one you are playing, and none comes back until you have met the rest. A goblin boss throws the same bombs you do and dodges some of what it can see coming. Every boss shows its attacks a turn before they land, and never makes one you couldn't step out of.
-  - Health is 4 plus 1.5 a round, up to 15, and less for the trickier ones. A bar at the top shows it. Only a blast of power 3 staggers a boss, a dazzle lasts 2 turns at most, and it stays a sheep for 2. Water costs it 2 hearts instead of drowning it.
+  - Health is 4 plus 1.5 a round, up to 15, and less for the trickier ones, all cut by 15% (`BOSS_LIFE`). A bar at the top shows it. Only a blast of power 3 staggers a boss, a dazzle lasts 2 turns at most, and it stays a sheep for 2. Water costs it 2 hearts instead of drowning it.
   - All its bombs go off the very next turn. From round 5, so from the second boss on, the slower ones throw more often.
   - Beating one is worth 500 points, 25 gold and a drink. It counts as three enemies toward the quick bonus. A beaten goblin then sits and cries until you leave.
   - Everything worth tuning is in `src/data/bosses.js`. `node test/bosses.mjs 25 4` plays every fight 25 times with a player who doesn't look 4 times in 10.

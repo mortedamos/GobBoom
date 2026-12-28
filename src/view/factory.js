@@ -47,15 +47,17 @@ const crate = model([
   part(box(0.72, 0.5, 0.72), 0x8f7a6a, { p: [0, 0.27, 0] }), ...[-0.33, 0.33].flatMap((x) => [-0.33, 0.33].map((z) => part(box(0.12, 0.58, 0.12), STEEL[1], { p: [x, 0.29, z] }))),
   ...cog(0.3, BRASS).map((g) => g.rotateX(-1.1).translate(-0.08, 0.6, 0.06)), ...cog(0.2, STEEL[2]).map((g) => g.rotateX(-0.5).rotateY(0.8).translate(0.2, 0.62, -0.16)),
 ], 0.024);
-const barrelOil = model([
-  part(tube(0.31, 0.31, 0.74, 16), 0x3f8a8c, { p: [0, 0.38, 0] }), ...[0.05, 0.38, 0.72].map((y) => part(ring(0.315, 0.03), STEEL[2], { p: [0, y, 0], r: FLAT })),
-  part(tube(0.07, 0.07, 0.05, 8), BRASS, { p: [0.14, 0.77, 0] }), part(ball(0.12), 0xffe14d, { p: [0, 0.42, 0.29], s: [1, 1.25, 0.25] }),
-], 0.026);
+// Spare cogs threaded on a post. Nothing here may be barrel-shaped: those look like they go off.
+const cogStack = model([
+  part(box(0.8, 0.1, 0.8), DARK, { p: [0, 0.05, 0] }),
+  ...[[0.42, STEEL[2], 0.2, 0], [0.34, BRASS, 0.38, 0.4], [0.38, STEEL[0], 0.56, 0.9], [0.24, BRASS, 0.74, 0.2]].flatMap(([r, c, y, a]) => cog(r, c).map((g) => g.rotateX(-Math.PI / 2).rotateY(a).translate(0, y, 0))),
+  part(tube(0.05, 0.05, 0.5, 8), STEEL[1], { p: [0, 0.9, 0] }), part(ball(0.09, 1), COPPER, { p: [0, 1.17, 0] }),
+], 0.022);
 
 export function machinery({ id, type, x, y }) {
   if (type === 'wall') return { make: wall[(x + y * 2) % 2], turn: 0 };
   if (type === 'tree') return { make: id % 2 ? boiler : steelBoiler, turn: 0 };
-  return id % 3 ? { make: crate, turn: id * 0.4 } : { make: barrelOil, turn: 0 };
+  return id % 3 ? { make: crate, turn: id * 0.4 } : { make: cogStack, turn: 0 };
 }
 
 // ---- the works ----
@@ -115,7 +117,7 @@ export function buildFactory(stage, world, rnd) {
   const flat = (i) => () => { const g = new THREE.Group(); const m = COGS[i].make(); m.rotation.x = -Math.PI / 2; m.position.y = 0.1; g.add(m); return g; };
   scatter(stage, world, rnd, [
     [() => { const m = tank(); return m; }, 2.4, 3, true], [() => { const m = chimney(); m.userData.vent = 4.1; return m; }, 2.2, 2, true],
-    [boiler, 1.3, 1, true], [steelBoiler, 1.3, 1, true], [crate, 1.2, 3], [barrelOil, 1.1, 2], [flat(0), 1.6, 1], [flat(2), 2.3, 1], [flat(3), 3, 1], [lamp, 1.4, 1, true], [ingots, 1.2, 2],
+    [boiler, 1.3, 1, true], [steelBoiler, 1.3, 1, true], [crate, 1.2, 3], [cogStack, 1.1, 2], [flat(0), 1.6, 1], [flat(2), 2.3, 1], [flat(3), 3, 1], [lamp, 1.4, 1, true], [ingots, 1.2, 2],
   ], 55, (m) => { if (m.userData.vent) stage.vents.push([m.position.x, m.userData.vent, m.position.z, rnd() * 3, true]); return rnd() * 6; });
 }
 
