@@ -40,7 +40,10 @@ export class Link {
     const { on } = this;
     if (m.t === 'no' && !this.in) {      // turned away: it hangs up next
       this.over = true;
-      on(this.since ? { t: 'lost' } : m);
+      on(this.since ? { t: 'lost', why: m.why === 'banned' ? m.why : undefined } : m);
+    } else if (m.t === 'no' && (m.why === 'idle' || m.why === 'banned')) {      // for good
+      this.over = true;
+      on({ t: 'lost', why: m.why });
     } else if (m.t === 'joined') {
       Object.assign(this, { in: true, code: m.code, game: m.game });
       if (!this.since) on(m);

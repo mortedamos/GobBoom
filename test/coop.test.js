@@ -4,6 +4,7 @@ import { World, DIRS } from '../src/sim/world.js';
 import { MONSTERS } from '../src/data/bosses.js';
 import { makeField } from '../src/data/fields.js';
 import { COIN_TURNS, DROPS, HEARTS, REVIVED, TICK, VERSUS } from '../src/data/tuning.js';
+import { possible } from '../server/acts.js';
 import { SEATS, hueOf } from '../src/view/mates.js';
 import { randomizer, of, hush } from './play.js';
 
@@ -472,6 +473,28 @@ test('time goes in the same steps on every copy, however fast it draws', () => {
     return seen;
   });
   for (const seen of steps) assert.ok(seen.every((dt) => dt === TICK) && Math.abs(seen.length - 2 / TICK) < 5);
+});
+
+test('time called too soon after the last is ignored by every copy', () => {
+  const { w, a } = pair();
+  const call = (ms) => { w.hear({ seat: a.seat, ms, act: { kind: 'beat', at: w.step } }); for (let i = 0; i < 400; i++) w.update(1 / 60); return w.step; };
+  assert.deepEqual([call(500), call(3000), call(3100), call(5400), call(6000), call(9000)], [1, 2, 2, 2, 3, 4]);
+});
+
+test('the relay knows every action these games send', () => {
+  const kinds = new Set();
+  for (const [mode, seeds, turns] of [['clear', 1, 200], ['rush', 4, 40], ['versus', 2, 60]]) for (let seed = 1; seed <= seeds; seed++) {
+    for (const { t, act } of party(seed, { mode, turns }).log) if (t === 'act') { assert.ok(possible(act, false), JSON.stringify(act)); kinds.add(act.kind); }
+  }
+  // Questions come up too seldom to wait for.
+  const { w } = pair();
+  w.send = (act) => { assert.ok(possible(JSON.parse(JSON.stringify(act)), false), JSON.stringify(act)); kinds.add(act.kind); };
+  w.loot = { x: 1, y: 1, items: [{ kind: 'gold', amount: 5 }] };
+  w.ask();
+  w.take(0); w.takeAll(); w.leaveChest();
+  w.offer = { bottle: { type: 'mead' }, lost: 'gold' };
+  w.answer(true);
+  for (const k of ['move', 'throw', 'beat', 'buy', 'next', 'take', 'takeAll', 'leaveChest', 'answer']) assert.ok(kinds.has(k), k);
 });
 
 test('that would notice a copy going astray', () => {

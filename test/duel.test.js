@@ -4,6 +4,8 @@ import { World } from '../src/sim/world.js';
 import { Duel, placeSet, sketch } from '../src/sim/duel.js';
 import { idle } from '../src/sim/puzzle.js';
 import { DUEL } from '../src/data/tuning.js';
+import { possible } from '../server/acts.js';
+import { LIMITS } from '../server/rooms.js';
 import { of, randomizer, settle } from './play.js';
 
 const seeded = (seed) => randomizer(seed).random;
@@ -100,4 +102,18 @@ test('trying a room again puts it back as it was', () => {
   idle(w);
   assert.equal(sketch(w), was);
   assert.deepEqual(w.drawn.supply, supply);
+});
+
+test('the relay knows every action a race sends', () => {
+  const kinds = new Set();
+  for (let seed = 1; seed <= 25; seed++) {
+    const { all, sent, deliver } = race(2, seed * 17);
+    for (let n = 1; n <= DUEL.rooms; n++) {
+      for (const a of all) { a.duel.update(1, a.w); for (let i = 0; i < DUEL.every; i++) a.duel.broke(); a.duel.solved(n); }
+      for (const { act } of sent) { assert.ok(possible(act, true) && JSON.stringify(act).length <= LIMITS.act, JSON.stringify(act)); kinds.add(act.kind); }
+      deliver();
+      for (const { w } of all) { w.obstacles.clear(); settle(w); }
+    }
+  }
+  assert.deepEqual([...kinds].sort(), ['done', 'room', 'set']);
 });

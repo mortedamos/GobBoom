@@ -39,6 +39,8 @@ It listens on `ws://127.0.0.1:5185`, for this computer only. Players who give th
 
 - `server/rooms.js`: games, seats, passwords, rejoining and the order of actions, with the list of messages at the top
 - `server/index.js`: the connections, and the settings for port, address and allowed web pages
+- `server/acts.js`: every action the game can send. **Anything else gets a player banned for 15 minutes, so when the game gets a new kind of action, add it here and update the relay on Azure before publishing the game**
+- `LIMITS` in `server/rooms.js` and `NET` in `server/index.js`: limits, idle closing, strikes and bans. The relay logs refusals, strikes, bans and idle closings, with scrambled addresses
 - `server/profanity.js`: which names are too rude, for both the lobby and the relay
 - `server/Dockerfile` and `.github/workflows/relay.yml`: package the relay for Azure Container Apps
 - `src/view/lobby.js` and `src/net/relay.js`: the lobby, and the game's end of the connection. A published build shows Multiplayer only if it was built with `VITE_RELAY` set to the relay's `wss://` address

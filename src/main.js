@@ -35,7 +35,7 @@ import { Touch } from './view/touch.js';
 import { Hud } from './view/hud.js';
 import { lineFor, nickname } from './view/words.js';
 import { Picker } from './view/picker.js';
-import { Lobby } from './view/lobby.js';
+import { Lobby, NO } from './view/lobby.js';
 import { Mates } from './view/mates.js';
 import { seeded } from './net/relay.js';
 import { Front } from './view/front.js';
@@ -297,6 +297,7 @@ function begin(mode, from = null) {
   resumed = from?.round || 0;
   if (from && !from.goblin) runBest = solvedBest = from.bestChain;
 }
+const lost = ({ why }) => NO[why] || 'Lost the connection to the game.';
 // Everyone has pressed Start. Returns what to do with each message from the relay.
 function together({ start, seat, send }) {
   const { seed, mode, friendly, terrain, players } = start;
@@ -314,7 +315,7 @@ function together({ start, seat, send }) {
     else if (m.t === 'away') hud.offline = true;
     // Anything sent just as the line went dead may never have arrived.
     else if (m.t === 'back') { hud.offline = false; w.sent.clear(); }
-    else if (m.t === 'lost' && !w.over) { menu(); lobby.open('Lost the connection to the game.'); }
+    else if (m.t === 'lost' && !w.over) { menu(); lobby.open(lost(m)); }
   };
 }
 // Vs. Puzzle: a world to yourself, and word of what the others are up to.
@@ -327,7 +328,7 @@ function race({ start: { seed, players }, seat, send }) {
   enter(w, mine);
   return (m) => {
     if (duel !== mine) return;
-    if (m.t === 'lost') { if (!mine.over) { menu(); lobby.open('Lost the connection to the game.'); } return; }
+    if (m.t === 'lost') { if (!mine.over) { menu(); lobby.open(lost(m)); } return; }
     if (m.t !== 'act' && m.t !== 'gone') return;
     const news = mine.hear(m);
     if (news?.set) { hud.announce(`${news.set.name} is sending you more!`); sound.warn?.(); }

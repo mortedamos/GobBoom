@@ -8,17 +8,21 @@ import { hueOf } from './mates.js';
 const $ = (s) => document.querySelector(s);
 const NAME = 'gobboom.name';
 const EVERY = 6_000;         // ms between looks at the list
+const ASLEEP = 10 * 60_000;  // ms without a sign of life, and it stops looking: that keeps the server up
 const safe = (words) => String(words).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const MODES = { coop: 'Co-op', cooprush: 'Co-op Boss Rush', versus: 'Vs.', puzzle: 'Vs. Puzzle' };
 // The relay knows nothing of Vs. Puzzle: to it, that is a Vs. game somewhere called 'puzzle'.
 const real = (mode) => (mode === 'puzzle' ? 'versus' : mode);
 const about = ({ mode, friendly, terrain }) => (mode === 'versus' && terrain === 'puzzle' ? MODES.puzzle : mode === 'versus' ? MODES.versus : `${MODES[mode]} · Friendly fire ${friendly ? 'on' : 'off'}`);
 const PROPER = /^[\p{L}\p{M}\p{N} _.'!?-]+$/u;           // as in server/rooms.js
-const NO = {
+export const NO = {
   bad: 'Something in there isn’t allowed.',
+  banned: 'The server has shut out your connection for a while. Try again in 15 minutes.',
   build: 'That game is on another version of Gob-Boom! Reload the page and try again.',
   busy: 'The server is full of games. Try again later.',
   full: 'That game is full.',
+  idle: 'Nobody did anything for 15 minutes, so the game was closed.',
+  many: 'You already have two games open. Close one first.',
   missing: 'That game has gone.',
   name: 'Someone in there already has your name. Pick another.',
   password: 'Wrong password.',
@@ -62,10 +66,13 @@ export class Lobby {
     on('#othergoblin', 'click', () => { onClick(); this.choose(); });
     on('#lobby', 'input', () => this.say(''));
     window.addEventListener('keydown', (e) => { if (e.code === 'Escape' && this.pane && !$('#lobby').hidden) this.back(); });
+    this.touched = Date.now();
+    for (const type of ['pointermove', 'pointerdown', 'keydown']) window.addEventListener(type, () => { this.touched = Date.now(); }, { passive: true });
     this.fire();
   }
 
   open(words) {
+    this.touched = Date.now();
     $('#start').hidden = true;
     $('#lobby').hidden = false;
     this.onSong('lobby');
@@ -101,6 +108,7 @@ export class Lobby {
 
   // ---- the list ----
   async look() {
+    if (document.hidden || Date.now() - this.touched > ASLEEP) { this.timer = setTimeout(() => this.look(), 1000); return; }
     const look = ++this.looks;
     const slow = setTimeout(() => { if (look === this.looks && !this.shown) this.fill('<p>Waking the server. This can take half a minute…</p>'); }, 2500);
     if (!this.shown) this.fill('<p>Looking for games…</p>');
@@ -191,7 +199,7 @@ export class Lobby {
       $('#lobby').hidden = true;
       this.play = this.onStart({ start: m, seat: this.seat, send: (act) => link.send({ t: 'act', act }) });
     } else if (m.t === 'no' || m.t === 'lost') {
-      const words = NO[m.why || 'lost'] || NO.bad;
+      const words = NO[m.why || m.t] || NO.bad;
       if (m.t === 'lost' && this.picker.instead) { this.picker.close(); $('#lobby').hidden = false; }
       if (this.pane === 'room' && m.t === 'no') { this.say(words); return; }
       this.link = null;

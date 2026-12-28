@@ -48,6 +48,7 @@ export class World {
     [this.me] = this.players;
     this.local = this.players.find((p) => p.seat === local) || this.me;
     this.inbox = [];         // what players did, yet to be acted on
+    this.lastBeat = 0;       // ms from the start, by the relay's clock
     this.sent = new Set();   // what this player did that hasn't come back
     this.send = () => {};
     this.still = false;
@@ -1215,10 +1216,11 @@ export class World {
   playNext() {
     const i = this.inbox.findIndex((m) => !this.waiting || m.t === 'gone' || (m.seat === this.asked.seat && ANSWERS.includes(m.act.kind)));
     if (i < 0) return;
-    const [{ t, seat, act }] = this.inbox.splice(i, 1);
+    const [{ t, seat, act, ms }] = this.inbox.splice(i, 1);
     const p = this.crew.find((q) => q.seat === seat);
     if (!p) return;
     this.acting = true;
+    this.heardAt = ms;
     this.as(p, () => { if (t === 'gone') this.part(p); else this.play(act); });
     this.acting = false;
     if (p === this.local && act) this.sent.delete([act.kind, act.id, act.n].join());
@@ -1236,7 +1238,13 @@ export class World {
       if (kind === 'buy' && !this.me.ready && this.buy(id)) this.emit('bought', { id });
       else if (kind === 'next') { this.me.ready = true; this.emit('ready'); }
     } else if (kind === 'beat') {
-      if (at === this.step && this.stage === 'plan') { this.stage = 'hop'; this.emit('beat'); }
+      // By the relay's clock, the same for everyone, so nobody can hurry the others along.
+      const soon = this.heardAt !== undefined && this.heardAt - this.lastBeat < T.BEAT.soonest * 1000;
+      if (at === this.step && this.stage === 'plan' && !soon) {
+        this.lastBeat = this.heardAt ?? 0;
+        this.stage = 'hop';
+        this.emit('beat');
+      }
     } else if (at === this.step && this.myTurn) {
       if (kind === 'throw' && Number.isInteger(x) && Number.isInteger(y)) this.throwNow(type, x, y);
       else if (kind === 'move' && (dir === null || DIRS.some(([i, j]) => i === dir?.[0] && j === dir?.[1]))) this.act(dir);

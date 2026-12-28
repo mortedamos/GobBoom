@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
-import { startRelay } from '../server/index.js';
+import { homeOf, startRelay } from '../server/index.js';
 import { LIMITS, REASONS, Rooms } from '../server/rooms.js';
 import { rude } from '../server/profanity.js';
 import { World, DIRS } from '../src/sim/world.js';
@@ -12,7 +12,8 @@ import { randomizer } from './play.js';
 const hello = { t: 'join', game: 'Bog', password: 'mudpie', name: 'Ann', goblin: 'gobb', build: 7, create: true, mode: 'coop' };
 function setUp(limits) {
   const clock = { t: 1000 };
-  const rooms = new Rooms({ now: () => clock.t, limits });
+  const logged = [];
+  const rooms = new Rooms({ now: () => clock.t, limits, log: (...entry) => logged.push(entry) });
   const connect = (address = 'home') => {
     const line = { address, got: [], closed: false, send(m) { this.got.push(JSON.parse(JSON.stringify(m))); }, close() { this.closed = true; } };
     line.say = (m) => { rooms.handle(line, m); return line; };
@@ -22,7 +23,7 @@ function setUp(limits) {
   };
   // Makes the game if there isn't one yet.
   const join = (name, more = {}, address) => connect(address).say({ ...hello, name, create: !rooms.games.has((more.game || 'Bog').trim().toLowerCase()), ...more });
-  return { rooms, clock, connect, join };
+  return { rooms, clock, connect, join, logged };
 }
 function started(names = ['Ann', 'Bob'], limits) {
   const s = setUp(limits);
@@ -30,7 +31,8 @@ function started(names = ['Ann', 'Bob'], limits) {
   for (const l of lines) l.say({ t: 'ready', ready: true });
   return { ...s, lines };
 }
-const move = { t: 'act', act: { kind: 'move', dir: [1, 0] } };
+const move = { t: 'act', act: { kind: 'move', dir: [1, 0], at: 1 } };
+const beat = (at) => ({ t: 'act', act: { kind: 'beat', at } });
 const refused = (line, why) => { assert.equal(line.last('no')?.why, why); assert.ok(REASONS.includes(why)); assert.equal(line.closed, true); };
 
 test('the first to join makes the game, and the same name and password get others in', () => {
@@ -96,13 +98,9 @@ test('actions are numbered in one order for everyone, whatever a player claims',
   const { lines: [ann, bob] } = started();
   ann.say(move);
   bob.say({ ...move, n: 99, seat: 0 });
-  ann.say({ t: 'act', act: { kind: 'stay' } });
-  assert.deepEqual(ann.all('act').map((a) => [a.n, a.seat, a.act.kind]), [[1, 0, 'move'], [2, 1, 'move'], [3, 0, 'stay']]);
+  ann.say({ t: 'act', act: { kind: 'next' } });
+  assert.deepEqual(ann.all('act').map((a) => [a.n, a.seat, a.act.kind]), [[1, 0, 'move'], [2, 1, 'move'], [3, 0, 'next']]);
   assert.deepEqual(ann.all('act'), bob.all('act'));
-  for (const act of [null, 'move', [], {}, { kind: 1 }, { kind: 'x'.repeat(LIMITS.act) }]) {
-    assert.equal(bob.say({ t: 'act', act }).got.at(-1).why, 'bad');
-  }
-  assert.equal(ann.all('act').length, 3);
 });
 
 test('a lost player gets back into the seat, with only what was missed', () => {
@@ -185,7 +183,7 @@ test('making a game and joining one are different things', () => {
 });
 
 test('friendly fire is as chosen, but always on between rivals', () => {
-  const { join } = setUp();
+  const { join } = setUp({ own: 9 });
   const on = (l) => l.last('lobby').friendly;
   assert.equal(on(join('Ann')), false);
   assert.equal(on(join('Ann', { game: 'Fen', friendly: true })), true);
@@ -222,18 +220,131 @@ test('there is a limit to games and to actions', () => {
   const { lines: [ann] } = started(['Ann', 'Bob'], { acts: 2 });
   ann.say(move).say(move).say(move);
   assert.equal(ann.last('no').why, 'long');
+  const many = setUp();
+  for (const game of ['Bog', 'Fen']) assert.ok(many.join('Ann', { game }).last('joined'));
+  refused(many.join('Ann', { game: 'Moor' }), 'many');
+  assert.ok(many.join('Bob', { game: 'Moor' }, 'away').last('joined'), 'but only for that address');
   assert.equal(ann.all('act').length, 2);
 });
 
 test('nonsense never brings the relay down', () => {
   const odd = [undefined, null, 0, -1, 1.5, true, '', 'x', '<b>', '\u202e', '__proto__', 'x'.repeat(4000), [], {}, { toString: 1 }, { length: 3 }];
   const keys = ['t', 'game', 'password', 'name', 'goblin', 'build', 'code', 'seen', 'ready', 'mode', 'terrain', 'act', 'create', 'friendly'];
-  const { rooms, connect, lines: [ann] } = started(undefined, { tries: Infinity });
+  const { rooms, connect, lines: [ann, bob] } = started(undefined, { tries: Infinity, knocks: Infinity, ban: 0 });
   const base = [hello, { t: 'rejoin', game: 'Bog', code: 'x', seen: 0, build: 7 }, { t: 'ready', ready: true }, { t: 'setup', mode: 'coop' }, move];
-  for (const m of odd) { connect().say(m); ann.say(m); }
-  for (const b of base) for (const k of keys) for (const v of odd) { const l = connect(); l.say({ ...b, [k]: v }); rooms.lost(l); ann.say({ ...b, [k]: v }); }
-  assert.ok(ann.say(move).last('act'));
+  const code = () => rooms.games.get('bog')?.players.find((p) => p.name === 'Ann')?.code;
+  assert.ok(code());
+  for (const m of odd) connect().say(m);
+  for (const b of base) for (const k of keys) for (const v of odd) { const l = connect(); l.say({ ...b, [k]: v }); rooms.lost(l); }
+  assert.ok(ann.say(move).last('act') && bob.last('act'), 'those playing notice nothing');
+  for (const m of [...odd, ...odd.map((v) => ({ ...move, act: v })), ...odd.map((v) => ({ ...move, act: { ...move.act, dir: v } }))]) started().lines[0].say(m);
   for (const name of ['<b>', '', '   ', 'x'.repeat(17), '\u202eAnn']) refused(connect().say({ ...hello, game: 'Fen', name }), 'bad');
+});
+
+// ---- playing fair ----
+test('what the game never sends gets an address banned for 15 minutes, and the seat goes at once', () => {
+  const wrong = [null, 'move', [], {}, { kind: 1 }, { kind: 'win' }, { kind: 'toString' }, { kind: 'move', dir: [1, 1], at: 1 }, { kind: 'move', dir: [2, 0], at: 1 },
+    { kind: 'move', dir: [1, 0] }, { kind: 'throw', type: 'gob', x: -1, y: 0, at: 1 }, { kind: 'throw', type: 'gob', x: 500, y: 0, at: 1 }, { kind: 'throw', type: 'gob', x: 1.5, y: 0, at: 1 },
+    { kind: 'beat', at: -1 }, { kind: 'beat', at: 1, extra: 1 }, { kind: 'done' }];
+  for (const act of wrong) {
+    const { join, clock, logged, lines: [ann, bob] } = started();
+    ann.address = 'away';
+    ann.say({ t: 'act', act });
+    refused(ann, 'banned');
+    assert.equal(bob.last('gone').seat, 0, JSON.stringify(act));
+    assert.deepEqual(logged.at(-1), ['banned', 'away', 'act']);
+    refused(join('Ann', { game: 'Fen' }, 'away'), 'banned');
+    assert.ok(join('Cat', { game: 'Fen' }).last('joined'), 'nobody else is');
+    clock.t += LIMITS.ban;
+    assert.ok(join('Ann', { game: 'Moor' }, 'away').last('joined'), 'and not for ever');
+  }
+});
+
+test('Vs. Puzzle has actions of its own', () => {
+  const { join } = setUp();
+  const [ann, bob] = [join('Ann', { mode: 'versus' }), join('Bob')];
+  ann.say({ t: 'setup', mode: 'versus', terrain: 'puzzle' });
+  for (const l of [ann, bob]) l.say({ t: 'ready', ready: true });
+  for (const act of [{ kind: 'room', n: 1, left: 9, map: '..G/#o.' }, { kind: 'set', to: 1 }, { kind: 'done' }]) assert.deepEqual(ann.say({ t: 'act', act }).last('act').act, act);
+  refused(bob.say(move), 'banned');
+});
+
+test('calling time again and again is three strikes and out, but a slow connection is not', () => {
+  const { clock, logged, lines: [ann, bob] } = started();
+  // Held up for half a minute, and then all at once. Everyone calls time on the same turn.
+  clock.t += 30_000;
+  for (let i = 1; i <= 10; i++) { ann.say(beat(i)).say(beat(i)); }
+  for (let i = 11; i <= 400; i++) { clock.t += 3000; ann.say(beat(i)); bob.say(beat(i)); }
+  assert.deepEqual(logged, []);
+  assert.equal(ann.last('act').ms, clock.t - 1000, 'with the time it came');
+  let calls = 0;
+  while (!bob.closed && calls < 100) { bob.say(beat(1000 + calls++)); clock.t += 100; }
+  assert.ok(calls < 20, `${calls}`);
+  refused(bob, 'banned');
+  assert.equal(ann.closed, false);
+});
+
+test('honest mistakes and wrong passwords never lead to a ban', () => {
+  const { rooms, join, lines: [ann, bob] } = started();
+  ann.say({ t: 'ready', ready: true }).say({ t: 'setup', mode: 'coop' });
+  for (let i = 0; i < 30; i++) join('Eve', { game: 'Fen', password: `guess${i}`, create: false }, 'away');
+  join('<b>', {}, 'away');
+  bob.say({ t: 'leave' }).say(move);
+  assert.equal(rooms.bans.size, 0);
+});
+
+test('someone banned doesn\u2019t keep the rest of the house from getting back in', () => {
+  const { rooms, connect, lines: [ann, bob, cat] } = started(['Ann', 'Bob', 'Cat']);
+  ann.say({ t: 'act', act: { kind: 'win' } });
+  rooms.lost(bob);
+  const back = (l) => connect().say({ t: 'rejoin', game: 'Bog', code: l.last('joined').code, seen: 0, build: 7 });
+  assert.ok(back(bob).last('missed'));
+  refused(back(ann), 'banned');
+  assert.equal(cat.closed, false);
+});
+
+test('a game where nobody does anything is closed, however long time keeps being called', () => {
+  const { rooms, clock, lines } = started();
+  const [ann, bob] = lines;
+  const pass = (ms, run) => { for (let t = 0; t < ms; t += 5000) { clock.t += 5000; run?.(t); rooms.tick(); } };
+  pass(LIMITS.idle - 5000, (t) => ann.say(beat(t / 5000 + 1)));
+  bob.say(move);
+  pass(LIMITS.idle - 5000, (t) => ann.say(beat(t / 5000 + 500)));
+  assert.equal(rooms.games.size, 1);
+  pass(5000);
+  for (const l of lines) refused(l, 'idle');
+  assert.equal(rooms.games.size + rooms.lines.size, 0);
+  const s = setUp();
+  const eve = s.join('Eve');
+  s.clock.t += LIMITS.idle;
+  s.rooms.tick();
+  refused(eve, 'idle');
+});
+
+test('knocking too often is refused, whether or not the password is right', () => {
+  const { join, clock } = setUp();
+  join('Ann', {}, 'home');
+  for (let i = 0; i < LIMITS.knocks; i++) join('Bob', {}, 'away').say({ t: 'leave' });
+  refused(join('Bob', {}, 'away'), 'tries');
+  assert.ok(join('Cat').last('joined'));
+  clock.t += LIMITS.triesFor;
+  assert.ok(join('Bob', {}, 'away').last('joined'));
+});
+
+test('nothing is remembered for longer than it has to be', () => {
+  const { rooms, clock, join, connect } = setUp();
+  join('Ann').say({ t: 'leave' });
+  connect('a').say({ t: 'x' });
+  rooms.strike(connect('b'), 'flood');
+  clock.t += LIMITS.ban;
+  rooms.tick();
+  assert.deepEqual([rooms.bans, rooms.strikes, rooms.tries, rooms.knocks].map((m) => m.size), [0, 0, 0, 0]);
+});
+
+test('a block of IPv6 addresses is one home', () => {
+  assert.equal(homeOf('2001:db8:0:1::5'), homeOf('2001:0db8:0000:0001:aaaa:bbbb:cccc:dddd'));
+  assert.notEqual(homeOf('2001:db8:0:1::5'), homeOf('2001:db8:0:2::5'));
+  assert.deepEqual(['1.2.3.4', '::ffff:1.2.3.4', undefined].map(homeOf), ['1.2.3.4', '1.2.3.4', '']);
 });
 
 // ---- over real connections ----
@@ -297,17 +408,74 @@ test('floods, huge messages, rubbish and silence are cut off', () => withRelay({
   for (let i = 0; i < 100; i++) flood.say({ t: 'ready', ready: false });
   await flood.until('closed');
   assert.equal(flood.code, 1008);
+  relay.rooms.strikes.clear();
   const huge = await joined('Bob');
   huge.say({ t: 'act', act: { kind: 'x'.repeat(5000) } });
   await huge.until('closed');
   assert.equal(huge.code, 1009);
+  const shut = async () => { const l = await dial(relay).open; l.say(hello); await l.until('closed'); assert.equal(l.got[0].why, 'banned'); relay.rooms.bans.clear(); };
+  await shut();
   const rubbish = await dial(relay).open;
   rubbish.say('{oops');
   await rubbish.until('closed');
-  assert.equal(rubbish.code, 1008);
+  assert.equal(rubbish.got[0].why, 'banned');
+  await shut();
   await (await dial(relay).open).until('closed');
   assert.ok(await joined('Cat'), 'and the relay is still there');
 }));
+
+test('one address only gets so many connections and calls, and so does everyone together', async () => {
+  const from = (ip) => ({ headers: { 'x-forwarded-for': ip } });
+  await withRelay({ proxied: true, net: { each: 2, lines: 3 } }, async (relay) => {
+    const first = await dial(relay, from('1.1.1.1')).open;
+    await dial(relay, from('1.1.1.1')).open;
+    await assert.rejects(dial(relay, from('1.1.1.1')).open, /429/);
+    await dial(relay, from('2.2.2.2')).open;
+    await assert.rejects(dial(relay, from('3.3.3.3')).open, /503/);
+    first.ws.close();
+    await first.until('closed');
+    await dial(relay, from('1.1.1.1')).open;
+  });
+  await withRelay({ proxied: true, net: { calls: 3, callRate: 0.001 } }, async (relay) => {
+    const look = async (ip) => (await fetch(`http://127.0.0.1:${relay.port}/games`, { headers: { origin: 'http://localhost:5183', 'x-forwarded-for': ip } })).status;
+    const seen = [];
+    for (const ip of ['1.1.1.1', '1.1.1.1', '1.1.1.1', '1.1.1.1', '2.2.2.2']) seen.push(await look(ip));
+    assert.deepEqual(seen, [200, 200, 200, 429, 200]);
+    await assert.rejects(dial(relay, from('1.1.1.1')).open, /429/);
+  });
+});
+
+test('three floods are a ban', () => withRelay({}, async (relay) => {
+  for (let n = 1; n <= 3; n++) {
+    const l = await dial(relay).open;
+    l.say(hello);
+    await l.until('joined');
+    for (let i = 0; i < 60; i++) l.say({ t: 'ready', ready: false });
+    await l.until('closed');
+    assert.equal(relay.rooms.bans.size, n === 3 ? 1 : 0);
+  }
+  const l = await dial(relay).open;
+  l.say(hello);
+  assert.equal((await l.until('no')).why, 'banned');
+}));
+
+test('the log says what happened, but not to whom, and a flood doesn\u2019t fill it', async () => {
+  const lines = [];
+  await withRelay({ proxied: true, write: (l) => lines.push(l), net: { logs: 4 } }, async (relay) => {
+    const say = async (ip, m) => { const l = await dial(relay, { headers: { 'x-forwarded-for': ip } }).open; l.say(m); await l.until('no'); };
+    const secret = { ...hello, game: 'Secret Fen', password: 'hunter22', name: 'Zed', create: false };
+    await say('7.7.7.7', secret);
+    await say('7.7.7.7', { t: 'hack' });
+    await say('8.8.8.8', secret);
+    for (let i = 0; i < 5; i++) await say('8.8.8.8', secret);
+  });
+  const said = lines.map((l) => JSON.parse(l)).filter((l) => l.what !== 'skipped');
+  assert.ok(said.length >= 4 && said.length <= 8);
+  assert.deepEqual(said.slice(0, 3).map((l) => [l.what, l.why]), [['refused', 'missing'], ['banned', 'message'], ['refused', 'missing']]);
+  assert.equal(said[0].who, said[1].who);
+  assert.notEqual(said[1].who, said[2].who);
+  for (const s of ['7.7.7.7', '8.8.8.8', 'Secret', 'hunter22', 'Zed']) assert.ok(!lines.join().includes(s), s);
+});
 
 test('a connection that stops answering is dropped', () => withRelay({ net: { ping: 60 } }, async (relay) => {
   const [well, dead] = [await dial(relay).open, await dial(relay, { autoPong: false }).open];
@@ -429,11 +597,13 @@ const playTogether = (seed) => withRelay({ seed: () => seed, net: { burst: 1e9 }
     }
     a.asked = b.asked = a.next;
     const w = a.world;
-    const act = w.offer ? { kind: 'answer', yes: random() < 0.5 }
-      : w.loot ? { kind: 'takeAll' }
+    const q = 0;
+    const at = 0;
+    const act = w.offer ? { kind: 'answer', yes: random() < 0.5, q }
+      : w.loot ? { kind: 'takeAll', q }
       : w.phase === 'shop' ? { kind: 'next' }
-      : w.throws && random() < 0.5 ? { kind: 'throw', type: 'gob', x: pick(w.w), y: pick(w.h) }
-      : { kind: 'move', dir: DIRS[pick(5)] || null };
+      : w.throws && random() < 0.5 ? { kind: 'throw', type: 'gob', x: pick(w.w), y: pick(w.h), at }
+      : { kind: 'move', dir: DIRS[pick(5)] || null, at };
     kinds.add(act.kind);
     copies[a.next % 2].line.say({ t: 'act', act });    // the players take it in turns
   }
