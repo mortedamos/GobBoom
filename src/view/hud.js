@@ -27,6 +27,10 @@ export class Hud {
   constructor(stage, icons, onPick) {
     this.stage = stage;
     this.icons = icons;
+    this.spying = null;
+    // On the way down, as the list is redrawn whenever anyone moves.
+    $('#rivals').addEventListener('pointerdown', (e) => { const li = e.target.closest('li'); if (li) { e.preventDefault(); this.spy(Number(li.dataset.seat)); } });
+    $('#spy').addEventListener('pointerdown', (e) => { e.preventDefault(); this.spy(this.spying); });
     this.shown = 0;
     this.best = Number(this.load('gobboom.bestChain')) || 0;
     this.slots = {};
@@ -233,21 +237,71 @@ export class Hud {
   }
 
   // Vs. Puzzle: how the rivals are getting on, or nothing.
-  setDuel(duel) { this.duel = duel; this.seen = null; $('#rivals').hidden = !duel; if (duel) { $('#reset').hidden = false; $('#reset').textContent = 'Restart room'; } }
+  setDuel(duel) {
+    if (duel !== this.duel) this.spying = null;
+    this.duel = duel;
+    this.seen = null;
+    this.jolts = new Set();
+    $('#rivals').hidden = !duel;
+    if (!duel) $('#spy').hidden = true;
+    else { $('#reset').hidden = false; $('#reset').textContent = 'Restart room'; }
+  }
+  // Looking in on a rival: their seat, or null.
+  spy(seat) { this.spying = seat === this.spying ? null : seat; this.seen = null; }
+  spyNext(stop) {
+    const seats = [...this.duel.rivals.map((p) => p.seat), null];
+    this.spy(stop ? this.spying : seats[(seats.indexOf(this.spying) + 1) % seats.length]);
+  }
+  jolt(p) { this.jolts.add(p.seat); }
   updateDuel() {
-    const { rivals } = this.duel;
+    const { duel } = this;
+    const { rivals } = duel;
     const now = JSON.stringify(rivals.map((p) => [p.seat, p.room, p.left, p.map]));
-    if (now === this.seen) return;
-    this.seen = now;
-    $('#rivals').innerHTML = rivals.map((p) => {
-      const rows = p.map.split('/');
-      const [w, h] = [rows[0].length || 1, rows.length];
-      const marks = rows.flatMap((r, y) => [...r].map((c, x) => (c === '.' ? '' : `<${c === '#' ? 'rect' : 'circle'} ${c === '#' ? `x="${x + 0.08}" y="${y + 0.08}" width=".84" height=".84" rx=".15" fill="#b98f5e"` : `cx="${x + 0.5}" cy="${y + 0.5}" r=".42" fill="${c === 'G' ? '#8dee4f' : '#ff4256'}"`}/>`))).join('');
-      return `<li><b>${safe(p.name)}</b><small>Room ${p.room} \u00b7 ${p.left} left</small><svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><rect width="${w}" height="${h}" fill="#67536d"/>${marks}</svg></li>`;
-    }).join('');
+    if (now !== this.seen) {
+      this.seen = now;
+      const bar = (p) => `<i class="far"><i style="width:${(duel.progress(p) * 100).toFixed(1)}%"></i></i>`;
+      $('#rivals').innerHTML = rivals.map((p) => {
+        const rows = p.map.split('/');
+        const [w, h] = [rows[0].length || 1, rows.length];
+        const marks = rows.flatMap((r, y) => [...r].map((c, x) => (c === '.' ? '' : `<${c === '#' ? 'rect' : 'circle'} ${c === '#' ? `x="${x + 0.08}" y="${y + 0.08}" width=".84" height=".84" rx=".15" fill="#b98f5e"` : `cx="${x + 0.5}" cy="${y + 0.5}" r=".42" fill="${c === 'G' ? '#8dee4f' : '#ff4256'}"`}/>`))).join('');
+        return `<li role="button" data-seat="${p.seat}" class="${p.seat === this.spying ? 'on' : ''}" aria-label="Look in on ${safe(p.name)}"><b>${safe(p.name)}</b><small>Room ${p.room} \u00b7 ${p.left} left</small>${bar(p)}<svg viewBox="0 0 ${w} ${h}" aria-hidden="true"><rect width="${w}" height="${h}" fill="#67536d"/>${marks}</svg></li>`;
+      }).join('');
+      const p = rivals.find((q) => q.seat === this.spying);
+      $('#spy').hidden = !p?.map || !!duel.over;
+      if (p) $('#spy').innerHTML = `<b>${safe(p.name)}</b><small>Room ${p.room} of ${DUEL.rooms} \u00b7 ${p.left} left</small>${bar(p)}${this.room(p)}<em>${document.body.classList.contains('touch') ? 'Tap to close' : '<kbd>Tab</kbd> Next <kbd>Esc</kbd> Close'}</em>`;
+    }
+    for (const seat of this.jolts) {
+      for (const el of [$(`#rivals [data-seat="${seat}"]`), seat === this.spying && $('#spy svg')]) {
+        if (el) el.animate([0, -5, 5, -3, 2, 0].map((x) => ({ translate: `${x}px ${Math.abs(x) / 2}px`, filter: `brightness(${1 + Math.abs(x) / 8})` })), 420);
+      }
+    }
+    this.jolts.clear();
+  }
+  // A rival's room, seen from the same side as your own.
+  room(p) {
+    const rows = p.map.split('/');
+    const [w, h] = [rows[0].length, rows.length];
+    const at = (x, y, up = 0) => `${x - y},${(x + y) / 2 - up}`;
+    const shape = (fill, ...points) => `<path fill="${fill}" d="M${points.join('L')}z"/>`;
+    const lines = [...Array(w - 1).keys()].map((i) => `M${at(i + 1, 0)}L${at(i + 1, h)}`).concat([...Array(h - 1).keys()].map((i) => `M${at(0, i + 1)}L${at(w, i + 1)}`)).join('');
+    const art = p.goblin === 'gobb' ? 'goblin' : `goblin_${p.goblin}`;
+    const things = [];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const c = rows[y][x];
+        const [cx, cy] = [x - y, (x + y + 1) / 2];
+        const [a, b, tall] = [0.08, 0.92, 0.75];
+        if (c === '#') things.push([x + y, `<g stroke="#2a1b2e" stroke-width=".07" stroke-linejoin="round">${shape('#9a6f43', at(x + a, y + b), at(x + b, y + b), at(x + b, y + b, tall), at(x + a, y + b, tall))}${shape('#7b5433', at(x + b, y + b), at(x + b, y + a), at(x + b, y + a, tall), at(x + b, y + b, tall))}${shape('#d3a86e', at(x + a, y + a, tall), at(x + b, y + a, tall), at(x + b, y + b, tall), at(x + a, y + b, tall))}</g>`]);
+        if (c === 'o') things.push([x + y, `<circle cx="${cx}" cy="${cy - 0.25}" r=".42" fill="#3b3a48" stroke="#ff4256" stroke-width=".14"/>`]);
+        if (c === 'G') things.push([x + y, `<ellipse cx="${cx}" cy="${cy}" rx=".7" ry=".35" fill="#8dee4f" opacity=".7"/><image href="${import.meta.env.BASE_URL}art/${art}.png" x="${cx - 1.1}" y="${cy - 2.05}" width="2.2" height="2.2" preserveAspectRatio="xMinYMid slice"/>`]);
+      }
+    }
+    things.sort((m, n) => m[0] - n[0]);
+    return `<svg viewBox="${-h - 0.2} -1.7 ${w + h + 0.4} ${(w + h) / 2 + 2}" role="img" aria-label="Their room">${shape('#7d6885', at(0, 0), at(w, 0), at(w, h), at(0, h))}<path d="${lines}" stroke="#67536d" stroke-width=".06"/>${things.map((t) => t[1]).join('')}</svg>`;
   }
   duelOver(duel) {
     const won = duel.over === duel.me;
+    $('#spy').hidden = true;
     $('#wept').src = `${import.meta.env.BASE_URL}art/down_${duel.me.goblin}.png`;
     $('#wept').hidden = won;
     $('#over h2').textContent = won ? 'You win!' : `${duel.over.name} wins!`;

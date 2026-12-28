@@ -184,7 +184,7 @@ export const wavesIn = (round) => (round <= 2 ? 2 : 3);    // Clear 'Em Out
 export const QUICK = { perEnemy: 6, base: 4, gold: 2, most: 30 };   // turns allowed, and gold per turn saved
 export const AREA_END = 1.3;         // the same, between waves
 // Leaving through the gate, in seconds.
-export const EXIT = { step: 0.11, longest: 1.3, wind: 0.2, fizz: 0.45, laugh: 1.25, admire: 0.35, laughs: 0.5, beyond: 3, enter: 0.75, hurry: 3 };
+export const EXIT = { step: 0.11, longest: 1.3, wind: 0.2, fizz: 0.45, laugh: 1.25, admire: 0.35, laughs: 0.5, beyond: 3, table: 8, enter: 0.75, hurry: 3 };
 export const ROUND_END = 2.2;        // seconds to enjoy the last boom before the shop
 
 // ---- drinks ----

@@ -75,7 +75,7 @@ export class Duel {
   // seeded(seed): a run of random numbers. send(act): to everyone, this player included.
   constructor({ seed, players, seat, send, seeded }) {
     Object.assign(this, { send, seat, count: 0, waiting: [], over: null, pause: 0 });
-    this.players = players.map((p) => ({ ...p, room: 1, left: 0, map: '', gone: false }));
+    this.players = players.map((p) => ({ ...p, room: 1, left: 0, full: 0, map: '', gone: false }));
     this.me = this.players.find((p) => p.seat === seat);
     // Everyone draws the same rooms, whatever else has happened to them.
     this.source = (random, last, wanted, through, n) => makePuzzle(seeded((seed + n * 7919) % 2147483646 + 1), this.level(n), last, null, through);
@@ -95,7 +95,11 @@ export class Duel {
   }
   solved(n) { if (n >= DUEL.rooms && !this.over) this.send({ kind: 'done' }); }
 
-  // From the relay. Returns { set: who sent it } or { winner }, when there is something to show.
+  // How far through all the rooms someone is, from 0 to 1.
+  progress(p) { return p === this.over ? 1 : (p.room - 1 + (p.full ? 1 - p.left / p.full : 0)) / DUEL.rooms; }
+
+  // From the relay. Returns { set: who sent it }, { winner }, { left: who } or { heard: who,
+  // blasts, broke }, when there is something to show or hear.
   hear({ t, seat, act }) {
     const p = this.players.find((q) => q.seat === seat);
     if (!p || this.over) return null;
@@ -106,7 +110,16 @@ export class Duel {
     if (act?.kind === 'done') return this.end(p);
     if (act?.kind === 'set' && act.to === this.seat && p !== this.me) { this.waiting.push(p); return { set: p }; }
     if (act?.kind === 'room' && Number.isInteger(act.n) && Number.isInteger(act.left) && typeof act.map === 'string' && /^[.G#o/]{0,280}$/.test(act.map)) {
+      const was = { ...p };
       Object.assign(p, { room: Math.max(1, Math.min(DUEL.rooms, act.n)), left: Math.max(0, act.left), map: act.map });
+      p.full = p.room === was.room ? Math.max(was.full, p.left) : p.left;
+      if (p === this.me || !was.map) return null;
+      // What must have gone off since they last said.
+      const moved = p.room !== was.room;
+      const bombs = (map) => map.split('o').length - 1;
+      const broke = Math.max(0, was.left - (moved ? 0 : p.left));
+      const blasts = Math.max(broke ? 1 : 0, bombs(was.map) - (moved ? 0 : bombs(p.map)));
+      if (blasts) return { heard: p, blasts, broke };
     }
     return null;
   }

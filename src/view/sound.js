@@ -357,6 +357,15 @@ export class Sound {
       this.hiss('bandpass', 1500, 1100, 0.1, 0.09, { delay: i * 0.17, q: 3 });
     }
   }
+  // Somebody else's bombs, a few rooms away: all rumble, and then bits falling down.
+  distant(blasts, broke) {
+    for (let i = 0; i < Math.min(4, blasts); i++) {
+      const delay = i * 0.24;
+      this.hiss('lowpass', 620, 70, 0.34, 0.8, { delay, attack: 0.02, echo: true });
+      this.tone('sine', 96, 36, 0.3, 0.55, { delay, attack: 0.015, echo: true });
+    }
+    for (let i = 0; i < Math.min(6, broke); i++) this.hiss('bandpass', 760, 380, 0.13, 0.12, { delay: 0.3 + i * 0.13, q: 2, echo: true });
+  }
   patter() { this.hiss('bandpass', 700, 400, 0.07, 0.04, { q: 2 }); }
   hiccup() { this.tone('sine', 330, 880, 0.22, 0.07); this.tone('square', 700, 260, 0.05, 0.06, { delay: 0.07 }); }
   party() {

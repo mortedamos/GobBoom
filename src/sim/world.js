@@ -537,14 +537,16 @@ export class World {
       this.emit('gateBlown', { gate: this.gate, laughs });
       go(laughs ? 'laugh' : 'admire');
     } else if ((s.step === 'laugh' || s.step === 'admire') && s.t >= T.EXIT[s.step]) {
+      // Off across the table there is nowhere to arrive at, so on until out of sight.
+      const beyond = this.terrain === 'tabletop' ? T.EXIT.table : T.EXIT.beyond;
       s.path = this.pathTo(this.routes([g.x, g.y]), this.gateway(0));
-      for (let n = 1; n <= T.EXIT.beyond; n++) s.path.push(this.gateway(n));
+      for (let n = 1; n <= beyond; n++) s.path.push(this.gateway(n));
       this.pace();
       s.left = s.path.length * s.each;
       // The others are right behind.
       s.others = this.living.filter((p) => p !== this.me).map((p) => {
         const path = this.pathTo(this.routes([p.goblin.x, p.goblin.y]), this.gateway(0));
-        for (let n = 1; n <= T.EXIT.beyond; n++) path.push(this.gateway(n));
+        for (let n = 1; n <= beyond; n++) path.push(this.gateway(n));
         const each = Math.min(T.EXIT.step, T.EXIT.longest / path.length);
         s.left = Math.max(s.left, path.length * each);
         return { p, path, each };

@@ -9,7 +9,6 @@ import { DROP } from './stage.js';
 import { NEXT, nextRoom } from './tavern.js';
 import { low as dungeonWall, crypt } from './dungeon.js';
 import { low as factoryWall, machinery } from './factory.js';
-import { makeHem, pieces } from './tabletop.js';
 
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const ball = (r, d = 1) => new THREE.IcosahedronGeometry(r, d);
@@ -123,7 +122,6 @@ function passage(long, out, own) {
 // More of the same through the doorway: a passage and the chamber at the end of it.
 const ROOMS = {
   dungeon: { wall: dungeonWall, piece: crypt }, factory: { wall: factoryWall, piece: machinery },
-  tabletop: { wall: (long) => () => { const g = new THREE.Group(); for (let i = 0; i < Math.round(long); i++) { const m = makeHem(); m.position.x = i - long / 2; g.add(m); } return g; }, piece: pieces },
 };
 function chamber(terrain, out, own) {
   const { wall, piece } = ROOMS[terrain];
@@ -141,7 +139,7 @@ function chamber(terrain, out, own) {
   }
   const add = (make, x, z, turn = 0) => { const m = make(); m.position.set(x, 0, z * out); m.rotation.y = turn; group.add(m); };
   for (const x of [-1.05, 1.05]) add(wall(hall, null), x, hall / 2 + 0.1, Math.PI / 2);
-  if (terrain !== 'tabletop') add(wall(wide, 0), 0, hall + 0.05);
+  add(wall(wide, 0), 0, hall + 0.05);
   add(wall(wide, null), 0, hall + deep);
   for (const x of [-wide / 2, wide / 2]) add(wall(deep, null), x, hall + deep / 2, Math.PI / 2);
   const none = { obstacleAt: () => null };
@@ -219,6 +217,7 @@ export class Gate {
       }
       return group;
     }
+    if (terrain === 'tabletop') return group;              // only the table, and whatever is on it
     if (terrain === 'ship') return nextShip(out, side, own);
     if (terrain === 'tavern') return passage(NEXT.hall, out, own);
     if (ROOMS[terrain]) return chamber(terrain, out, own);

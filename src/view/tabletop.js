@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { part, model } from './toon.js';
 import { makeDie } from './dice.js';
 import { scatter } from './room.js';
+import { LABEL, paintLabel } from './labels.js';
+import { DRINKS } from '../data/tuning.js';
 
 const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 const ball = (r, d = 2) => new THREE.IcosahedronGeometry(r, d);
@@ -41,18 +43,45 @@ export function pieces({ id, type, x, y }, world) {
 export const makeHem = model([part(box(1.02, 0.05, 0.13), 0x8c2f3c, { p: [0.5, 0.025, 0] })], 0.012);
 
 // ---- on the table ----
-const can = (main, band, mark) => model([
-  part(tube(1.28, 1.28, 4.1), main, { p: [0, 2.35, 0] }), part(tube(1.29, 1.29, 1.3), band, { p: [0, 2.4, 0] }),
+const can = (main) => model([
+  part(tube(1.28, 1.28, 4.1), main, { p: [0, 2.35, 0] }),
   part(tube(1.02, 1.28, 0.32), 0xd3d8e4, { p: [0, 4.55, 0] }), part(tube(1.28, 0.98, 0.32), 0xd3d8e4, { p: [0, 0.16, 0] }), part(tube(1.06, 1.06, 0.08), 0xeef1f7, { p: [0, 4.74, 0] }),
   part(tube(0.24, 0.24, 0.05, 12), 0xaab0c0, { p: [0.12, 4.81, 0.1], s: [1.5, 1, 1] }),
-  // A bold splat for a brand, all the way round.
-  ...[0, 1, 2, 3, 4].flatMap((i) => [part(ball(0.44), mark, { p: [0, 0, 1.2], s: [1, 1, 0.25] }), ...[0, 1, 2, 3, 4].map((j) => part(cone(0.16, 0.6, 5), mark, { p: [Math.cos(j * 1.257) * 0.5, Math.sin(j * 1.257) * 0.5, 1.2], r: [0, 0, j * 1.257 - Math.PI / 2], s: [1, 1, 0.3] }))].map((g) => g.rotateY(i * 1.257).translate(0, 2.4, 0))),
 ], 0.05);
-const CANS = [can(0xd8343f, 0xffffff, 0x2f8f4a), can(0x3f9e4a, 0xffe14d, 0x7a3fa8), can(0x7a3fa8, 0xffb03a, 0xffffff)];
-const bottle = model([
-  part(tube(1.15, 1.2, 4.2), 0x3f9a5c, { p: [0, 2.1, 0], skin: 'plain' }), part(tube(0.42, 1.15, 1.6), 0x3f9a5c, { p: [0, 5, 0], skin: 'plain' }), part(tube(0.4, 0.42, 1), 0x3f9a5c, { p: [0, 6.2, 0], skin: 'plain' }),
-  part(tube(0.5, 0.5, 0.45, 16), 0xd8343f, { p: [0, 6.9, 0] }), part(tube(1.21, 1.21, 1.6), 0xfff0c8, { p: [0, 2.6, 0] }), part(tube(1.22, 1.22, 0.3), 0xf08a2e, { p: [0, 3.2, 0] }), part(tube(1.22, 1.22, 0.3), 0xf08a2e, { p: [0, 2, 0] }),
+const bottle = (glass, cap) => model([
+  part(tube(1.2, 1.2, 4.2), glass, { p: [0, 2.1, 0], skin: 'plain' }), part(tube(0.42, 1.2, 1.6), glass, { p: [0, 5, 0], skin: 'plain' }), part(tube(0.4, 0.42, 1), glass, { p: [0, 6.2, 0], skin: 'plain' }),
+  part(tube(0.5, 0.5, 0.45, 16), cap, { p: [0, 6.9, 0] }),
 ], 0.05);
+
+// The game's own drinks.
+const labels = {};
+function label(id, radius) {
+  const known = labels[id];
+  if (known) return new THREE.Mesh(known.geometry, known.material);
+  const canvas = Object.assign(document.createElement('canvas'), { width: LABEL.w, height: LABEL.h });
+  const c = canvas.getContext('2d');
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  paintLabel(c, id, DRINKS[id]);
+  document.fonts?.load('100px "Lilita One"').then(() => { paintLabel(c, id, DRINKS[id]); map.needsUpdate = true; }, () => {});      // the first field can be built before the font is in
+  const geometry = new THREE.CylinderGeometry(radius, radius, (Math.PI * 2 * radius * LABEL.h) / LABEL.w, 40, 1, true).rotateY(-Math.PI / 3);
+  const m = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.1 }));
+  labels[id] = m;
+  return new THREE.Mesh(geometry, m.material);
+}
+const drink = (id, make, radius, y) => () => {
+  const g = new THREE.Group();
+  const m = label(id, radius);
+  m.position.y = y;
+  m.receiveShadow = true;
+  g.add(make(), m);
+  return g;
+};
+const canOf = (id) => drink(id, can(DRINKS[id].tint), 1.3, 2.4);
+const bottleOf = (id, glass, cap) => drink(id, bottle(glass, cap), 1.22, 2.35);
+const CANS = ['boom', 'cider', 'punch', 'gold'].map(canOf);
+const BOTTLES = [bottleOf('stout', 0x6a4a3a, 0xa98ad6), bottleOf('mead', 0xd9973a, 0xd8343f), bottleOf('trow', 0x3f9a5c, 0x9a86c8)];
 const bowl = (color, bits) => model([
   part(tube(2.5, 1.5, 1.3), color, { p: [0, 0.65, 0] }), part(new THREE.TorusGeometry(2.46, 0.13, 8, 32), color, { p: [0, 1.3, 0], r: FLAT }), part(ball(2.2, 3), bits[0], { p: [0, 0.95, 0], s: [1, 0.35, 1] }),
   ...Array.from({ length: 46 }, (_, i) => { const a = i * 2.4; const r = Math.sqrt(i / 46) * 2.1; return bits[1](Math.cos(a) * r, 1.72 - r * r * 0.1, Math.sin(a) * r, i); }),
@@ -89,7 +118,9 @@ const upright = Math.PI * 0.2;
 export function buildTable(stage, world, rnd) {
   const die = () => { const sides = [4, 6, 8, 20][Math.floor(rnd() * 4)]; return makeDie(sides, 1 + Math.floor(rnd() * sides), 1.25); };
   const of = (list) => () => list[Math.floor(rnd() * list.length)]();
+  // A different drink each time, until they have all been out.
+  const each = (list) => { let left = []; return () => { if (!left.length) left = [...list]; return left.splice(Math.floor(rnd() * left.length), 1)[0](); }; };
   // The big things first, so that there is always at least one of each kind that fits.
-  scatter(stage, world, rnd, [[of(CANS), 3, 3, true], [bottle, 3, 1, true], [of(BOWLS), 5.4, 3, true], [of(BOOKS), 8, 2, true], [dragon, 2.8, 2, true]], 12, () => upright + (rnd() - 0.5) * 0.9);
+  scatter(stage, world, rnd, [[each(CANS), 3, 3, true], [each(BOTTLES), 3, 2, true], [of(BOWLS), 5.4, 3, true], [of(BOOKS), 8, 2, true], [dragon, 2.8, 2, true]], 12, () => upright + (rnd() - 0.5) * 0.9);
   scatter(stage, world, rnd, [[die, 1.5, 6], [of(PENCILS), 5, 2], [sheet, 6.4, 2], [of(CARDS), 2.2, 3], [of(counters), 1.2, 2], [of(MINIS), 1.3, 2]], 30, () => upright + (rnd() - 0.5) * 1.6);
 }

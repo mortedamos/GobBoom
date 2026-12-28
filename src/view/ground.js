@@ -277,34 +277,124 @@ function paintPlates(w, h, rnd, grid) {
   return age(c, rnd, { blots: [[0.16, ['240 214 160', 0.14], 110]], strokes: [[3, ['rgb(96 88 98 / .28)', 'rgb(250 244 232 / .28)'], 14]] });
 }
 
-// A battle mat: cream vinyl ruled in squares, with a map drawn on it in marker.
+// What gets drawn on a battle mat, as strokes in a box about 2 across, up being up.
+const loop = (x, y, rx, ry, from = 0, turns = 1.08) => Array.from({ length: 15 }, (_, i) => { const a = from + (i / 14) * turns * Math.PI * 2; return [x + Math.cos(a) * rx * (1 + i * 0.006), y + Math.sin(a) * ry * (1 - i * 0.006)]; });
+const DOODLES = [
+  () => [[[0.35, -0.72], [0.95, -0.7], [0.98, 0.62], [-0.96, 0.66], [-0.93, -0.74], [-0.2, -0.7]], [[-0.2, -0.88], [-0.18, -0.52]], [[0.35, -0.9], [0.37, -0.54]], [[0.1, 0.1], [0.42, 0.42]], [[0.42, 0.08], [0.12, 0.44]]],      // a room, with a door and something in it
+  () => [[[-0.6, -0.55], [0.55, 0.6]], [[0.58, -0.6], [-0.05, 0.05], [-0.62, 0.52]], loop(0, 0, 0.95, 0.85, 2)],                                                             // X marks the spot
+  () => [[[-1.1, 0.5], [-0.75, 0.1], [-0.4, 0.05]], [[-0.15, 0.15], [0.1, 0.25], [0.3, 0.1]], [[0.45, -0.15], [0.65, -0.45], [0.95, -0.6]], [[0.62, -0.72], [1.02, -0.64], [0.9, -0.22]]],      // this way
+  () => [loop(0, -0.2, 0.62, 0.55, 1.2, 0.86), [[-0.36, 0.25], [-0.32, 0.62], [0.34, 0.6], [0.36, 0.22]], loop(-0.24, -0.15, 0.13, 0.15), loop(0.25, -0.17, 0.14, 0.13), [[-0.1, 0.38], [-0.11, 0.6]], [[0.12, 0.38], [0.11, 0.6]]],   // a skull
+  () => [loop(0, 0, 0.5, 0.48, 0.5), [[-0.45, -0.2], [-1.05, -0.5], [-0.5, 0.12]], [[0.45, -0.2], [1.08, -0.42], [0.5, 0.14]], loop(-0.18, -0.1, 0.06, 0.07), loop(0.2, -0.08, 0.06, 0.07), [[-0.28, 0.16], [-0.12, 0.28], [0.1, 0.29], [0.3, 0.12]]],     // somebody's goblin
+  () => [[[-1.1, -0.3], [-0.7, -0.55], [-0.3, -0.3], [0.1, -0.1], [0.5, -0.35], [1.1, -0.2]], [[-1.05, 0.2], [-0.65, -0.05], [-0.3, 0.18], [0.15, 0.4], [0.55, 0.12], [1.05, 0.3]]],     // a river
+  () => [-0.6, 0.05, 0.62].flatMap((x, i) => [[[x - 0.28, 0.35 - i * 0.12], [x + 0.02, -0.45 - i * 0.1], [x + 0.3, 0.32 - i * 0.1], [x - 0.24, 0.36 - i * 0.12]], [[x, 0.35 - i * 0.1], [x + 0.02, 0.6 - i * 0.1]]]),        // trees
+  () => [[[-0.55, 0.6], [-0.5, -0.1], [0.5, -0.12], [0.55, 0.58], [-0.6, 0.62]], [[-0.75, 0], [0.02, -0.72], [0.78, 0.02]], [[-0.12, 0.58], [-0.1, 0.2], [0.14, 0.2], [0.15, 0.6]]],      // a hut
+  () => [Array.from({ length: 34 }, (_, i) => { const a = i * 0.52; const r = 0.08 + i * 0.024; return [Math.cos(a) * r, Math.sin(a) * r * 0.92]; })],                       // a whirlpool
+  () => [[[-0.35, -0.3], [-0.15, -0.68], [0.28, -0.62], [0.32, -0.25], [0.02, 0], [0, 0.25]], loop(0.01, 0.55, 0.04, 0.04)],                                                 // ?
+  () => [[-0.5, -0.45, -0.52, 0.45], [-0.25, -0.5, -0.22, 0.42], [0.02, -0.44, 0, 0.5], [0.28, -0.5, 0.25, 0.44], [-0.75, 0.25, 0.55, -0.3]].map(([a, b, x, y]) => [[a, b], [x, y]]),     // five beaten
+  () => [Array.from({ length: 13 }, (_, i) => [-0.9 + i * 0.15, i % 2 ? -0.42 + (i % 3) * 0.07 : 0.38 - (i % 4) * 0.05])],                                                   // scribbled out
+];
+
+// A battle mat: old canvas that has been folded, spilt on and wiped, with squares ruled on it
+// and a map drawn on that in marker, by somebody in a hurry.
 function paintMat(w, h, rnd, grid) {
   const c = document.createElement('canvas');
   c.width = w * PX;
   c.height = h * PX;
   const g = c.getContext('2d');
+  const off = (n) => (rnd() - 0.5) * 2 * n;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const v = rnd() * 4 - 2 + ((x + y) % 2 ? -7 : 0);
-    g.fillStyle = `rgb(${238 + v} ${225 + v} ${190 + v})`;
+    const v = off(5) + ((x + y) % 2 ? -7 : 0);
+    g.fillStyle = `rgb(${236 + v} ${220 + v} ${182 + v})`;
     g.fillRect(x * PX, y * PX, PX, PX);
   }
-  g.strokeStyle = 'rgba(140,96,70,.5)'; g.lineWidth = 2.5;
-  for (let x = 0; x <= w; x++) { g.beginPath(); g.moveTo(x * PX, 0); g.lineTo(x * PX, c.height); g.stroke(); }
-  for (let y = 0; y <= h; y++) { g.beginPath(); g.moveTo(0, y * PX); g.lineTo(c.width, y * PX); g.stroke(); }
-  if (!grid) return c;
-  g.lineCap = g.lineJoin = 'round'; g.lineWidth = 7;
-  const pens = ['rgba(63,116,200,.5)', 'rgba(47,143,74,.5)', 'rgba(200,60,60,.5)'];
-  for (let n = 0; n < Math.round(w * h / 26); n++) {
-    const [x, y] = [(1 + Math.floor(rnd() * (w - 3))) * PX, (1 + Math.floor(rnd() * (h - 3))) * PX];
-    g.strokeStyle = pens[Math.floor(rnd() * 3)];
-    const k = rnd();
-    g.beginPath();
-    if (k < 0.35) { const [a, b] = [1 + Math.floor(rnd() * 3), 1 + Math.floor(rnd() * 2)]; g.moveTo(x + a * PX * 0.6, y); g.lineTo(x + a * PX, y + 3); g.lineTo(x + a * PX - 3, y + b * PX); g.lineTo(x + 3, y + b * PX - 2); g.lineTo(x, y); g.lineTo(x + a * PX * 0.3, y + 2); }
-    else if (k < 0.55) { g.moveTo(x + 20, y + 20); g.lineTo(x + 76, y + 78); g.moveTo(x + 78, y + 18); g.lineTo(x + 18, y + 76); }
-    else if (k < 0.75) { g.arc(x + 48, y + 48, 32, 0.3, 6.4); g.moveTo(x + 48, y + 30); g.lineTo(x + 48, y + 52); g.moveTo(x + 48, y + 64); g.lineTo(x + 48, y + 65); }
-    else { g.moveTo(x, y + 40); for (let i = 1; i < 9; i++) g.lineTo(x + i * 26, y + 40 + (i % 2 ? 16 : -12)); }
-    g.stroke();
+  age(c, rnd, { blots: [[0.3, ['190 150 92', 0.2], 120], [0.28, ['255 246 220', 0.3], 100], [0.12, ['150 112 74', 0.16], 60]] });
+  // The weave.
+  for (let i = 0; i < w * h * 150; i++) {
+    const [x, y, l] = [rnd() * c.width, rnd() * c.height, 5 + rnd() * 20];
+    g.fillStyle = rnd() > 0.5 ? 'rgba(255,250,230,.2)' : 'rgba(120,84,50,.13)';
+    if (rnd() > 0.5) g.fillRect(x, y, l, 1.3); else g.fillRect(x, y, 1.3, l);
   }
+
+  // A line as a hand draws it: through the points, wavering, pressing harder here and there.
+  const hand = (k, points, wide, waver) => {
+    const path = [];
+    for (let i = 0; i < points.length - 1; i++) {
+      const [p, a, b, q] = [points[Math.max(0, i - 1)], points[i], points[i + 1], points[Math.min(points.length - 1, i + 2)]];
+      const n = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 7));
+      for (let j = 0; j < n; j++) {
+        const t = j / n;
+        // Corners are only a little rounded.
+        path.push([0, 1].map((d) => { const [m0, m1] = [(b[d] - p[d]) * 0.22, (q[d] - a[d]) * 0.22]; return a[d] * (1 + 2 * t ** 3 - 3 * t * t) + b[d] * (3 * t * t - 2 * t ** 3) + m0 * (t ** 3 - 2 * t * t + t) + m1 * (t ** 3 - t * t); }));
+      }
+    }
+    path.push(points.at(-1));
+    const [s1, s2, s3] = [rnd() * 9, rnd() * 9, rnd() * 9];
+    const at = (i) => [path[i][0] + (Math.sin(i * 0.31 + s1) + Math.sin(i * 0.83 + s2) * 0.5) * waver, path[i][1] + (Math.cos(i * 0.27 + s2) + Math.sin(i * 0.71 + s3) * 0.5) * waver];
+    k.lineCap = k.lineJoin = 'round';
+    for (let i = 1; i < path.length; i++) {
+      k.lineWidth = wide * (0.85 + Math.sin(i * 0.19 + s3) * 0.24 + (i > path.length - 4 ? -0.2 : 0));
+      k.beginPath(); k.moveTo(...at(i - 1)); k.lineTo(...at(i)); k.stroke();
+    }
+  };
+  // Ink goes on a sheet of its own first, so that it doesn't darken where it crosses itself.
+  const ink = (alpha, dry, draw) => {
+    const sheet = Object.assign(document.createElement('canvas'), { width: c.width, height: c.height });
+    const k = sheet.getContext('2d');
+    const gaps = draw(k) || [];
+    k.globalCompositeOperation = 'destination-out';
+    for (const [x, y, r] of gaps) for (let i = 0; i < dry * r * r / 900; i++) { k.fillStyle = `rgb(0 0 0 / ${0.3 + rnd() * 0.6})`; k.fillRect(x + off(r), y + off(r), 2 + rnd() * 9, 1 + rnd() * 1.6); }
+    g.globalAlpha = alpha; g.globalCompositeOperation = 'multiply';
+    g.drawImage(sheet, 0, 0);
+    g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  };
+
+  // The squares, worn away in places.
+  ink(0.55, 40, (k) => {
+    k.strokeStyle = 'rgb(140 96 70)';
+    const rule = (a, b) => hand(k, [a, [(a[0] + b[0]) / 2 + off(1.5), (a[1] + b[1]) / 2 + off(1.5)], b], 2.6, 0.7);
+    for (let x = 0; x <= w; x++) rule([x * PX, 0], [x * PX, c.height]);
+    for (let y = 0; y <= h; y++) rule([0, y * PX], [c.width, y * PX]);
+    return Array.from({ length: Math.ceil(w * h / 3) }, () => [rnd() * c.width, rnd() * c.height, 30 + rnd() * 60]);
+  });
+  // Where it has been folded.
+  for (const [n, long, up] of [[w, c.height, true], [h, c.width, false]]) for (let q = 1; q < 3; q++) {
+    const at = Math.round(n * q / 3) * PX + PX * 0.5 + off(20);
+    for (const [d, color] of [[-2, 'rgba(120,84,50,.2)'], [0, 'rgba(255,250,232,.6)'], [3, 'rgba(120,84,50,.13)']]) {
+      g.strokeStyle = color;
+      hand(g, up ? [[at + d, 0], [at + d + 5, long / 2], [at + d, long]] : [[0, at + d], [long / 2, at + d - 5], [long, at + d]], 2.4, 1.2);
+    }
+  }
+  // Rings left by somebody's drink.
+  for (let n = 0; n < Math.round(w * h / 60); n++) {
+    const [x, y, r] = [rnd() * c.width, rnd() * c.height, 50 + rnd() * 26];
+    for (let i = 0; i < 3; i++) {
+      g.strokeStyle = `rgba(134,84,40,${0.1 + rnd() * 0.12})`; g.lineWidth = 2 + rnd() * 5;
+      const from = rnd() * 7;
+      g.beginPath(); g.ellipse(x + off(2), y + off(2), r + off(2), r + off(2), 0, from, from + 3.5 + rnd() * 2.6); g.stroke();
+    }
+  }
+  if (!grid) return c;
+
+  const pens = ['rgb(46 98 186)', 'rgb(36 128 66)', 'rgb(194 48 48)', 'rgb(60 50 66)'];
+  const spots = [];
+  const doodle = (k, what) => {
+    let [x, y] = [0, 0];
+    for (let i = 0; i < 30; i++) { [x, y] = [(1 + rnd() * (w - 2)) * PX, (1 + rnd() * (h - 2)) * PX]; if (spots.every(([a, b]) => Math.hypot(a - x, b - y) > PX * 2.3)) break; if (i === 29) return []; }
+    spots.push([x, y]);
+    const size = PX * (0.62 + rnd() * 0.4);
+    const turn = -Math.PI / 4 + off(0.5);               // up the screen, more or less
+    const [cos, sin, squash] = [Math.cos(turn), Math.sin(turn), 0.85 + rnd() * 0.3];
+    k.strokeStyle = pens[Math.floor(rnd() * pens.length)];
+    const wide = 5 + rnd() * 2.5;
+    for (const stroke of what()) hand(k, stroke.map(([a, b]) => { const [u, v] = [(a * squash + off(0.05)) * size, (b + off(0.05)) * size]; return [x + u * cos - v * sin, y + u * sin + v * cos]; }), wide, 1.5);
+    return [[x, y, size * 1.1]];
+  };
+  let left = [];
+  const next = () => { if (!left.length) left = [...DOODLES]; return left.splice(Math.floor(rnd() * left.length), 1)[0]; };
+  // What never quite wiped off from last time, and then tonight's.
+  ink(0.15, 130, (k) => Array.from({ length: Math.round(w * h / 45) }, () => doodle(k, next())).flat());
+  spots.length = 0;
+  ink(0.62, 60, (k) => Array.from({ length: Math.round(w * h / 19) }, () => doodle(k, next())).flat());
   return c;
 }
 // The table under it: boards three tiles wide, waxed.

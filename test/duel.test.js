@@ -117,3 +117,19 @@ test('the relay knows every action a race sends', () => {
   }
   assert.deepEqual([...kinds].sort(), ['done', 'room', 'set']);
 });
+
+test('what a rival blows up can be heard, and their progress seen', () => {
+  const { all: [a] } = race(2);
+  const says = (n, left, map) => a.duel.hear({ t: 'act', seat: 1, act: { kind: 'room', n, left, map } });
+  const [p] = a.duel.rivals;
+  assert.equal(says(1, 4, '##/##/G.'), null, 'the first report is nothing new');
+  assert.equal(says(1, 4, '##/##/Go'), null, 'nor is putting a bomb down');
+  assert.deepEqual(says(1, 2, '#./#./G.'), { heard: p, blasts: 1, broke: 2 });
+  assert.equal(a.duel.progress(p), 0.5 / DUEL.rooms);
+  assert.equal(says(1, 5, '##/##/G#'), null, 'more arriving is quiet');
+  says(1, 5, '##/##/oo');
+  assert.deepEqual(says(1, 5, '##/##/G.'), { heard: p, blasts: 2, broke: 0 }, 'a miss still makes a noise');
+  assert.deepEqual(says(2, 9, '###/###/###'), { heard: p, blasts: 1, broke: 5 });
+  assert.equal(a.duel.progress(p), 1 / DUEL.rooms);
+  assert.equal(a.duel.hear({ t: 'act', seat: 0, act: { kind: 'room', n: 1, left: 1, map: '#' } }), null, 'your own are heard already');
+});

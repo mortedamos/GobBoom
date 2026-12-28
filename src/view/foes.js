@@ -10,7 +10,7 @@ import { Auras } from './auras.js';
 import { HIDDEN } from './skull.js';
 import { BASE, glaze, handle, makeBase } from './mini.js';
 
-const FOOT = 9 / 128;
+const FOOT = 9 / 128;                  // where the feet are, up from the bottom of a picture, unless its look has `feet`
 const LOOK = {
   knight: { size: 2.25, stand: 0, act: 1 },
   dwarf: { size: 1.7, stand: 0, act: 1 },
@@ -60,7 +60,7 @@ export class EnemyViews {
       const h = LOOK[type].size / Math.cos(PITCH);
       const frames = [0, 1, 2, 3].map((f) => {
         const g = new THREE.PlaneGeometry(LOOK[type].size, h);
-        g.translate(0, h / 2 - FOOT * h, 0);          // feet at the origin
+        g.translate(0, h / 2 - (LOOK[type].feet?.[f] ?? FOOT) * h, 0);          // feet at the origin
         const uv = g.attributes.uv;
         for (let i = 0; i < uv.count; i++) uv.setX(i, (uv.getX(i) + f) / 4);
         return g;
@@ -121,7 +121,7 @@ export class EnemyViews {
 
   // On the tabletop: varnished, and on a base.
   mount(v, e) {
-    v.radius = e.wide ? 1 : MONSTERS[e.who] || ['knight', 'titan'].includes(e.type) ? 0.56 : 0.46;
+    v.radius = e.wide ? 1 : MONSTERS[e.who] ? Math.min(0.56, 0.16 + 0.22 * MONSTERS[e.who].size) : ['knight', 'titan'].includes(e.type) ? 0.56 : 0.46;
     v.base = makeBase(v.radius, e.wide);
     v.root.add(v.base);
     v.sprite.position.y = v.behind.position.y = BASE;
@@ -142,7 +142,7 @@ export class EnemyViews {
 
   // The Bishop's glow, for as long as his gods will save him, and Laurel's wings.
   costume(v, e) {
-    v.shadow.scale.setScalar(e.wide ? 2.7 : MONSTERS[e.who] ? 1.7 : 1.15);
+    v.shadow.scale.setScalar(e.wide ? 2.4 : MONSTERS[e.who] ? Math.min(1.7, 0.3 + 0.62 * MONSTERS[e.who].size) : 1.15);
     const { size } = LOOK[v.skin];
     if (e.who === 'stabscotch') {
       v.glow = makeGlow();

@@ -205,6 +205,7 @@ window.addEventListener('keydown', (e) => {
     else if (e.code === 'Space' || KEYS[e.code]) e.preventDefault();
     return;
   }
+  if (duel && (e.code === 'Tab' || (e.code === 'Escape' && hud.spying !== null))) { e.preventDefault(); if (!e.repeat) hud.spyNext(e.code === 'Escape'); return; }
   if (e.code === 'Escape' && world.sandbox) { if (!e.repeat) editLevel(); return; }
   if (KEYS[e.code]) {
     e.preventDefault();
@@ -342,6 +343,7 @@ function race({ start: { seed, players }, seat, send }) {
     if (m.t !== 'act' && m.t !== 'gone') return;
     const news = mine.hear(m);
     if (news?.set) { hud.announce(`${news.set.name} is sending you more!`); sound.warn?.(); }
+    if (news?.heard) { sound.distant(news.blasts, news.broke); stage.shake(0.05); hud.jolt(news.heard); }
     if (news?.left) hud.announce(`${news.left.name} has left`);
     if (news?.winner) {
       w.over = true;
@@ -481,6 +483,7 @@ const react = {
     fx.ring(stage.x(set.x), stage.x(set.y), 1.6, 0xc98bff, 0.7);
     hud.floater(`+1 ${EXPLOSIVES[set.type].name}`, stage.x(set.x), 1.2, stage.x(set.y), 0xffd23e, 1.1);
     sound.thud(); stage.shake(0.25);
+    if (duel && Math.random() < 0.5) wait(0.35, () => sound.laugh());         // whoever sent it
   },
   obstacleBroken({ obstacle, dist }) {
     const hit = duel?.broke();

@@ -24,10 +24,6 @@ const varnish = /* glsl */`
   }
   paint *= 1.0 - below * 0.1;
   paint += vec3(1.0, 0.98, 0.94) * (above * 0.1 + smoothstep(0.55, 0.8, lum) * 0.24);
-  // The light of the room, reflected in two slanting bands. There are four pictures to a sheet.
-  float across = fract(vMapUv.x * 4.0) * 0.55 + vMapUv.y + lum * 0.12;
-  float band = smoothstep(0.76, 0.8, across) * smoothstep(0.92, 0.88, across) + 0.6 * smoothstep(0.96, 0.98, across) * smoothstep(1.03, 1.01, across);
-  paint += (1.0 - paint) * band * 0.3;
   diffuseColor.rgb = paint * paint;
 }`;
 

@@ -70,7 +70,12 @@ body:not([data-mode=fight]) :is(#hearts, #gold, #drinks), body:not([data-mode=fi
 #clock { min-width: 1.4em; text-align: center; font: 400 18px/1 var(--title); color: var(--gold); } #clock:empty { display: none; }
 #beat { position: absolute; inset: auto 8px -4px; height: 6px; border-radius: 3px; background: linear-gradient(var(--goblin), var(--goblin)) 0 / calc(var(--left, 1) * 100%) 100% no-repeat var(--ink); }
 #over.happy h2 { color: var(--goblin); }
-#rivals { position: fixed; left: 24px; top: 74px; display: grid; gap: 8px; list-style: none; padding: 0; pointer-events: none; } body[data-mode=menu] #rivals { display: none; }
+#rivals { position: fixed; left: 24px; top: 74px; display: grid; gap: 8px; list-style: none; padding: 0; pointer-events: none; } body[data-mode=menu] :is(#rivals, #spy) { display: none; }
+#rivals li { pointer-events: auto; cursor: pointer; touch-action: manipulation; border: 2px solid transparent; } #rivals li:hover { background: var(--raised); } #rivals li.on { border-color: var(--gold); }
+.far { display: block; height: 6px; margin-top: 4px; background: var(--shade); border-radius: 3px; overflow: hidden; } .far i { display: block; height: 100%; background: var(--goblin); border-radius: 3px; }
+#spy { position: fixed; left: 172px; top: 74px; width: min(310px, 28vw); padding: 8px 12px 10px; background: var(--panel); border-radius: 14px; cursor: pointer; z-index: 1; } #spy[hidden] { display: none; } #spy b { display: block; font: 400 21px/1.2 var(--title); color: var(--gold); overflow: hidden; text-overflow: ellipsis; } #spy svg { display: block; width: 100%; max-height: 46vh; margin: 2px 0 6px; } #spy em { font-style: normal; font-size: 13px; color: var(--dim); }
+@media (max-height: 480px) { #rivals:has(li:nth-child(3)) svg { display: none; } }
+.touch #spy { left: 50%; top: 50%; translate: -50% -50%; width: min(420px, 92vw); } .touch #spy svg { max-height: 52vh; }
 #rivals li { width: 132px; padding: 6px 9px 9px; background: var(--panel); border-radius: 10px; } #rivals b { display: block; font: 400 15px/1.2 var(--title); color: var(--gold); overflow: hidden; text-overflow: ellipsis; } #rivals small { font-size: 12.5px; } #rivals svg { display: block; width: 100%; max-height: 110px; margin-top: 4px; }
 .touch #rivals { left: max(10px, env(safe-area-inset-left)); top: calc(max(12px, env(safe-area-inset-top)) + 44px); } .touch #rivals li { width: 92px; padding: 4px 6px 6px; } .touch #rivals svg { max-height: 74px; } .touch #rivals b { font-size: 12px; } .touch #rivals small { font-size: 10.5px; }
 #tally[hidden], #wept[hidden] { display: none; }
