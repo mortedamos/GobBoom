@@ -1,6 +1,7 @@
 // Explosions, enemies and the shop use recordings from Kingdom Marches; the
 // rest is made from oscillators and noise. The music is in
-// audio/music, one track each: title.mp3, level_between.mp3 for the shop, and one
+// audio/music, one track each: title.mp3, level_between.mp3 for the shop,
+// sandbox.mp3 for building levels, and one
 // named after each terrain. A terrain without its own track borrows the meadow's.
 const TRACKS = Object.fromEntries(Object.entries(import.meta.glob('../../audio/music/*.mp3', { query: '?url', import: 'default', eager: true }))
   .map(([path, url]) => [path.split('/').pop().slice(0, -4), url]));
@@ -120,6 +121,8 @@ export class Sound {
     }
   }
 
+  // For building in the Sandbox. Without it, whatever is on carries on.
+  buildSong() { if (TRACKS.sandbox) this.setSong('sandbox'); }
   // Until a boss has a tune of its own, the terrain's plays on.
   bossSong() { if (TRACKS.boss) this.setSong('boss'); }
 

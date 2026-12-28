@@ -24,7 +24,7 @@ const TURN = { '>': 'v', v: '<', '<': '^', '^': '>' };
 const FLOORS = { meadow: '#74a34a', winter: '#d9e4f0', graveyard: '#66734f', jungle: '#98997a', castle: '#a5a0b3', tavern: '#b88e62', ship: '#d0b286', dungeon: '#8480a0', factory: '#a8a09e', tabletop: '#eee1be' };
 
 export class Sandbox {
-  // game: { hud, click(), play(level), menu(), icons(terrain), faces }: faces are the enemies'
+  // game: { hud, click(), play(level), song(), menu(), icons(terrain), faces }: faces are the enemies'
   // pictures, four poses side by side; icons gives pictures of the things in a terrain.
   constructor(game) {
     this.game = game;
@@ -87,7 +87,7 @@ export class Sandbox {
   get w() { return this.level.rows[0].length; }
   get h() { return this.level.rows.length; }
 
-  open() { $('#build').hidden = false; $('#start').hidden = true; this.show(); }
+  open() { $('#build').hidden = false; $('#start').hidden = true; this.game.song(); this.show(); }
   close() { $('#build').hidden = true; }
   // own: it is the one being built, so the way back leads here.
   play(level, own = false) { const good = readLevel(level); if (!good) return; this.close(); this.own = own; this.game.play(good); }

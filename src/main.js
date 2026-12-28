@@ -271,7 +271,7 @@ let level = null;            // the one being played
 const icons = {};
 const sandbox = new Sandbox({
   hud, click: () => { sound.start(); sound.select(); }, menu: () => menu(),
-  play: (l) => { level = l; begin('sandbox'); },
+  play: (l) => { level = l; begin('sandbox'); }, song: () => sound.buildSong(),
   icons: (terrain) => (icons[terrain] ||= { ...hud.icons, ...modelIcons({
     keg, T: sampleOf('tree', terrain), C: sampleOf('crate', terrain), W: sampleOf('wall', terrain), ...Object.fromEntries([4, 6, 8, 20].map((n) => [n === 20 ? 2 : n, () => makeDie(n, n - 1)])),
   }) }),

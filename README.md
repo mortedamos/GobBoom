@@ -56,6 +56,6 @@ Every copy must work everything out alike, so the rules may not use `Math.random
 - `src/data/bosses.js`: how each goblin and monster fights as a boss
 - `src/data/meadow.js`: a hand-drawn field that the tests use
 - `src/sim/`: the rules, with no graphics (`world.js`, `enemies.js` for enemies and waves, and `boss.js` for bosses)
-- `audio/music/`: `title.mp3` plays on the start screen, `lobby.mp3` in the multiplayer lobby, `level_between.mp3` in the shop, `boss.mp3` in boss fights, and `meadow.mp3`, `castle.mp3`, `winter.mp3`, `graveyard.mp3`, `jungle.mp3`, `tavern.mp3` and `pirate.mp3` on their terrains (`dungeon.mp3`, `factory.mp3` and `tabletop.mp3` are still to come). Add or replace a file to change it; a terrain without one uses the meadow's
+- `audio/music/`: `title.mp3` plays on the start screen, `lobby.mp3` in the multiplayer lobby, `level_between.mp3` in the shop, `boss.mp3` in boss fights, and `meadow.mp3`, `castle.mp3`, `winter.mp3`, `graveyard.mp3`, `jungle.mp3`, `tavern.mp3`, `pirate.mp3`, `dungeon.mp3`, `factory.mp3` and `tabletop.mp3` on their terrains. `sandbox.mp3` plays while you build levels. Add or replace a file to change it; a terrain without one uses the meadow's
 - `src/view/`: models, explosions, sound, camera and on-screen display
 - `npm test`: checks the rules
