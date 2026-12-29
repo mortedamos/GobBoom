@@ -55,6 +55,21 @@ test('the turn goes on with the beat, whoever has moved', () => {
   assert.equal(w.step, step + 1, 'two calling time at once still make one beat');
 });
 
+test('nobody has to wait for the others to finish hopping, and a queue is played faster', () => {
+  const { w, a, b } = pair();
+  assert.equal(w.haste, 1);
+  w.hear({ t: 'act', seat: b.seat, act: { kind: 'move', dir: [-1, 0], at: w.step } });
+  assert.ok(w.haste > 1);
+  for (let i = 0; i < 5; i++) w.update(1 / 60);
+  assert.equal(b.goblin.mode, 'hop');
+  assert.ok(w.myTurn && w.planning);
+  w.press([1, 0]);
+  assert.equal(w.inbox.length, 1, 'sent at once');
+  w.callTime();
+  for (let i = 0; i < 60; i++) w.update(1 / 60);
+  assert.deepEqual([a.goblin.x, b.goblin.x], [2, 6], 'and still in time for the beat');
+});
+
 test('what you do waits to come back before it happens', () => {
   const { w, a, run } = pair();
   const sent = [];
@@ -478,7 +493,7 @@ test('time goes in the same steps on every copy, however fast it draws', () => {
 test('time called too soon after the last is ignored by every copy', () => {
   const { w, a } = pair();
   const call = (ms) => { w.hear({ seat: a.seat, ms, act: { kind: 'beat', at: w.step } }); for (let i = 0; i < 400; i++) w.update(1 / 60); return w.step; };
-  assert.deepEqual([call(500), call(3000), call(3100), call(5400), call(6000), call(9000)], [1, 2, 2, 2, 3, 4]);
+  assert.deepEqual([call(200), call(700), call(800), call(990), call(1200), call(1700)], [1, 2, 2, 2, 3, 4]);
 });
 
 test('the relay knows every action these games send', () => {

@@ -618,7 +618,8 @@ const react = {
     goblin.laugh();
     wait(0.6, () => say('won', { pressing: true }));
   },
-  beat() { beat = { since: 0, open: 0 }; },
+  // However long the call took to come back counts toward the next one.
+  beat() { beat = { since: Math.max(0, Math.min(BEAT.carry, beat.since - BEAT.every)), open: 0 }; },
   match({ winner }) {
     const ended = world;
     $('#shop').hidden = true;
@@ -1128,7 +1129,7 @@ function step(real, seen = true) {
   quiet -= dt;
   const look = touch.on ? null : pointer;
   cursor = !playing || world.over || world.phase === 'shop' ? null : touch.on ? touch.aimed : look && stage.pick(...look);
-  if (playing && world.coop) for (lag += dt; lag >= TICK; lag -= TICK) world.update(TICK);
+  if (playing && world.coop) for (lag += dt * world.haste; lag >= TICK; lag -= TICK) world.update(TICK);
   else if (playing) world.update(dt);
   if (playing) tickClock(real);
   if (playing && duel) { duel.update(real, world); hud.updateDuel(); }

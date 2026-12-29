@@ -24,6 +24,7 @@ const LEGEND = {
 const FLAMES = { power: 1, steady: true };
 // What the player who has been asked something can do about it.
 const ANSWERS = ['answer', 'take', 'takeAll', 'leaveChest'];
+const MOVED = 'move,,';              // as tell() remembers it
 
 export class World {
   // mode is 'practice' (dummies, no hearts lost), 'clear', 'rush' (bosses only) or 'puzzle'
@@ -1190,7 +1191,7 @@ export class World {
   // ---- player input ----
   // A direction, or null to stay put. Either one ends the turn.
   press(dir) {
-    if (this.coop) { if (this.myTurn) this.tell({ kind: 'move', dir, at: this.step }); else this.soon({ dir }); return; }
+    if (this.coop) { if (this.myTurn && !this.sent.has(MOVED)) this.tell({ kind: 'move', dir, at: this.step }); else this.soon({ dir }); return; }
     this.hurry = true;             // no waiting about for the goblin's antics
     if (!this.over && !this.waiting && this.phase === 'play') this.queued = { dir, wait: T.INPUT_BUFFER };
   }
@@ -1199,13 +1200,14 @@ export class World {
   soon(what) { this.early = this.phase === 'play' && !this.over && !this.waiting && !this.me.down ? { ...what, left: T.BEAT.early } : null; }
   // Playing together: time is up for this turn, whoever has or hasn't moved.
   callTime() { if (this.planning) this.tell({ kind: 'beat', at: this.step }); }
-  get planning() { return this.phase === 'play' && !this.over && this.stage === 'plan' && !this.waiting && this.settled && !this.flying; }
+  // Playing together, others may still be hopping: what is sent waits its turn in the inbox.
+  get planning() { return this.phase === 'play' && !this.over && this.stage === 'plan' && !this.waiting && (this.coop || (this.settled && !this.flying)); }
   // What there is to pick from, in hotbar order.
   get kit() { return this.knack.spells ? [...this.unlocked, 'power'] : this.unlocked; }
   select(type) { if (this.kit.includes(type)) this.selected = type; }
   requestThrow(x, y) {
     if (this.coop) {
-      if (!this.myTurn && !this.planning) this.soon({ x, y, type: this.selected });
+      if (!this.myTurn) this.soon({ x, y, type: this.selected });
       else if (!this.readyToThrow(this.selected) || !this.aim(this.selected, x, y)) this.emit('noThrow', { explosive: this.selected });
       else this.tell({ kind: 'throw', type: this.selected, x, y, at: this.step });
     } else if (!this.waiting) this.pendingThrow = { type: this.selected, x, y, wait: T.INPUT_BUFFER };
@@ -1222,6 +1224,14 @@ export class World {
     this.sent.add(what);
     this.send(ANSWERS.includes(kind) ? { ...act, q: this.questions } : act);
     return true;
+  }
+  // How many times faster to run, so that a turn fits its beat. Playing together, what everyone
+  // did plays out one thing at a time; and after a stall, whole turns may have piled up. Only how
+  // fast time goes, never what happens, so every copy still ends up the same.
+  get haste() {
+    if (!this.coop) return 1;
+    if (this.inbox.length) return Math.min(8, 1 + this.inbox.length * 1.5);
+    return this.phase === 'play' && this.stage !== 'plan' && !this.liveChains.size ? 1.6 : 1;
   }
   // From the relay: { seat, act }, or { t: 'gone', seat } for someone who has left.
   hear(message) { this.inbox.push(message); }
@@ -1847,7 +1857,7 @@ export class World {
   get settled() { return this.landed && !this.rolling.length && !this.shots.length && !this.liveChains.size && this.foes.still && this.mayhem.still; }
   get waiting() { return !!(this.offer || this.loot); }        // for the player to answer a question
   get flying() { return this.bombs.some((b) => b.state === 'flying'); }
-  get myTurn() { return this.phase === 'play' && !this.over && this.stage === 'plan' && !this.waiting && this.settled && !this.decided && !this.me.done && !this.me.down; }
+  get myTurn() { return this.phase === 'play' && !this.over && this.stage === 'plan' && !this.waiting && (this.coop ? this.goblin.mode === 'idle' : this.settled) && !this.decided && !this.me.done && !this.me.down; }
 
   // Time only plays animations. Turns move on when everything has settled.
   // Playing together, time goes in the same small steps on every computer, however fast it draws:
@@ -1858,8 +1868,9 @@ export class World {
     for (; this.spare > T.TICK - 1e-9; this.spare -= T.TICK) this.as(this.lead, () => this.tick(T.TICK));
     const e = this.early;
     if (!e) return;
-    if (this.myTurn || (e.left -= dt) <= 0) this.early = null;
-    if (!this.myTurn) return;
+    const now = this.myTurn && (e.type || !this.sent.has(MOVED));
+    if (now || (e.left -= dt) <= 0) this.early = null;
+    if (!now) return;
     if (e.type) { if (this.kit.includes(e.type)) { this.selected = e.type; this.requestThrow(e.x, e.y); } } else this.press(e.dir);
   }
   tick(dt) {

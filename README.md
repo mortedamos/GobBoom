@@ -2,7 +2,7 @@
 
 You are a goblin with too many explosives. See [DESIGN.md](DESIGN.md) for the full plan.
 
-Alone, the game is turn-based: throw a bomb if you like, then move one tile. Then bombs and enemies take their turn. Online, a new turn comes every 3 seconds for everyone.
+Alone, the game is turn-based: throw a bomb if you like, then move one tile. Then bombs and enemies take their turn. Online, a new turn comes every half second for everyone.
 
 **Now playable:** build steps 1 to 3. Play Clear 'Em Out across ten terrains, face the other goblins and six monsters in Boss Rush, or clear arenas with a handful of bombs in Puzzle mode, or build and share levels in the Sandbox. There's a shop between rounds, seven explosives, seven drinks and high scores for each mode.
 
@@ -31,7 +31,7 @@ Every push to `main` is tested, built and published to https://mortedamos.github
 
 ## Multiplayer (in progress)
 
-Co-op, Co-op Boss Rush and Vs. are for 2 to 4 players. In Vs. there are no enemies: the last goblin standing wins the round, and the first to two rounds wins the match. Drinks parachute in every few turns; a growing shadow shows where. Vs. Puzzle is a race through the same five rooms (`src/sim/duel.js`); to the relay it is a Vs. game with the terrain `puzzle`. The turn moves on every 3 seconds whether or not you have acted (`BEAT` in `src/data/tuning.js`). Each seat has a colour, used for the name and ring; players who pick the same goblin have theirs tinted in it too (`SEATS` in `src/view/mates.js`). To try it, run the relay beside `npm run dev`, then open the game in two tabs and pick Multiplayer:
+Co-op, Co-op Boss Rush and Vs. are for 2 to 4 players. In Vs. there are no enemies: the last goblin standing wins the round, and the first to two rounds wins the match. Drinks parachute in every few turns; a growing shadow shows where. Vs. Puzzle is a race through the same five rooms (`src/sim/duel.js`); to the relay it is a Vs. game with the terrain `puzzle`. The turn moves on every half second whether or not you have acted (`BEAT` in `src/data/tuning.js`; the relay's `beats` and `beatEvery` must allow for it, or players get banned). Each seat has a colour, used for the name and ring; players who pick the same goblin have theirs tinted in it too (`SEATS` in `src/view/mates.js`). To try it, run the relay beside `npm run dev`, then open the game in two tabs and pick Multiplayer:
 
     npm run relay
 

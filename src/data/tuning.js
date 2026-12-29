@@ -155,10 +155,12 @@ export const REVIVED = 2;            // hearts, for a teammate who was knocked o
 export const EXTRA = { enemies: 0.5, health: 0.6 };     // more of each for every goblin after the first
 // Vs.: every goblin for itself.
 // Playing together nobody waits for anybody: everyone gets one turn every so many seconds,
-// taken or not. open: at least this long to act once everything has settled. If whoever keeps
+// taken or not. open: at least this long to act once everything has settled,
+// which is what sets the pace while things are blowing up. carry: how much of a slow connection's
+// delay is made up for on the next beat. If whoever keeps
 // time has gone quiet, the next player steps in after `slack` more. ask: to answer a question.
 // soonest: seconds between beats, or one is ignored. Nobody's own clock is that far ahead.
-export const BEAT = { every: 3, open: 1.5, slack: 0.5, early: 0.8, ask: 15, soonest: 2.5 };
+export const BEAT = { every: 0.5, open: 0.3, carry: 0.2, slack: 0.3, early: 0.8, ask: 15, soonest: 0.3 };
 export const VERSUS = {
   wins: 2,                             // rounds, to win the match: best of three
   gold: 40, consolation: 15,           // after each round, and extra for whoever didn't win it
