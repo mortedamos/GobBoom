@@ -32,10 +32,10 @@ export const LIMITS = {
   idle: 15 * MINUTE,         // without anybody doing anything, and a game is closed
   strikes: 3,                // and an address is banned. Some things don't get a second chance
   ban: 15 * MINUTE,          // which is also how long a strike counts
-  // Turns one player may call time on at once, and the ms to earn another. The game waits 3000,
+  // Turns one player may call time on at once, and the ms to earn another. The game waits 500,
   // but a bad connection can hold several back and then deliver them together.
-  beats: 10, beatEvery: 2500,
-  acts: 20_000,              // in one game
+  beats: 20, beatEvery: 300,
+  acts: 60_000,              // in one game: over an hour of four players never standing still
   act: 300,                  // letters in one action
 };
 const KINDS = ['join', 'rejoin', 'setup', 'ready', 'act', 'leave'];

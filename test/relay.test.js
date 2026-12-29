@@ -6,6 +6,7 @@ import { LIMITS, REASONS, Rooms } from '../server/rooms.js';
 import { rude } from '../server/profanity.js';
 import { World, DIRS } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
+import { BEAT } from '../src/data/tuning.js';
 import { randomizer } from './play.js';
 
 // ---- the games, without a network ----
@@ -271,15 +272,15 @@ test('Vs. Puzzle has actions of its own', () => {
 
 test('calling time again and again is three strikes and out, but a slow connection is not', () => {
   const { clock, logged, lines: [ann, bob] } = started();
-  // Held up for half a minute, and then all at once. Everyone calls time on the same turn.
-  clock.t += 30_000;
-  for (let i = 1; i <= 10; i++) { ann.say(beat(i)).say(beat(i)); }
-  for (let i = 11; i <= 400; i++) { clock.t += 3000; ann.say(beat(i)); bob.say(beat(i)); }
+  // Held up for ten seconds, and then all at once. Everyone calls time on the same turn.
+  clock.t += 10_000;
+  for (let i = 1; i <= 20; i++) { ann.say(beat(i)).say(beat(i)); }
+  for (let i = 21; i <= 2000; i++) { clock.t += BEAT.every * 1000; ann.say(beat(i)); bob.say(beat(i)); }
   assert.deepEqual(logged, []);
   assert.equal(ann.last('act').ms, clock.t - 1000, 'with the time it came');
   let calls = 0;
-  while (!bob.closed && calls < 100) { bob.say(beat(1000 + calls++)); clock.t += 100; }
-  assert.ok(calls < 20, `${calls}`);
+  while (!bob.closed && calls < 100) { bob.say(beat(3000 + calls++)); clock.t += 50; }
+  assert.ok(calls < 40, `${calls}`);
   refused(bob, 'banned');
   assert.equal(ann.closed, false);
 });
