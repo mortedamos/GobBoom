@@ -5,6 +5,7 @@ import { GOBLINS } from './data/goblins.js';
 import { DRINKS, EXPLOSIVES, HEARTS, TERRAINS, THROWABLE } from './data/tuning.js';
 import { BOSSES } from './data/bosses.js';
 import { readLevel } from './data/levels.js';
+import { DEALS } from './data/mayhem.js';
 
 export const NAMES = { clear: 'Clear ’Em Out', rush: 'Boss Rush', puzzle: 'Puzzle' };
 const SLOTS = { clear: 'gobboom.save.run', rush: 'gobboom.save.run', puzzle: 'gobboom.save.puzzle' };
@@ -45,6 +46,9 @@ export function readSave(s) {
       .map((o) => ({ kind: o.kind === 'drink' ? 'drink' : 'explosive', id: o.id, sold: o.sold === true })),
     wave: whole(s.wave, 0, 99999) ? s.wave : 0,
     toCome: bosses(s.toCome), waiting: bosses(s.waiting), last: bosses([s.last])[0] || null, size: whole(s.size, 0, 8) ? s.size : 0,
+    mayhem: Number.isFinite(s.mayhem) ? Math.max(0, Math.min(100, s.mayhem)) : 0,
+    deals: Object.keys(DEALS).filter((id) => Array.isArray(s.deals) && s.deals.includes(id)),
+    bargain: s.bargain && Object.hasOwn(DEALS, s.bargain.id) ? { id: s.bargain.id, sold: s.bargain.sold === true } : null,
   };
 }
 

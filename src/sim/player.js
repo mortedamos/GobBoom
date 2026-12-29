@@ -21,6 +21,7 @@ export class Player {
     this.unlocked = [...T.THROWABLE];   // explosives usable this round
     this.bought = [];        // explosives for the next round
     this.offers = [];        // what the shop is selling
+    this.bargain = null;     // the shop's cursed deal
     this.ammo = {};          // throws ready now, for each unlocked explosive
     this.recharging = [];    // { type, turns } until each comes back
     this.drinks = {};        // turns left for each active drink
@@ -48,4 +49,4 @@ export class Player {
 
 // What World hands on to whichever player is `me`.
 export const OWN = ['who', 'knack', 'spell', 'charging', 'blessed', 'heartbroken', 'hearts', 'gold', 'selected', 'throws', 'moves',
-  'unlocked', 'bought', 'offers', 'ammo', 'recharging', 'drinks', 'trow', 'goblin'];
+  'unlocked', 'bought', 'offers', 'bargain', 'ammo', 'recharging', 'drinks', 'trow', 'goblin'];

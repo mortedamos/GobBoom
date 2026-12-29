@@ -37,6 +37,8 @@ import { lineFor, nickname } from './view/words.js';
 import { Picker } from './view/picker.js';
 import { Lobby, NO } from './view/lobby.js';
 import { Mates } from './view/mates.js';
+import { MobView } from './view/mob.js';
+import { Bill } from './view/bill.js';
 import { seeded } from './net/relay.js';
 import { Front } from './view/front.js';
 import { Splash } from './view/splash.js';
@@ -76,6 +78,7 @@ const gate = new Gate(stage);
 const weather = new Weather(stage);
 const wildlife = new Wildlife(stage, { deer: art.deer, stag: art.stag, rabbit: art.rabbit });
 const trow = new TrowView(stage, fx, art.trow);
+const mob = new MobView(stage, fx, art.goblin);
 const mates = new Mates(stage, () => {
   const g = newGoblin();
   g.onDead = mourn;
@@ -95,6 +98,7 @@ function dress() {
 dress();
 const sound = new Sound();
 sound.warm();
+const bill = new Bill(() => sound.select(), () => { sound.thud(); sound.crack(); });
 const { keg, ...sold } = makeExplosive;
 const drinkMakers = Object.fromEntries(Object.entries(makeDrink).map(([id, make]) => [`drink-${id}`, make]));
 const hud = new Hud(stage, modelIcons({ ...sold, ...drinkMakers, coins: makeCoins }), (id) => choose(id));
@@ -191,6 +195,13 @@ function zoom(by) { closeness = Math.min(ZOOM.most, Math.max(1, closeness * by))
 function take(n) { if (world.loot?.items[n] && !world.take(n)) sound.nope(); }
 window.addEventListener('keydown', (e) => {
   if (!playing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (bill.open) {
+    if (e.repeat || !['Space', 'Enter', 'Escape', 'KeyE'].includes(e.code)) return;
+    e.preventDefault();
+    sound.select();
+    bill.close();
+    return;
+  }
   if (!touch.on && /^[-_+=0]$/.test(e.key)) { zoom(e.key === '0' ? 0 : /[+=]/.test(e.key) ? ZOOM.key : 1 / ZOOM.key); return; }
   if (world.loot && world.mine) {
     if (e.repeat) return;
@@ -214,7 +225,7 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'Space') {
     e.preventDefault();
     if (!e.repeat) world.stay();
-  } else if (/^Digit[1-6]$/.test(e.code) && world.unlocked[e.code[5] - 1]) choose(world.unlocked[e.code[5] - 1]);
+  } else if (/^Digit[1-7]$/.test(e.code) && world.unlocked[e.code[5] - 1]) choose(world.unlocked[e.code[5] - 1]);
   else if (e.code === 'KeyF' && world.knack.spells && !e.repeat) choose(world.selected === 'power' ? 'gob' : 'power');
   else if (e.code === 'KeyM') mainMenu.set('sound', !mainMenu.options.sound);
 });
@@ -372,6 +383,8 @@ function enter(next, racing = null) {
   later = [];
   runBest = 0;
   slow = freeze = 0;
+  mob.clear();
+  bill.close();
   hud.setMode(mode, world.coop);
   hud.setDuel(duel);
   playing = true;
@@ -402,7 +415,7 @@ function menu() {
 for (const b of document.querySelectorAll('[data-play]')) {
   b.addEventListener('click', () => { sound.start(); if (b.dataset.play === 'puzzle') begin('puzzle'); else picker.open(b.dataset.play); });
 }
-$('#goods').addEventListener('click', (e) => {
+for (const q of ['#goods', '#cursed']) $(q).addEventListener('click', (e) => {
   const id = e.target.closest('[data-buy]')?.dataset.buy;
   if (!id) return;
   // Playing together, it is yours once it comes back: see react.bought.
@@ -461,8 +474,15 @@ const react = {
     const def = EXPLOSIVES[bomb.type];
     const x = stage.x(bomb.x);
     const z = stage.x(bomb.y);
-    fx[def.dazzle ? 'firework' : 'explosion']({ tiles, tint: def.tint, x, z, reach: def.shape === 'line' ? 1 : world.reachOf(bomb.type, bomb.foe), count });
-    sound.boom(bomb.type, count, tiles.length);
+    if (bomb.rock) {                                     // a boulder: it smashes, and nothing burns
+      fx.shatter(x, z, [0x8a8794, 0xa3a0ac, 0x74717f], 16, 0);
+      fx.poof(x, z, 0xcfcad6, 8);
+      for (const t of tiles) { fx.dust(stage.x(t.x), stage.x(t.y), 6, stage.look.dirt[1]); fx.shatter(stage.x(t.x), stage.x(t.y), [0xa3a0ac, 0x74717f], 3, t.dist * SPREAD_DELAY); }
+      sound.stomp(); sound.smash(); sound.thud();
+    } else {
+      fx[def.dazzle ? 'firework' : 'explosion']({ tiles, tint: def.tint, x, z, reach: def.shape === 'line' ? 1 : world.reachOf(bomb.type, bomb.foe), count });
+      sound.boom(bomb.type, count, tiles.length);
+    }
     haptics.blast(tiles.length, def.power, count);
     wildlife.spook(x, z, tiles.length);
     stage.shake(0.3 + tiles.length * 0.024 + def.power * 0.04 + Math.min(0.3, count * 0.02));
@@ -608,6 +628,7 @@ const react = {
   bought() { if (goblin === mine) { sound.buy(); hud.updateShop(world); } },
   ready() { world.as(world.local, () => hud.updateShop(world)); },
   round({ round }) {
+    bill.close();
     if (world.coop) { $('#shop').hidden = true; document.activeElement?.blur(); sound.setSong(world.terrain); }
     fx.cleanGround();
     if (round > 1) dress();
@@ -681,7 +702,7 @@ const react = {
   },
   volley({ enemy, kind }) {
     const [x, z] = middleOf(enemy);
-    if (kind === 'boulder') { sound.grunt(); return; }
+    if (kind === 'boulder') { sound.grunt(); sound.toss(); return; }
     sound.cannon();
     stage.shake(0.35);
     fx.poof(x, z, 0xe8e4ea, 12);
@@ -747,6 +768,7 @@ const react = {
   retreat({ enemy }) { if (enemy.state !== 'arrive') fx.poof(...middleOf(enemy), 0xd8d0e8); },
   shop() {
     hud.openShop(world);
+    if (world.mayhem.on) bill.show(world, `${world.mode === 'rush' ? 'Fight' : 'Round'} ${world.round}`);
     sound.shop();
     sound.setSong('level_between');
     // Every boss beaten is saved. One just loaded needn't be. Boss Rush, being all bosses,
@@ -945,6 +967,35 @@ const react = {
   stuck() { sound.nope(); hud.floater('Snared!', goblin.pos.x, 1.3, goblin.pos.z, 0xffb45e, 0.9); },
   bridgeShaken({ x, y }) { river.shake(x, y); sound.creak(); fx.shatter(stage.x(x), stage.x(y), [0x9a7046, 0x6e4f33], 4, 0); },
   bridgeBroken({ x, y }) { haptics.buzz(120, 30, 60); sound.smash(); sound.splash(); fx.shatter(stage.x(x), stage.x(y), [0x9a7046, 0x87603b, 0x6e4f33], 20, 0); fx.splash(stage.x(x), stage.x(y), false, 8); },
+  frenzy({ mob: all }) {
+    hud.announce('Goblin Frenzy!');
+    sound.horn();
+    sound.giggle(all.length);
+    haptics.buzz(40, 30, 40, 30, 80);
+    stage.shake(0.3);
+    for (const m of all) fx.ring(stage.x(m.x), stage.x(m.y), 1, 0xa8e05a, 0.5);
+  },
+  frenzyOver() { sound.poof(); },
+  imp({ imp, kind, on }) {
+    mob.swing(imp);
+    const [x, z] = kind === 'punch' || kind === 'filch' ? middleOf(on) : [stage.x(on.fromX ?? on.x), stage.x(on.fromY ?? on.y)];
+    const shout = (words, tint = 0xffe07a) => hud.floater(words, x, 1.5, z, tint, 1);
+    if (kind === 'punch') { sound.kick(); foes.wobble(on.id); fx.dust(x, z, 6); shout(pick(['Pow!', 'Biff!', 'Right in the shins!', 'Bonk!'])); }
+    else if (kind === 'filch') { sound.coins(); foes.wobble(on.id); shout(pick(['Yoink!', 'Mine now!', 'Finders keepers!'])); }
+    else if (kind === 'light') { sound.fuse(); shout(pick(['Lit it!', 'Oops!', 'What\u2019s this string do?']), 0xffb45e); }
+    else if (kind === 'arson') { sound.crackle(); shout('Hee hee!', 0xff9a5a); }
+    else { sound.kick(); fx.dust(x, z, 6); shout(kind === 'return' ? 'Return to sender!' : 'Boot!', 0xffb45e); }
+    if (Math.random() < 0.35) sound.giggle(1);
+  },
+  impBlown({ imp }) { mob.blow(imp); },
+  phew() { hud.floater('Phew!', goblin.pos.x, 1.5, goblin.pos.z, 0xa8e05a, 0.75); },
+  waddle({ bomb }) { if (bomb.type === 'chicken') sound.cluck(); else sound.patter(); },
+  dareDone({ dare }) {
+    hud.announce('Dare done!');
+    sound.payout(4);
+    sound.coins();
+    hud.floater(`+${dare.gold}`, goblin.pos.x, 1.7, goblin.pos.z, 0xffd23e, 1.2);
+  },
   parcel() { sound.select(); },
   delivered({ drink, x, y }) { wait(0.7, () => { sound.thud(); hud.floater(DRINKS[drink].name, stage.x(x), 1.3, stage.x(y), DRINKS[drink].tint, 0.95); fx.dust(stage.x(x), stage.x(y), 5); fx.ring(stage.x(x), stage.x(y), 0.9, DRINKS[drink].tint, 0.45); }); },
   bridgeBuilt({ x, y }) { sound.regrow(); fx.dust(stage.x(x), stage.x(y), 6, 0x9a7046); },
@@ -990,7 +1041,7 @@ const react = {
 const dirge = () => { if (world.knack.ballad) sound.ballad(); else sound.kaput(); };
 const carried = () => mates.list.find((m) => m.goblin === goblin)?.flair || flair;
 // What happens to one goblin, or is done by it. Everything else happens to everyone.
-const PERSONAL = new Set(['hop', 'bump', 'landed', 'throw', 'noThrow', 'fling', 'hurt', 'patter', 'drink', 'woreOff', 'heal', 'unwoolled', 'goblinDazed',
+const PERSONAL = new Set(['hop', 'phew', 'bump', 'landed', 'throw', 'noThrow', 'fling', 'hurt', 'patter', 'drink', 'woreOff', 'heal', 'unwoolled', 'goblinDazed',
   'shrug', 'stuck', 'pilfer', 'hex', 'power', 'whisk', 'spellReady', 'polymorphed', 'ballad', 'plunder', 'tracked', 'fetched', 'trapSprung', 'chainEnd', 'found', 'downed', 'revived', 'left', 'bought', 'ready', 'late']);
 function happen(e) {
   const mate = world.coop && PERSONAL.has(e.type) && e.seat !== world.local.seat && mates.of(e.seat);
@@ -1059,7 +1110,7 @@ function raise(real) {
 function showIris(real) {
   if (iris.classList.contains('black')) { raise(real); return; }
   const s = world.scene;
-  const k = !s ? 1 : s.step === 'enter' ? s.t / 0.55 : world.lastArea ? 1 : (s.left - 0.03) / 0.3;
+  const k = !s ? 1 : s.step === 'enter' ? s.t / 0.55 : world.lastArea && !world.mayhem.on ? 1 : (s.left - 0.03) / 0.3;
   iris.hidden = k >= 1;
   if (k >= 1) return;
   const [x, y] = stage.toScreen(goblin.pos.x, 0.5, goblin.pos.z);
@@ -1110,6 +1161,7 @@ function step(real, seen = true) {
   actors.sync(world, dt, time);
   foes.sync(world, dt, time);
   trow.sync(world, dt, time);
+  mob.sync(world, dt, time);
   river.sync(world, dt, time);
   weather.update(dt, time);
   windBlows(time);
@@ -1152,5 +1204,5 @@ ticker.onmessage = () => {
 };
 
 if (import.meta.env.DEV) {
-  window.gob = { actors, mates, lobby, haptics, get world() { return world; }, step, stage, fx, sound, foes, wildlife, dress, begin, picker, splash, goblin, hud, say, stop: () => stage.renderer.setAnimationLoop(null) };
+  window.gob = { actors, mob, bill, mates, lobby, haptics, get world() { return world; }, step, stage, fx, sound, foes, wildlife, dress, begin, picker, splash, goblin, hud, say, stop: () => stage.renderer.setAnimationLoop(null) };
 }

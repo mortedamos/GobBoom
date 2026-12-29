@@ -21,9 +21,11 @@
       <h1>Gob-<i>Boom!</i></h1>
       <div id="hearts" role="img"></div>
       <div id="gold"><i class="coin"></i><b>0</b></div>
+      <div id="mayhem" hidden><b>Mayhem</b><i></i></div>
       <ul id="drinks" class="drinks"></ul>
+      <div id="curses"></div>
     </div>
-    <div id="round"><b></b><span></span><ul id="bars" data-here="" hidden></ul><button id="editnow" hidden>Edit level <kbd>Esc</kbd></button></div>
+    <div id="round"><b></b><span></span><ul id="bars" data-here="" hidden></ul><em id="dare" hidden></em><button id="editnow" hidden>Edit level <kbd>Esc</kbd></button></div>
     <div id="tally"><b id="score">0</b><span id="best"></span></div>
   </header>
   <div id="iris" class="black shut"></div>
@@ -61,7 +63,7 @@
   </div>
   <div id="start" class="veil" hidden>
     <div class="card">
-      <h2 class="logo">Gob-<i>Boom!</i></h2>
+      <h2 class="logo" role="img" aria-label="Gob-Boom!"><span><b style="--lean:-7deg;--drop:0.02em">G</b><b style="--lean:5deg;--drop:-0.03em">o</b><b style="--lean:-4deg;--drop:0.03em">b</b><b style="--lean:9deg;--drop:0em">-</b></span><i><b style="--lean:5deg;--drop:-0.02em">B</b><b style="--lean:-8deg;--drop:0.03em">o</b><b style="--lean:7deg;--drop:-0.04em">o</b><b style="--lean:-5deg;--drop:0.02em">m</b><b style="--lean:10deg;--drop:-0.02em">!</b></i></h2>
       <div data-menu="main">
         <div class="row">
           <button class="main" data-go="single">Single Player</button>
@@ -195,8 +197,20 @@
       <h2></h2>
       <p class="purse"><span><i class="coin"></i><b id="purse"></b> to spend</span><span id="bonus"></span></p>
       <div id="goods"></div>
+      <div id="cursed"></div>
       <ul id="bar" class="drinks"></ul>
       <div class="row"><button id="next" class="main"></button></div>
+    </div>
+  </div>
+  <div id="bill" hidden>
+    <div class="paper" role="dialog" aria-labelledby="billname">
+      <h2 id="billname">Invoice</h2>
+      <dl><dt>From</dt><dd id="billfrom"></dd><dt>To</dt><dd id="billto"></dd><dt>For</dt><dd id="billfor"></dd></dl>
+      <ul id="billlines"></ul>
+      <p id="billtotal"><span>Total owed</span><b><i class="coin"></i><span id="billsum"></span></b></p>
+      <p id="billnote"></p>
+      <div id="billstamp" aria-hidden="true">Unpaid</div>
+      <button id="billok" class="main">Not paying that!</button>
     </div>
   </div>
   <div id="keep" class="veil" hidden>

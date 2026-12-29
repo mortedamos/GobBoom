@@ -151,6 +151,7 @@ export class Enemies {
     const fixed = T.WAVES[this.wave - 1];
     this.queue = fixed ? [...fixed] : [];
     if (!fixed) for (let i = T.waveSize(this.world.round); i > 0; i--) this.queue.push(this.randomType(this.world.round));
+    if (this.world.mayhem.has('rowdy')) for (let i = 0; i < 2; i++) this.queue.push(this.randomType(this.world.round));
     // More goblins, more trouble.
     for (let i = Math.round(this.queue.length * T.EXTRA.enemies * (this.world.crew.length - 1)); i > 0; i--) this.queue.push(this.randomType(this.world.round));
     this.world.emit('wave', { wave: this.waveInRound, of: this.wavesThisRound });
@@ -345,6 +346,7 @@ export class Enemies {
       this.world.maybeDropGold(e.type, x, y, chain, extra);
       if (e.who) this.mind.spoils(e, x, y, chain); else this.world.maybeDropDrink(x, y, extra);
       if (extra) this.world.as(pusher, () => this.world.emit('tracked', { x, y }));
+      this.world.mayhem.beaten(e, source, chain);
       this.world.emit('enemyDown', { enemy: e, x, y, from: { x: source.x, y: source.y } });
     }
   }
@@ -360,6 +362,7 @@ export class Enemies {
     chain.pot += points;
     this.world.maybeDropGold(e.type, e.x, e.y, chain);
     this.world.maybeDropDrink(e.x, e.y);
+    this.world.mayhem.beaten(e, null, chain);
     this.world.emit('drown', { enemy: e, x: e.x, y: e.y });
     if (own) this.world.finishChain(chain);
   }

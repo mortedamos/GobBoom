@@ -4,7 +4,7 @@ You are a goblin with too many explosives. See [DESIGN.md](DESIGN.md) for the fu
 
 Alone, the game is turn-based: throw a bomb if you like, then move one tile. Then bombs and enemies take their turn. Online, a new turn comes every 3 seconds for everyone.
 
-**Now playable:** build steps 1 to 3. Play Clear 'Em Out across ten terrains, face the other goblins and six monsters in Boss Rush, or clear arenas with a handful of bombs in Puzzle mode, or build and share levels in the Sandbox. There's a shop between rounds, six explosives, seven drinks and high scores for each mode.
+**Now playable:** build steps 1 to 3. Play Clear 'Em Out across ten terrains, face the other goblins and six monsters in Boss Rush, or clear arenas with a handful of bombs in Puzzle mode, or build and share levels in the Sandbox. There's a shop between rounds, seven explosives, seven drinks and high scores for each mode.
 
 ## Play
 
@@ -55,6 +55,8 @@ Every copy must work everything out alike, so the rules may not use `Math.random
 - `src/data/tuning.js`: every number worth changing (fuses, warnings, reach, power, waits, prices, points)
 - `src/data/fields.js`: draws a new battlefield each round
 - `src/data/goblins.txt`: the goblins' names, descriptions and talents, and everything they and the monster bosses say, as plain text to edit
+- `src/data/bill.txt`: the words on the damage bill after each round, for each terrain, as plain text to edit
+- `src/data/mayhem.js`: the mayhem meter, Goblin Frenzy, dares and cursed deals
 - `src/data/bosses.js`: how each goblin and monster fights as a boss
 - `src/data/meadow.js`: a hand-drawn field that the tests use
 - `src/sim/`: the rules, with no graphics (`world.js`, `enemies.js` for enemies and waves, and `boss.js` for bosses)

@@ -1,5 +1,6 @@
 import { DRINKS, DUEL, EXPLOSIVES, HEARTS, PARTY, THROWABLE, VERSUS } from '../data/tuning.js';
 import { POWERS, SPELL_WAIT } from '../data/goblins.js';
+import { DEALS, FRENZY } from '../data/mayhem.js';
 import { WORDS, nickname } from './words.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -80,6 +81,9 @@ export class Hud {
     }
     $('#gold b').textContent = world.gold;
     if (world.fight) this.updateRound(world);
+    this.updateMayhem(world);
+    const many = world.kit.length > 6;
+    if (many !== this.many) document.body.classList.toggle('many', this.many = many);
     if (world.puzzle) {
       const { duel } = this;
       $('#round b').textContent = duel ? `Room ${Math.min(world.round, DUEL.rooms)} of ${DUEL.rooms} \u00b7 ${duel.toGo} more hit${duel.toGo > 1 ? '' : 's'} a rival` : `Puzzle ${world.round}`;
@@ -363,6 +367,28 @@ export class Hud {
     $('#round').classList.remove('hurry');
     this.updateDrinks(world);
   }
+  // The meter, the dare, and any curses.
+  updateMayhem(world) {
+    const { mayhem: m } = world;
+    const bar = $('#mayhem');
+    if (bar.hidden === m.on) bar.hidden = !m.on;
+    const [level, words] = m.frenzied ? [m.left / FRENZY.turns, 'Frenzy!'] : [m.full, 'Mayhem'];
+    if (level !== this.level) { this.level = level; bar.style.setProperty('--full', level); }
+    if (words !== this.mood) { this.mood = words; bar.firstChild.textContent = words; bar.classList.toggle('wild', m.frenzied); }
+    const d = m.on ? m.dare : null;
+    const count = d && d.of > 1 && d.state === 'on' ? ` ${d.n}/${d.of}` : '';
+    const ask = d ? `${d.state}|${d.ask}${count}|${d.gold}` : '';
+    if (ask !== this.dared) {
+      const el = $('#dare');
+      const fresh = d && !this.dared?.includes(d.ask);
+      this.dared = ask;
+      el.hidden = !d;
+      if (d) el.innerHTML = `${d.state === 'done' ? 'Done!' : d.state === 'failed' ? 'Failed:' : 'Dare:'} ${d.ask}${count} <b><i class="coin"></i>${d.gold}</b>`;
+      el.className = d ? `${d.state}${fresh ? ' fresh' : ''}` : '';
+    }
+    const curses = m.on ? m.deals.map((id) => DEALS[id].name).join() : '';
+    if (curses !== this.curses) { this.curses = curses; $('#curses').innerHTML = curses && curses.split(',').map((c) => `<span>${c}</span>`).join(''); }
+  }
   updateDrinks(world) {
     const key = JSON.stringify(world.drinks);
     if (key === this.lastDrinks) return;
@@ -449,6 +475,9 @@ export class Hud {
         <span class="deal"><i class="coin"></i>${price}</span><span class="own"></span></button>`;
     }).join('');
     $('#goods').classList.toggle('six', world.offers.length > 5);
+    const deal = world.bargain;
+    $('#cursed').innerHTML = deal ? `<button data-buy="${deal.id}"><strong>Cursed deal: ${DEALS[deal.id].name}</strong><span class="deal">${deal.gold ? `+<i class="coin"></i>${deal.gold}` : `<i class="coin"></i>${deal.price}`}</span>
+      <small class="good">${deal.gold ? `${deal.gold} gold, right now` : DEALS[deal.id].good}</small><small class="bad">${DEALS[deal.id].bad}</small><span class="own"></span></button>` : '';
     $('#shop').hidden = false;
     this.updateShop(world);
   }
@@ -461,6 +490,12 @@ export class Hud {
     const active = Object.keys(world.drinks);
     const pushedOut = active.length >= world.knack.drinks ? DRINKS[active[0]].name : null;
     for (const b of document.querySelectorAll('[data-buy]')) {
+      if (b.dataset.buy === world.bargain?.id) {
+        b.disabled = !world.mayhem.affords(world.bargain, world.me) || world.local.ready;
+        b.classList.toggle('sold', world.bargain.sold);
+        b.querySelector('.own').textContent = world.bargain.sold ? 'It\u2019s a deal!' : world.bargain.hearts ? '' : `${world.coop ? 'For everyone, in' : 'For'} ${world.mode === 'rush' ? 'fight' : 'round'} ${world.round + 1}`;
+        continue;
+      }
       const { kind, id, price, sold } = world.offers.find((o) => o.id === b.dataset.buy);
       b.disabled = sold || world.gold < price || world.local.ready;
       b.classList.toggle('sold', sold);

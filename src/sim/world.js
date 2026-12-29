@@ -5,6 +5,7 @@ import { GOBLINS, POWERS, SPELL_WAIT } from '../data/goblins.js';
 import { BOSSES, HEX, ROOM, RUSH, knackOf } from '../data/bosses.js';
 import { doorstep } from '../data/fields.js';
 import { Enemies } from './enemies.js';
+import { Mayhem } from './mayhem.js';
 import { Player, OWN } from './player.js';
 
 const { EXPLOSIVES, OBSTACLES, TARGETS } = T;
@@ -88,6 +89,7 @@ export class World {
     this.skint = 0;          // and without gold
     this.quickBonus = 0;
     this.foes = new Enemies(this);
+    this.mayhem = new Mayhem(this);
     this.nextParcel = this.fight ? this.parcelWait() : 0;     // turns until a drink comes into sight
     if (from) this.resume(from);
     else if (this.fight) {
@@ -116,7 +118,8 @@ export class World {
     const { mind, wave } = this.foes;
     const { who: goblin, hearts, gold, drinks, bought, offers } = this;
     return { ...base, goblin, hearts, gold, drinks: { ...drinks }, bought: [...bought], offers: offers.map(({ kind, id, sold }) => ({ kind, id, sold: !!sold })),
-      wave, toCome: mind.toCome || [], waiting: mind.waiting || [], last: mind.last || null, size: mind.size || 0 };
+      wave, toCome: mind.toCome || [], waiting: mind.waiting || [], last: mind.last || null, size: mind.size || 0,
+      ...this.mayhem.save(), bargain: this.bargain && { id: this.bargain.id, sold: this.bargain.sold } };
   }
   resume(s) {
     Object.assign(this, { round: s.round, score: s.score, bestChain: s.bestChain, nextChain: Math.max(1, s.chain) });
@@ -132,6 +135,8 @@ export class World {
     this.foes.wave = s.wave;
     Object.assign(this.foes.mind, { toCome: [...s.toCome], waiting: [...s.waiting], last: s.last, size: s.size });
     this.phase = 'shop';
+    this.mayhem.load(s);
+    this.bargain = s.bargain ? this.mayhem.priced(s.bargain) : null;
     if (s.offers.length) this.offers = s.offers.map((o) => ({ ...o, price: T.priceOf(o.id, this.mode, this.round) })); else this.stock();
     this.emit('shop');
   }
@@ -221,6 +226,7 @@ export class World {
     }
     this.fires = [];         // burning tiles: { x, y, left }
     this.falling = [];       // fireballs on their way down
+    this.shots = [];         // monsters' boulders and shells in the air
     // One that was still in the air comes down here soon instead.
     if (this.versus) this.nextParcel = T.VERSUS.drops.first;
     else if (this.parcel) this.nextParcel = 1;
@@ -342,10 +348,12 @@ export class World {
       p.ready = false;
       if (this.versus) this.hearts = T.HEARTS;
     });
+    this.mayhem.startRound();
     this.layOut();
     this.emit('round', { round: this.round });
     if (this.mode === 'rush' && this.round > 1) this.each(() => this.heal(RUSH.heal));
     this.foes.startRound(this.round);
+    this.mayhem.newDare();
     this.startTurn();
   }
 
@@ -369,6 +377,7 @@ export class World {
     this.swept = false;
     this.quickBonus = this.foes.inWaves ? this.foes.quickBonus() : 0;
     this.each(() => { this.gold += this.quickBonus; });
+    this.mayhem.endRound();
     this.foes.retreat();
     this.revive();
     this.emit('roundWon', { round: this.round });
@@ -436,7 +445,7 @@ export class World {
   openShop() {
     this.phase = 'shop';
     this.scene = null;
-    this.each(() => this.stock());
+    this.each(() => { this.stock(); this.bargain = this.mayhem.offer(); });
     this.queued = this.pendingThrow = null;
     this.emit('shop');
   }
@@ -533,6 +542,7 @@ export class World {
     } else if (s.step === 'fizz' && s.t >= T.EXIT.fizz) {
       this.bombs = this.bombs.filter((b) => b !== s.bomb);
       this.gate.open = true;
+      this.mayhem.tally('gate');
       const laughs = this.random() < T.EXIT.laughs;
       this.emit('gateBlown', { gate: this.gate, laughs });
       go(laughs ? 'laugh' : 'admire');
@@ -570,6 +580,7 @@ export class World {
     for (const { goblin: g } of this.crew) Object.assign(g, { mode: 'run', t: 0, duration: T.EXIT.enter, fromX: g.x + out[0], fromY: g.y + out[1], face: out.map((v) => -Math.sign(v)) });
     this.scene = { step: 'enter', t: 0 };
     this.emit('area');
+    this.mayhem.gather();
     if (!this.puzzle) this.foes.enterArea();
   }
 
@@ -599,6 +610,11 @@ export class World {
   }
 
   buy(id) {
+    if (this.phase === 'shop' && this.bargain?.id === id) {
+      if (!this.mayhem.affords(this.bargain, this.me)) return false;
+      if (!this.tell({ kind: 'buy', id })) this.mayhem.strike(this.bargain, this.me);
+      return true;
+    }
     const offer = this.offers.find((o) => o.id === id);
     if (this.phase !== 'shop' || !offer || offer.sold || this.gold < offer.price) return false;
     if (this.tell({ kind: 'buy', id })) return true;
@@ -613,7 +629,7 @@ export class World {
 
   // ---- drinks ----
   drinking(id) { return this.drinks[id] > 0; }
-  get throwsPerTurn() { return T.THROWS + (this.drinking('punch') ? 1 : 0) + (this.party ? 1 : 0); }
+  get throwsPerTurn() { return T.THROWS + (this.drinking('punch') ? 1 : 0) + (this.party ? 1 : 0) + (this.mayhem.has('glass') ? 1 : 0); }
   get movesPerTurn() { return T.MOVES + (this.drinking('cider') ? 1 : 0); }
   // Extra throws would be wasted without Gob Bombs to go with them.
   capacity(type) { return this.puzzle ? this.drawn.supply[type] || 0 : type === 'gob' ? this.throwsPerTurn : 1; }
@@ -641,7 +657,7 @@ export class World {
     if (!steadfast && this.random() >= this.knack.goldChance && ++this.skint <= T.GOLD_DROUGHT) return;
     this.skint = 0;
     const plunder = this.knack.plunder && this.foes.distance(x, y) <= this.knack.plunder;
-    this.dropCoins(x, y, Math.ceil(gold * (plunder ? 2 : 1) * (1 + extra)), chain);
+    this.dropCoins(x, y, Math.ceil(gold * (plunder ? 2 : 1) * (this.mayhem.has('legs') ? 2 : 1) * (1 + extra)), chain);
     if (plunder) this.emit('plunder', { x, y });
   }
 
@@ -790,6 +806,7 @@ export class World {
     if (hut.toughness > 0) { this.emit('hutCracked', { hut, dist, from }); return; }
     for (const c of hut.cells) this.obstacles.delete(key(...c));
     this.hasten();
+    this.mayhem.smashed('hut');
     const tiles = hut.cells.length;
     chain.pot += tiles * T.HUT_POINTS;
     if (!this.fight || this.random() < T.HUT_REBUILT) this.regrow('hut', 'hut', hut.x, hut.y, T.HUT_REGROW / this.slowdown, hut);
@@ -1047,7 +1064,7 @@ export class World {
   reachOf(type, foe = null, by = this.me) {
     // Rockets aren't thrown anywhere, so a good arm makes them fly further.
     const far = EXPLOSIVES[type].shape === 'line' ? (foe ? knackOf(foe.who) : by.knack).throwRange : 0;
-    return EXPLOSIVES[type].reach + far + ((foe ? foe.brews.boom : by.drinks.boom > 0) ? 1 : 0) - (foe && BOSSES[foe.who].smaller?.[type] || 0);
+    return EXPLOSIVES[type].reach + far + ((foe ? foe.brews.boom : by.drinks.boom > 0) ? 1 : 0) + (this.mayhem.has('big') && EXPLOSIVES[type].power ? 1 : 0) - (foe && BOSSES[foe.who].smaller?.[type] || 0);
   }
   blastOf(b) { return this.blast(b.type, b.x, b.y, b.dir, b.foe, this.thrower(b)); }
 
@@ -1334,6 +1351,7 @@ export class World {
     const hit = this.bombs.filter((b) => b.state === 'armed' && tiles.some((t) => t.x === b.x && t.y === b.y));
     if (!hit.length) return false;
     const chain = this.newChain();
+    chain.sly = true;        // an enemy's own doing
     for (const b of hit) this.setOff(b, chain, delay);
     return true;
   }
@@ -1355,9 +1373,11 @@ export class World {
     chain.blasts++;
     const tiles = this.blastOf(bomb);
     this.emit('explode', { bomb, tiles, chain, count: chain.count });
-    if (EXPLOSIVES[bomb.type].native && !bomb.stray) this.regrow('keg', 'keg', bomb.x, bomb.y, T.KEG_REGROW);
+    if (EXPLOSIVES[bomb.type].native && !bomb.stray) { this.regrow('keg', 'keg', bomb.x, bomb.y, T.KEG_REGROW); this.mayhem.tally('keg'); }
     this.blow++;
+    const struck = this.mayhem.on ? this.struck(tiles) : [];
     for (const tile of tiles) this.hitTile(tile, bomb, chain);
+    if (EXPLOSIVES[bomb.type].power) this.mayhem.blast(chain, tiles, struck);
     this.soak(chain);
     const { burns } = EXPLOSIVES[bomb.type];
     const fire = burns ? burns + (bomb.own ? this.thrower(bomb).knack.burns : bomb.foe ? knackOf(bomb.foe.who).burns - 2 : 0) : this.embers(bomb) ? 1 : 0;
@@ -1410,7 +1430,7 @@ export class World {
       if (!chain) return;
       chain.strain[key(x, y)] = (chain.strain[key(x, y)] || 0) + power;
       const broken = chain.strain[key(x, y)] >= T.BRIDGE_TOUGHNESS;
-      if (broken) r.out = T.BRIDGE_REBUILD;
+      if (broken) { r.out = T.BRIDGE_REBUILD; this.mayhem.tally('bridge'); }
       this.emit(broken ? 'bridgeBroken' : 'bridgeShaken', { x, y });
       if (!broken || !this.icy) return;
     }
@@ -1547,6 +1567,7 @@ export class World {
     const trap = def.power && this.trapAt(x, y);
     if (trap) {
       this.traps = this.traps.filter((t) => t !== trap);
+      this.mayhem.tally('trap');
       chain.pot += T.TRAP_POINTS;
       this.emit('trapBroken', { trap });
     }
@@ -1558,6 +1579,7 @@ export class World {
       if (breaks) {
         this.obstacles.delete(key(x, y));
         this.hasten();
+        this.mayhem.smashed(obstacle.type);
         chain.pot += OBSTACLES[obstacle.type].points;
         const { regrow } = OBSTACLES[obstacle.type];
         if (regrow) this.regrow('obstacle', obstacle.type, x, y, regrow);
@@ -1623,7 +1645,10 @@ export class World {
     this.fling(source, tiles);
     this.goblin.sheep = 0;           // a good knock breaks the spell
     if (this.puzzle) this.fail('blast');
-    if (this.fight) this.wound(cost);
+    if (this.fight) {
+      this.mayhem.wounded(source);
+      this.wound(cost + (this.mayhem.has('glass') ? 1 : 0));
+    }
     return true;
   }
 
@@ -1819,7 +1844,7 @@ export class World {
 
   // Nothing is still moving or exploding.
   get landed() { return this.crew.every((p) => p.goblin.mode === 'idle'); }
-  get settled() { return this.landed && !this.rolling.length && !this.liveChains.size && this.foes.still; }
+  get settled() { return this.landed && !this.rolling.length && !this.shots.length && !this.liveChains.size && this.foes.still && this.mayhem.still; }
   get waiting() { return !!(this.offer || this.loot); }        // for the player to answer a question
   get flying() { return this.bombs.some((b) => b.state === 'flying'); }
   get myTurn() { return this.phase === 'play' && !this.over && this.stage === 'plan' && !this.waiting && this.settled && !this.decided && !this.me.done && !this.me.down; }
@@ -1853,7 +1878,13 @@ export class World {
     this.collect();
     if (this.waiting) return;
     this.fetch(dt);
+    this.mayhem.run(dt);
     for (const d of [...this.rolling]) if ((d.air -= dt) <= 0) this.landDie(d);
+    for (const s of [...this.shots]) {
+      if ((s.t -= dt) > 0) continue;
+      this.shots = this.shots.filter((o) => o !== s);
+      this.detonate({ id: s.id, type: 'shell', rock: s.kind === 'boulder', x: s.x, y: s.y, chain: null, foe: s.foe });
+    }
     // Soonest first, so a chain runs the same way however fast frames come.
     for (const b of this.bombs) if (b.state !== 'armed') b.timer -= dt;
     for (const b of [...this.bombs].sort((p, q) => p.timer - q.timer)) {
@@ -1863,7 +1894,7 @@ export class World {
         b.timer = Infinity;
         const rolled = b.rolls;
         b.rolls = 0;
-        if (b.belt) b.belt = false; else this.emit('land', { bomb: b });
+        if (b.belt || b.walks) b.belt = b.walks = false; else this.emit('land', { bomb: b });
         if (b.knocks) { this.emit('nudge', { bomb: b.knocks }); b.knocks = null; }
         if (rolled) this.comeToRest(b);
       } else this.detonate(b);
@@ -1877,7 +1908,8 @@ export class World {
     else if (!this.over) this.advance(dt);
   }
 
-  // One turn: plan (throw, then move or stay), hop, fire, bombs, enemy attacks, enemy moves.
+  // One turn: plan (throw, then move or stay), hop, fire, bombs, enemy attacks, enemy moves,
+  // then tiny goblins and anything else on legs.
   advance(dt) {
     const q = this.queued;
     if (q && this.stage !== 'plan' && (q.wait -= dt) <= 0) this.queued = null;
@@ -1912,6 +1944,9 @@ export class World {
     } else if (this.stage === 'attacks') {
       this.stage = 'moves';
       this.foes.moves();
+    } else if (this.stage === 'moves') {
+      this.stage = 'mob';
+      this.mayhem.act();
     } else this.endTurn();
   }
 
@@ -1967,8 +2002,10 @@ export class World {
     }
     if (this.versus || (this.fight && !this.sandbox && !this.foes.quiet)) this.deliver();
     this.foes.endTurn();
+    this.mayhem.endTurn();
     if (this.phase !== 'play') return;
     this.runBelts();
+    this.mayhem.startTurn();
     this.startTurn();
   }
 

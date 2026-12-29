@@ -43,11 +43,13 @@ Each round, and each wave within it, has a new field, about as big as 12×12 til
 | **Big Barrel** | 3×3 area | Only when something sets it off | 3 | Every 3rd turn | 20 |
 | **Firepot** | 3×3 area | End of this turn, then burns for 3 turns | 1 | Every 5th turn | 25 |
 | **Firework** | 5×5 area | End of this turn | 0: stuns enemies for 4 turns | Every 6th turn | 20 |
+| **Chicken Bomb** | 3×3 area | After 4 turns | 2 | Every 5th turn | 20 |
 
 - Buying an explosive unlocks it for the next round only. There is no ammo to run out of, just a wait between throws.
 - A number over each lit bomb shows the turns left.
 - Round one comes with the Big Barrel, so chains are possible from the start.
 - Fire hurts the goblin too, eats crates and sets off explosives. Fireworks harm nobody but do set off explosives.
+- A Chicken Bomb runs 2 tiles in a random direction every turn until it goes off. It never runs anywhere that would leave a goblin with no way out.
 - **Later:** diagonal cross, single-tile instant bomb, 5×5 bomb, bouncing bomb, sticky bomb.
 
 ### Blasts and obstacles
@@ -91,6 +93,26 @@ Paying at the end means the first kill in a long chain is worth as much as the l
 **Gold** gets a smaller boost: +10% per chain step, up to double.
 
 **The show grows with the chain.** Each step raises the pitch of the boom, the shake and the size of the counter. Long chains pull the camera back and finish with a short slow-motion beat.
+
+### Mayhem
+
+In Clear 'Em Out and Boss Rush, alone or together. The numbers are in `src/data/mayhem.js`, the rules in `src/sim/mayhem.js` and the tiny goblins' looks in `src/view/mob.js`.
+
+- **Mayhem meter:** smashing things, beating enemies, chains longer than 2 and blasts that only just miss a goblin all fill it.
+- **Goblin Frenzy:** a full meter brings three tiny goblins at the start of the next turn with enemies about. For 5 turns they do as they please: punch or rob enemies, light fuses, start fires, boot bombs along and kick enemies' bombs back. A punch stuns for 2 turns, or 1 for a boss, and never the same enemy twice running. Titans don't notice. The meter doesn't fill meanwhile.
+- They can't be hurt, only sent flying. Anything they light gives 2 turns' warning, and they leave every goblin a way out.
+- **Dares:** one a round, shown under the wave count, for bonus gold: smash so many things, beat an enemy with a powder keg, blow yourself up and still win, and so on. Failing one costs nothing.
+- **Cursed deals:** the shop offers one bargain with a catch, for the next round only. Playing together, it applies to everyone.
+
+| Deal | Good | Bad |
+|---|---|---|
+| **Overstuffed Bombs** | Every blast is 1 tile bigger | Including the ones that hit you |
+| **Barrels with Legs** | Enemies drop double gold | All barrels wander about |
+| **Glass Goblin** | 1 more throw a turn | Every hit costs 1 more heart |
+| **Rowdy Reputation** | Mayhem builds twice as fast | 2 more enemies in every wave (Clear 'Em Out only) |
+| **Heart for Sale** | 60 gold at once | Costs 2 hearts |
+
+- **Damage bill:** after a round the view closes to black and an invoice comes up for everything broken and everyone beaten, before the shop. It costs nothing. Its words are in `src/data/bill.txt`, with a part for each terrain, and can be edited freely.
 
 ## 5. Getting hurt
 
@@ -236,9 +258,9 @@ Clear 'Em Out and Boss Rush are a series of rounds with a shop between them. Los
 | Giltmaw | A treasure chest with teeth. Bites, and licks gold out of your pocket from 4 tiles away. Swallows any lit bomb within 2 tiles, which goes off inside it for triple damage; spits kegs at you. Now and then it hides among chests that aren't there, healing until you find it. A hit while it hides counts double. Its one tell is that it breathes. Drops 30 extra gold |
 | Cinderwick the Dragon | Fills 2×2 tiles and has 2.25 times the health a boss would have. Each blast hurts it once, however many of its tiles are hit. Its arena loses at least 60% of its obstacles, so there is room to move. Breathes fire two tiles wide that fans out, leaving flames; the tiles show two turns ahead. Takes off, often just before a blast, and lands on the tiles it marked. Can't be hit in the air, or hurt by fire |
 | Morel the Mycomancer | Plants puffcaps, up to 7, that burst after 3 turns or as soon as anything sets them off. They only do harm to it when you set them off or nudge them |
-| Bombard Bob | Shells three places at once, or rolls straight at you until something stops it. A crash leaves it stunned, and hits then count double |
+| Bombard Bob | Shells three places at once, with the shells arcing over from its barrel, or rolls straight at you until something stops it. A crash leaves it stunned, and hits then count double |
 | Grandfather Knot, the Awakened Oak | Grows healing trees around it, up to 6, with white bark and glowing green leaves in every terrain. It heals a heart for every 3 turns right beside one, counted out over the tree, while a green stream flows from the tree into it. Ordinary trees don't heal it. Its roots strike up to four tiles, where the ground cracks a turn before they burst out, and its branches hit hard up close. Fire hurts it double |
-| Big Mungo the Ogre | Picks up explosives within 2 tiles and throws them at you, then needs 3 turns before the next. Throws boulders, and swings a club for 2 hearts |
+| Big Mungo the Ogre | Picks up explosives within 2 tiles and throws them at you, then needs 3 turns before the next. Lifts a boulder over its head and throws it, and swings a club for 2 hearts |
 
 - The monsters' art and sounds are from Kingdom Marches. `MONSTERS` in `src/data/bosses.js` says how each is drawn. Their lines are in `goblins.txt`.
 

@@ -1,0 +1,242 @@
+# THE DAMAGE BILL
+#
+# The invoice that turns up after each round, for everything the goblins wrecked.
+# Edit it, save, and the game picks it up. Lines that start with # are notes and never shown.
+#
+# - "everywhere" is used in every terrain. Anything under a terrain's own heading takes its
+#   place there. If a terrain leaves something out, the one from "everywhere" is used.
+# - From: who sent the bill. To: who it is for.
+# - Damage: what each wrecked thing is called and costs, as
+#       kind: name for one, name for several, gold for each
+#   Keep the word before the colon as it is. Names can't have commas in them.
+# - Also charged: one of these is added to each bill at random, as
+#       - Anything you like: gold
+# - Notes: one of these goes at the bottom, picked at random.
+# - A terrain's own "also charged" and notes are mixed in with those from "everywhere".
+# - The bill is only for fun. Nobody has ever paid one.
+#
+# The kinds of damage:
+#   crate, tree, wall        what the arena is full of, whatever it looks like there
+#   hut                      sheds and outhouses
+#   keg                      powder kegs
+#   gate, bridge, trap
+#   knight, dwarf, wizard, archer, longbow, trouble, ice, flame, titan, boss
+
+
+=== everywhere ===
+
+From: The Royal Office of Damages
+To: Goblin, or whoever is holding this
+
+Damage:
+crate: crate, crates, 20
+tree: tree, trees, 45
+wall: wall, walls, 80
+hut: outhouse (occupied), outhouses (occupied), 250
+keg: barrel of our own gunpowder, barrels of our own gunpowder, 60
+gate: gate (it was unlocked), gates (they were unlocked), 150
+bridge: bridge, bridges, 400
+trap: perfectly good trap, perfectly good traps, 15
+knight: knight’s dignity, knights’ dignity, 120
+dwarf: dwarf’s beard (singed), dwarves’ beards (singed), 90
+wizard: wizard’s hat, wizards’ hats, 140
+archer: archer’s quiver, archers’ quivers, 70
+longbow: longbow (now short), longbows (now short), 110
+trouble: troublemaker’s alibi, troublemakers’ alibis, 65
+ice: ice elemental (puddle), ice elementals (puddles), 130
+flame: fire elemental (put out), fire elementals (put out), 130
+titan: priceless ancient titan, priceless ancient titans, 900
+boss: reputation (ruined), reputations (ruined), 750
+
+Also charged:
+- Mopping: 35
+- Emotional distress: 85
+- One left boot (not yours): 12
+- Ringing in the ears: 40
+- Laughing during the explosions: 25
+- Paper for this bill: 3
+- The ink as well: 2
+- Looking pleased with yourself: 50
+
+Notes:
+- Payment was due yesterday.
+- We know where you live. Please stop living there.
+- No refunds. No returns. No goblins.
+- Please do not eat this bill.
+- Payment in teeth is not accepted.
+- Interest is charged by the scream.
+- A copy has been sent to your mother.
+
+
+=== meadow ===
+
+From: The Parish Council of Lower Meadow
+
+Damage:
+crate: crate of prize turnips, crates of prize turnips, 25
+tree: tree with a swing on it, trees with swings on them, 50
+wall: wall older than the village, walls older than the village, 80
+
+Also charged:
+- Startling the deer: 30
+- The deer’s therapist: 95
+
+Notes:
+- The village fete is cancelled. You know why.
+
+
+=== castle ===
+
+From: His Majesty’s Keeper of the Castle
+
+Damage:
+crate: crate of royal socks, crates of royal socks, 40
+tree: statue of the king (flattering), statues of the king (flattering), 220
+wall: load-bearing wall, load-bearing walls, 130
+
+Also charged:
+- Waking the king: 200
+- Regrouting: 75
+
+Notes:
+- The castle had stood for 600 years. Until Tuesday.
+
+
+=== winter ===
+
+From: The Frostholm Ski Lodge
+
+Damage:
+crate: crate of mittens, crates of mittens, 25
+tree: fir tree (decorated), fir trees (decorated), 55
+wall: wall we had only just shovelled, walls we had only just shovelled, 70
+
+Also charged:
+- Yellow snow: 20
+- One snowman, survived by his carrot: 45
+
+Notes:
+- The avalanche is also your fault.
+
+
+=== graveyard ===
+
+From: Mould & Sons, Undertakers
+
+Damage:
+crate: headstone, headstones, 60
+tree: weeping willow (now sobbing), weeping willows (now sobbing), 50
+wall: family crypt, family crypts, 180
+knight: skeleton (some assembly required), skeletons (some assembly required), 80
+
+Also charged:
+- Waking the dead: 150
+- Putting the dead back: 300
+
+Notes:
+- The residents have complained. All of them.
+
+
+=== jungle ===
+
+From: The Society for Temples Nobody Was Meant to Find
+
+Damage:
+crate: sacred idol, sacred idols, 140
+tree: rare jungle tree, rare jungle trees, 60
+wall: 3000-year-old wall, 3000-year-old walls, 260
+
+Also charged:
+- Ancient curse (delivery included): 66
+- Giant boulder (rolled): 90
+
+Notes:
+- The prophecy did not mention a goblin.
+
+
+=== tavern ===
+
+From: The Landlord of the Prancing Pint
+
+Damage:
+crate: barstool, barstools, 15
+tree: table (mid-game), tables (mid-game), 45
+wall: stretch of the bar, stretches of the bar, 160
+keg: barrel of the good stuff, barrels of the good stuff, 90
+
+Also charged:
+- Spilled drinks: 120
+- Your tab: 340
+- The bard, who has stopped singing: 5
+
+Notes:
+- You are barred. So is the bar.
+
+
+=== ship ===
+
+From: The Pirates’ Mutual Insurance Company
+
+Damage:
+crate: crate of definitely-not-stolen rum, crates of definitely-not-stolen rum, 55
+tree: mast, masts, 210
+wall: cannon, cannons, 170
+
+Also charged:
+- One plank (walked): 18
+- The parrot’s language: 40
+
+Notes:
+- Acts of goblin are not covered.
+
+
+=== dungeon ===
+
+From: The Dungeon Residents’ Association
+
+Damage:
+crate: iron cage (one careful owner), iron cages (one careful owner), 65
+tree: pillar holding up the ceiling, pillars holding up the ceiling, 140
+wall: tomb (lived in), tombs (lived in), 190
+
+Also charged:
+- Setting off the traps on purpose: 45
+- Cobwebs (vintage): 60
+
+Notes:
+- Please rate your dungeon experience from 1 to 20.
+
+
+=== factory ===
+
+From: Cogsworth & Brasspipe, Ltd.
+
+Damage:
+crate: stack of cogs (sorted), stacks of cogs (sorted), 50
+tree: boiler, boilers, 160
+wall: very important machine, very important machines, 240
+
+Also charged:
+- Days since last accident: 0
+- Lost steam: 70
+
+Notes:
+- The factory made fire extinguishers.
+
+
+=== tabletop ===
+
+From: Your Dungeon Master
+
+Damage:
+crate: hand-painted scenery, pieces of hand-painted scenery, 35
+tree: miniature tree (glued by hand), miniature trees (glued by hand), 25
+wall: miniature wall, miniature walls, 30
+knight: limited edition knight, limited edition knights, 95
+
+Also charged:
+- Crisps in the carpet: 15
+- Three weeks of planning this session: 500
+
+Notes:
+- Rocks fall. Everyone pays.

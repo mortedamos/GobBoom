@@ -618,7 +618,8 @@ export class BossMind {
       w.spark(marks, T.CHAIN_DELAY);
     } else if (plan === 'shell' || plan === 'boulder') {
       w.emit('volley', { enemy: e, kind: plan, aims: e.aims });
-      for (const [x, y] of e.aims) w.detonate({ id: w.nextId++, type: 'shell', x, y, chain: null, foe: e });
+      // They land whatever happens to whoever sent them. One after another, not all at once.
+      e.aims.forEach(([x, y], i) => w.shots.push({ id: w.nextId++, kind: plan, x, y, foe: e, t: T.SHOT_TIME + i * 0.1 }));
     } else if (plan === 'roll') {
       this.foes.set(e, 'charge');
       e.t = T.CHARGE_STEP;

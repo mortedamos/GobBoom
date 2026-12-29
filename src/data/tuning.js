@@ -8,6 +8,7 @@ export const CHAIN_DELAY = 0.42;     // pause before a blast sets off the next e
 export const chainGap = (link) => Math.max(0.2, 0.4 - link * 0.01);
 export const SPREAD_DELAY = 0.025;   // extra pause per tile of distance
 export const FLING_TIME = 0.6;
+export const SHOT_TIME = 0.6;        // a boulder or a cannon shell in the air
 export const FALL_TIME = 0.4;        // a wizard's fireball dropping
 export const CHARGE_STEP = 0.1;      // a charging knight, per tile
 export const INPUT_BUFFER = 0.2;     // a key or click this early still counts
@@ -52,6 +53,11 @@ export const EXPLOSIVES = {
     fuse: 1, recharge: 6, tint: 0x35c4b5,
     blurb: '5×5 · stuns enemies',
   },
+  chicken: {
+    name: 'Chicken Bomb', shape: 'area', reach: 1, power: 2, runs: 2,
+    fuse: 4, recharge: 5, tint: 0xf2c53d,
+    blurb: '3×3 · runs about, 4 turns',
+  },
   // Already on the map; never thrown.
   keg: {
     name: 'Powder Keg', shape: 'area', reach: 1, power: 3, solid: true,
@@ -68,7 +74,7 @@ Object.assign(EXPLOSIVES, {
   shell: { name: 'Shell', shape: 'cross', reach: 1, power: 1, fuse: null, tint: 0xffa040 },
   shroom: { name: 'Puffcap', shape: 'cross', reach: 1, power: 1, fuse: 3, tint: 0xc86bd8 },
 });
-export const THROWABLE = ['gob', 'cross', 'rocket', 'barrel', 'fire', 'firework'];
+export const THROWABLE = ['gob', 'cross', 'rocket', 'barrel', 'fire', 'firework', 'chicken'];
 
 // regrow: turns until it grows back
 export const OBSTACLES = {
@@ -166,17 +172,18 @@ export const FIGHT_SLOWDOWN = 2.5;   // things grow back this much slower than i
 // The Gob Bomb is always there. The rest are unlocked for one round at a time.
 export const FIRST_ROUND = ['barrel'];
 export const PRICES = {
-  cross: 20, rocket: 25, barrel: 20, fire: 25, firework: 20,
+  cross: 20, rocket: 25, barrel: 20, fire: 25, firework: 20, chicken: 20,
   gold: 40, boom: 50, stout: 40, mead: 35, cider: 45, punch: 45, trow: 35,
 };
 // The shopkeeper can hear a full purse. Prices rise with what a round pays, so there is
 // usually enough for some of the shop but not all of it.
 const RISE = { clear: [1, 1.5, 2.5, 3.6, 4.2, 4.7, 5],
   rush: [1, 1, 1, 1, 1, 1, 1, 1.6, 1.6, 1.6, 1.6, 2.2] };
-export const priceOf = (id, mode, round) => {
+export const risen = (gold, mode, round) => {
   const rise = RISE[mode] || [1];
-  return Math.round((PRICES[id] * rise[Math.max(0, Math.min(round, rise.length) - 1)]) / 5) * 5;
+  return Math.round((gold * rise[Math.max(0, Math.min(round, rise.length) - 1)]) / 5) * 5;
 };
+export const priceOf = (id, mode, round) => risen(PRICES[id], mode, round);
 export const SHOP_SLOTS = { explosives: 3, drinks: 2 };
 
 // ---- rounds ----
@@ -249,6 +256,7 @@ export const MAX_TRAPS = 7;
 export const KICK = { chance: 0.5, range: 4, time: 0.13 };
 // A bomb thrown at another knocks it one tile on, in this many seconds.
 export const NUDGE_TIME = 0.26;      // for one tile
+export const WALK_TIME = 0.24;       // a bomb with legs, for one tile
 export const NUDGE_TILES = 2;        // how far a bomb is knocked, given the room
 export const TRAP_POINTS = 20;
 export const STAGGER = 2;            // turns lost by an enemy that survives a blast

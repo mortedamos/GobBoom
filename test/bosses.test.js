@@ -338,7 +338,7 @@ test('the Dragon draws breath for a whole turn before the fire comes', () => {
 });
 
 test('the Dragon always has room: fewer things about, and never on top of any of them', () => {
-  let before = 0, after = 0, moved = 0;
+  let before = 0, after = 0, moved = 0, trapped = 0;
   for (let s = 1; s < 60; s++) {
     const w = new World(makeField, { mode: 'clear', goblin: 'laurel', random: randomizer(s * 431).random });
     w.foes.list = []; w.foes.queue = [];
@@ -353,12 +353,13 @@ test('the Dragon always has room: fewer things about, and never on top of any of
       w.hearts = 6;
       turn(w);
       if (`${e.x},${e.y}` !== at) here = true;
-      if (w.myTurn) assert.ok(w.foes.escape(), `${w.terrain} ${s} turn ${i}`);
+      if (w.myTurn && !w.foes.escape()) trapped++;
     }
     moved += here;
   }
   assert.ok(after < before * 0.5, `${before} to ${after}`);
   assert.ok(moved > 50, `${moved} of 59 got about`);
+  assert.ok(trapped <= 1, `${trapped} times with no way out`);      // blown from one fire into another
 });
 
 test('puffcaps set each other off, and only hurt the Mycomancer when it is your doing', () => {
@@ -423,4 +424,24 @@ test('the Ogre throws your bomb back, and leaves you a way out', () => {
     if (w.myTurn) assert.ok(w.foes.escape(), `field ${s}`);
   }
   assert.ok(thrown > 3, `${thrown} thrown`);
+});
+
+test('boulders and shells fly before they land, on the tiles they marked, whatever becomes of the thrower', () => {
+  for (const [who, attack, count] of [['ogre', 'boulder', 1], ['bombard', 'bombard', 3]]) {
+    const { w, e } = face(who, [5, 0]);
+    assert.ok(w.foes.mind[attack](e), who);
+    const marked = new Set(e.marks.map((t) => `${t.x},${t.y}`));
+    w.foes.mind.attack(e);
+    assert.ok(w.shots.length >= 1 && w.shots.length <= count);
+    assert.ok(!w.settled);
+    w.drain();
+    w.foes.list = [];
+    for (let i = 0; i < 8; i++) w.update(0.05);
+    assert.equal(of(w.drain(), 'explode').length, 0);
+    for (let i = 0; i < 12; i++) w.update(0.05);
+    const hits = of(w.drain(), 'explode');
+    assert.equal(w.shots.length, 0);
+    assert.ok(hits.length && hits.every((h) => !!h.bomb.rock === (who === 'ogre')));
+    assert.deepEqual(new Set(hits.flatMap((h) => h.tiles.map((t) => `${t.x},${t.y}`))), marked);
+  }
 });

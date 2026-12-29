@@ -8,6 +8,7 @@ import { PITCH, YAW } from './stage.js';
 import { brighten } from './goblin.js';
 import { Auras } from './auras.js';
 import { Roots } from './roots.js';
+import { Shells } from './shells.js';
 import { HIDDEN } from './skull.js';
 import { BASE, glaze, handle, makeBase } from './mini.js';
 
@@ -49,6 +50,7 @@ export class EnemyViews {
     this.fx = fx;
     this.auras = new Auras(stage, fx);
     this.roots = new Roots(stage, fx);
+    this.shells = new Shells(stage, fx);
     this.views = new Map();
     this.flying = [];
     this.dying = [];
@@ -252,6 +254,7 @@ export class EnemyViews {
       this.stage.scene.remove(v.root);
       this.views.delete(id);
     }
+    this.shells.sync(world, (e) => this.views.get(e.id)?.root.position, (e) => (LOOK[e.who]?.size || 1.7) * 1.5, time, dt);
     this.flying = this.flying.filter((f) => this.fly(f, dt));
     for (const v of this.beaten) {
       const sob = this.stage.calm || v.base ? 0 : Math.max(0, Math.sin(time * 2.2)) * Math.sin(time * 19);
@@ -452,6 +455,7 @@ export class EnemyViews {
   clear() {
     this.dismiss();
     this.roots.clear();
+    this.shells.clear();
     for (const m of this.tongues) this.stage.scene.remove(m.mesh);
     this.tongues = [];
     for (const v of [...this.views.values(), ...this.flying, ...this.dying]) this.stage.scene.remove(v.root);

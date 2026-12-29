@@ -358,6 +358,8 @@ export class Sound {
     }
   }
   // Somebody else's bombs, a few rooms away: all rumble, and then bits falling down.
+  // Tiny goblins, one after another.
+  giggle(n) { for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) this.tone('sawtooth', 760 + Math.random() * 160 - j * 40, 560, 0.05, 0.07, { delay: i * 0.17 + j * 0.09 }); }
   distant(blasts, broke) {
     for (let i = 0; i < Math.min(4, blasts); i++) {
       const delay = i * 0.24;

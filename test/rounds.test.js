@@ -15,6 +15,7 @@ const give = (w, ...ids) => ids.forEach((type) => w.drink({ type }));
 test("Clear 'Em Out: two waves, then a shop, then a fresh field", () => {
   // Not a dungeon, where there is gold lying about from the start.
   const w = new World((random, last, _, ...rest) => makeField(random, last, 'meadow', ...rest), { mode: 'clear' });
+  w.mayhem.dare = null;            // some pay out just for winning
   w.obstacles.clear();
   const e = w.drain();
   for (let i = 0; i < 40 && w.phase !== 'shop'; i++) { if (w.foes.list.length) w.foes.list = []; e.push(...turn(w)); }
