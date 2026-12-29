@@ -836,7 +836,7 @@ export class World {
           this.spring({ type: kinds[Math.floor(this.random() * kinds.length)], x, y });
         } else {
           // Lit, but with just enough turns to walk clear of it.
-          this.bombs.push({ id: this.nextId++, type: 'keg', x, y, state: 'armed', timer: Infinity, fuse: 2 + this.reachOf('keg'), chain: null, stray: true });
+          this.bombs.push({ id: this.nextId++, type: 'keg', x, y, state: 'armed', timer: Infinity, fuse: 2 + this.extra('fuse') + this.reachOf('keg'), chain: null, stray: true });
         }
         return;
       }
@@ -1151,7 +1151,7 @@ export class World {
 
   // Everyone gets a turn's notice of a fireball.
   callDown({ x, y }) {
-    this.falling.push({ id: this.nextId++, type: 'fireball', x, y, state: 'falling', fuse: EXPLOSIVES.fireball.fuse, own: true, by: this.me });
+    this.falling.push({ id: this.nextId++, type: 'fireball', x, y, state: 'falling', fuse: this.fuseOf('fireball'), own: true, by: this.me });
   }
   // From here on it is a bomb that is already going off, so it can start a chain.
   comeDown(ball) {
@@ -1224,6 +1224,14 @@ export class World {
     this.sent.add(what);
     this.send(ANSWERS.includes(kind) ? { ...act, q: this.questions } : act);
     return true;
+  }
+  // More turns for fuses and warnings, playing together.
+  extra(what) { return this.coop ? T.ONLINE[what] : 0; }
+  fuseOf(type) { const { fuse } = EXPLOSIVES[type]; return fuse && fuse + this.extra('fuse'); }
+  // An explosive in a few words, with the fuse it has here.
+  blurbOf(type, { blurb } = EXPLOSIVES[type]) {
+    const { fuse } = EXPLOSIVES[type] || {};
+    return this.coop && fuse ? blurb.replace(new RegExp(`\\b${fuse} turns?$`), `${this.fuseOf(type)} turns`) : blurb;
   }
   // How many times faster to run, so that a turn fits its beat. Playing together, what everyone
   // did plays out one thing at a time; and after a stall, whole turns may have piled up. Only how
@@ -1313,7 +1321,7 @@ export class World {
     if (def.shape === 'line') {
       g.face = shot.dir;
       // Stood up where the goblin is, to fly at the end of the turn.
-      const rocket = { id: this.nextId++, type, x: g.x, y: g.y, dir: shot.dir, state: 'armed', timer: Infinity, fuse: def.fuse, chain: null, own: true, by: this.me };
+      const rocket = { id: this.nextId++, type, x: g.x, y: g.y, dir: shot.dir, state: 'armed', timer: Infinity, fuse: this.fuseOf(type), chain: null, own: true, by: this.me };
       this.bombs.push(rocket);
       this.emit('throw', { bomb: rocket, shot, from: pos });
       return true;
@@ -1324,7 +1332,7 @@ export class World {
       g.face = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
     }
     const bomb = {
-      id: this.nextId++, type, x: shot.x, y: shot.y, state: 'flying', timer: T.FLIGHT_TIME, fuse: def.fuse,
+      id: this.nextId++, type, x: shot.x, y: shot.y, state: 'flying', timer: T.FLIGHT_TIME, fuse: this.fuseOf(type),
       fromX: pos.x, fromY: pos.y, chain: null, own: true, by: this.me,
     };
     const push = this.nudgeOf(type, shot.x, shot.y);

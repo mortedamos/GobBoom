@@ -100,7 +100,7 @@ export class Hud {
       // Only a goblin with extra throws has more than one of anything ready.
       const count = world.puzzle || have > 1 ? `×${have}` : '';
       const next = have || world.puzzle ? 0 : Math.min(...world.recharging.filter((r) => r.type === id).map((r) => r.turns));
-      const note = world.puzzle && !have ? 'All used up' : next ? `Back in ${next} turn${next > 1 ? 's' : ''}` : d.blurb;
+      const note = world.puzzle && !have ? 'All used up' : next ? `Back in ${next} turn${next > 1 ? 's' : ''}` : world.blurbOf(id);
       if (s.key.textContent !== `${place + 1}`) s.key.textContent = place + 1;
       if (s.ammo.textContent !== count) s.ammo.textContent = count;
       if (s.note.textContent !== note) s.note.textContent = note;
@@ -129,7 +129,7 @@ export class Hud {
         : world.throws ? `Throw a bomb if you like, then ${step}` : `Now ${step}, or stay put`;
     // Small screens have no names under the explosives, so name the one in hand.
     const hand = EXPLOSIVES[world.selected] || world.power || MYSTERY;
-    const name = !touch.on ? '' : touch.holding ? `${hand.name} \u00b7 ${hand.blurb}` : 'Your turn';
+    const name = !touch.on ? '' : touch.holding ? `${hand.name} \u00b7 ${world.blurbOf(EXPLOSIVES[world.selected] ? world.selected : world.spell, hand)}` : 'Your turn';
     if (name !== this.hand) { this.hand = name; $('#prompt em').textContent = name; }
     if (this.clock !== this.ticked) {
       this.ticked = this.clock;
@@ -171,7 +171,7 @@ export class Hud {
       b.style.setProperty('--tint', css(power.tint));
       for (const s of b.querySelectorAll('svg')) s.classList.toggle('shown', (POWERS[s.dataset.power] || MYSTERY) === power);
     }
-    const words = charging ? `Back in ${charging} turn${charging > 1 ? 's' : ''}` : power.blurb;
+    const words = charging ? `Back in ${charging} turn${charging > 1 ? 's' : ''}` : world.blurbOf(world.spell, power);
     if (note.textContent !== words) note.textContent = words;
     const turns = charging ? `${charging}` : '';
     if ((b.dataset.next || '') !== turns) b.dataset.next = turns;
@@ -409,7 +409,7 @@ export class Hud {
         gold: ({ amount }) => [`<img alt="" src="${this.icons.coins}">`, `${amount * (world.drinking('gold') ? 2 : 1)} gold`, 'To spend in the shop'],
         hearts: ({ amount }) => [heart, `${amount} hearts`, 'Patches you up'],
         drink: ({ id }) => [`<img alt="" src="${this.icons[`drink-${id}`]}">`, DRINKS[id].name, DRINKS[id].blurb],
-        unlock: ({ id }) => [`<img alt="" src="${this.icons[id]}">`, EXPLOSIVES[id].name, EXPLOSIVES[id].blurb],
+        unlock: ({ id }) => [`<img alt="" src="${this.icons[id]}">`, EXPLOSIVES[id].name, world.blurbOf(id)],
       };
       $('#prizes').innerHTML = loot.items.map((item, i) => {
         const [picture, name, blurb] = looks[item.kind](item);
@@ -470,7 +470,8 @@ export class Hud {
     $('#bonus').textContent = world.quickBonus ? `Quick work: +${world.quickBonus} gold` : '';
     $('#goods').innerHTML = world.offers.map(({ kind, id, price }) => {
       const drink = kind === 'drink';
-      const { name, blurb } = (drink ? DRINKS : EXPLOSIVES)[id];
+      const { name } = (drink ? DRINKS : EXPLOSIVES)[id];
+      const blurb = drink ? DRINKS[id].blurb : world.blurbOf(id);
       return `<button data-buy="${id}" class="${kind}"><img alt="" src="${this.icons[drink ? `drink-${id}` : id]}"><strong>${name}</strong><small>${blurb}</small>
         <span class="deal"><i class="coin"></i>${price}</span><span class="own"></span></button>`;
     }).join('');

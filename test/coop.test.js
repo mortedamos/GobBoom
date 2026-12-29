@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { World, DIRS } from '../src/sim/world.js';
 import { MONSTERS } from '../src/data/bosses.js';
 import { makeField } from '../src/data/fields.js';
-import { COIN_TURNS, DROPS, HEARTS, REVIVED, TICK, VERSUS } from '../src/data/tuning.js';
+import { COIN_TURNS, DROPS, ENEMIES, EXPLOSIVES, HEARTS, ONLINE, REVIVED, TICK, VERSUS } from '../src/data/tuning.js';
 import { possible } from '../server/acts.js';
 import { SEATS, hueOf } from '../src/view/mates.js';
 import { randomizer, of, hush } from './play.js';
@@ -68,6 +68,29 @@ test('nobody has to wait for the others to finish hopping, and a queue is played
   w.callTime();
   for (let i = 0; i < 60; i++) w.update(1 / 60);
   assert.deepEqual([a.goblin.x, b.goblin.x], [2, 6], 'and still in time for the beat');
+});
+
+test('fuses and warnings last two turns longer than alone', () => {
+  const { w, a, act, beat } = pair();
+  act(a, { kind: 'throw', type: 'gob', x: 3, y: 1 });
+  const all = [];
+  let turns = 0;
+  while (!of(all, 'explode').length && turns < 9) { all.push(...beat()); turns++; }
+  assert.equal(turns, EXPLOSIVES.gob.fuse + ONLINE.fuse);
+  assert.deepEqual([w.blurbOf('gob'), w.blurbOf('rocket'), w.blurbOf('fire'), w.blurbOf('barrel')], ['Small plus \u00b7 4 turns', 'Straight line \u00b7 3 turns', EXPLOSIVES.fire.blurb, EXPLOSIVES.barrel.blurb]);
+  assert.equal(w.blurbOf('fireball', { blurb: '3\u00d73 \u00b7 2 turns' }), '3\u00d73 \u00b7 4 turns');
+  assert.equal(w.blurbOf('sheep', { blurb: 'Baa' }), 'Baa');
+  const alone = new World(Array(9).fill('.........').map((row, y) => (y === 4 ? '....G....' : row)));
+  for (const [world, more] of [[w, ONLINE.warning], [alone, 0]]) {
+    for (const type of ['knight', 'dwarf', 'wizard', 'archer', 'ice']) {
+      const e = world.foes.spawn(type, 8, 0);
+      e.marks = [];
+      world.foes.windUp(e, ENEMIES[type]);
+      assert.equal(e.turns, ENEMIES[type].windup + more, type);
+    }
+    assert.equal(world.fuseOf('gob'), EXPLOSIVES.gob.fuse + more);
+    assert.equal(world.fuseOf('barrel'), null);
+  }
 });
 
 test('what you do waits to come back before it happens', () => {

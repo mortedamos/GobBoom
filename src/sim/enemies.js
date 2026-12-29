@@ -721,7 +721,7 @@ export class Enemies {
   }
 
   windUp(e, def) {
-    this.set(e, 'windup', def.windup);
+    this.set(e, 'windup', def.windup + this.world.extra('warning'));
     this.world.emit('windup', { enemy: e });
   }
 

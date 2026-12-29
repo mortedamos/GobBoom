@@ -324,7 +324,7 @@ export class Mayhem {
       if (!w.bombs.includes(on) || on.state !== 'armed') return;
       if (kind === 'light') {
         if (on.fuse !== null) return;
-        on.fuse = FRENZY.fuse;
+        on.fuse = FRENZY.fuse + w.extra('fuse');
       } else {
         const to = this.boot(on);
         if (!to) return;

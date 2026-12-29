@@ -134,7 +134,7 @@ export class BossMind {
     // has to leave a way out in its last turn alone, for anybody who didn't move in the first.
     this.foes.set(e, 'windup', 1);
     if (!this.foes.escape()) { Object.assign(e, { plan: null, marks: [] }); this.foes.set(e, 'wait'); return false; }
-    this.foes.set(e, 'windup', turns);
+    this.foes.set(e, 'windup', turns + this.world.extra('warning'));
     this.world.emit('windup', { enemy: e });
     return true;
   }
@@ -188,7 +188,7 @@ export class BossMind {
       if (!spot) break;
       const bomb = {
         id: w.nextId++, type, x: spot.x, y: spot.y, state: 'flying', timer: T.FLIGHT_TIME, fromX: e.x, fromY: e.y, chain: null, foe: e,
-        fuse: def.fuse && w.round >= BOSS.shortFuse ? 1 : def.fuse,
+        fuse: def.fuse && w.round >= BOSS.shortFuse ? 1 + w.extra('fuse') : w.fuseOf(type),
       };
       if (spot.push) w.nudge(bomb, spot.push);
       w.bombs.push(bomb);
@@ -353,7 +353,7 @@ export class BossMind {
     const w = this.world;
     const g = w.goblin;
     const was = { x: bomb.x, y: bomb.y, fuse: bomb.fuse, foe: bomb.foe, own: bomb.own, by: bomb.by };
-    Object.assign(bomb, { fuse: bomb.fuse ?? 2, foe: e, own: false, by: undefined });
+    Object.assign(bomb, { fuse: bomb.fuse ?? 2 + w.extra('fuse'), foe: e, own: false, by: undefined });
     const spots = [];
     for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
       const [x, y] = [g.x + i, g.y + j];
@@ -479,7 +479,7 @@ export class BossMind {
       if (w.bombs.filter((b) => b.type === 'shroom').length >= PUFFCAPS.most) break;
       const spot = this.foes.randomSpot((x, y) => this.foes.distance(x, y) >= 1 && this.foes.distance(x, y) <= 3 && dist(x - e.x, y - e.y) > 1);
       if (!spot) break;
-      const bomb = { id: w.nextId++, type: 'shroom', x: spot[0], y: spot[1], state: 'armed', timer: Infinity, fuse: EXPLOSIVES.shroom.fuse, chain: null, foe: e };
+      const bomb = { id: w.nextId++, type: 'shroom', x: spot[0], y: spot[1], state: 'armed', timer: Infinity, fuse: w.fuseOf('shroom'), chain: null, foe: e };
       // Even if every one of them went off at once.
       if (!this.foes.escape([bomb, ...w.bombs.filter((b) => b.type === 'shroom')].map((b) => ({ ...b, fuse: 1 })))) continue;
       w.bombs.push(bomb);
