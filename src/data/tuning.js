@@ -54,9 +54,9 @@ export const EXPLOSIVES = {
     blurb: '5×5 · stuns enemies',
   },
   chicken: {
-    name: 'Chicken Bomb', shape: 'area', reach: 1, power: 2, runs: 2,
+    name: 'Chicken Bomb', shape: 'area', reach: 1, power: 2, runs: 2, chase: 0.66,
     fuse: 4, recharge: 5, tint: 0xf2c53d,
-    blurb: '3×3 · runs about, 4 turns',
+    blurb: '3×3 · chases enemies, 4 turns',
   },
   // Already on the map; never thrown.
   keg: {

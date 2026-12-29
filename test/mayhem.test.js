@@ -6,7 +6,7 @@ import { World } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
 import { HEARTS, TERRAINS } from '../src/data/tuning.js';
 import { DARES, DEALS, FRENZY, MAYHEM } from '../src/data/mayhem.js';
-import { KINDS, makeBill, readBill } from '../src/data/bill.js';
+import { DEEDS, KINDS, makeBill, readBill } from '../src/data/bill.js';
 import { readSave } from '../src/saves.js';
 import { hush, of, randomizer, settle, turn, turns } from './play.js';
 
@@ -196,6 +196,28 @@ test('a Chicken Bomb runs about, then goes off', () => {
   assert.equal(of(e, 'explode').length, 1);
 });
 
+test('a Chicken Bomb makes for the nearest enemy about two times in three', () => {
+  // Round the wall: the way there starts by going away from the enemy.
+  const map = ['...........', '.WWWWWWWWW.', '...........', '...........', '...........', '...........', '.....G.....'];
+  const first = (seed) => {
+    const w = field(map, { seed });
+    foe(w, 'archer', 5, 0);
+    const b = lay(w, 'chicken', 2, 2, { fuse: 4 });
+    turn(w);
+    return `${b.x},${b.y}`;
+  };
+  let toward = 0;
+  for (let seed = 1; seed <= 300; seed++) if (first(seed) === '0,2') toward++;
+  // 66%, and now and then by chance as well.
+  assert.ok(toward > 180 && toward < 240, `${toward} of 300`);
+});
+
+test('with no enemy to chase, a Chicken Bomb still runs about', () => {
+  const w = field();
+  const b = lay(w, 'chicken', 1, 1, { fuse: 4 });
+  assert.equal(w.mayhem.closer(b, [[2, 1]]), null);
+});
+
 test('the bill counts what was wrecked, and starts afresh each round', () => {
   const w = field(['CT.........', '...........', '...........', '.....G.....', '...........']);
   foe(w, 'archer', 2, 0);
@@ -222,6 +244,28 @@ test('bill.txt has everything the game needs, with no slips', () => {
   const long = makeBill(book, Object.fromEntries(KINDS.map((k) => [k, 2])), 'ship', () => 0);
   assert.equal(long.lines.length, 7);
   assert.equal(long.lines.reduce((sum, l) => sum + l.n, 0), KINDS.length * 2);
+});
+
+test('people complain about what was done, and do not repeat themselves', () => {
+  const book = readBill(readFileSync(new URL('../src/data/bill.txt', import.meta.url), 'utf8'));
+  const { gripes } = book.places.everywhere;
+  for (const d of DEEDS) assert.ok(gripes.some((g) => g.on === d), d);
+  const { random } = randomizer(5);
+  for (const t of TERRAINS) {
+    assert.ok(book.places[t].gripes.length > 2, t);
+    const seen = new Set();
+    const said = [];
+    for (let i = 0; i < 8; i++) {
+      const [a, b] = makeBill(book, { crate: 3 }, t, random, { chicken: 1 }, seen).gripes;
+      assert.notEqual(a.who, b.who);
+      said.push(a.says, b.says);
+    }
+    assert.equal(new Set(said).size, said.length, t);
+    assert.ok(!said.join().includes('{n}'));
+    assert.ok(said.some((s) => /chicken|Poultry|ticking/.test(s)), t);
+    assert.ok(!said.some((s) => /Fireworks!|outhouse/.test(s)), t);
+  }
+  for (const s of Object.values(book.places).flatMap((p) => p.stamps)) assert.ok(s.length <= 13, s);
 });
 
 test('a slip in bill.txt costs a line, never the game', () => {

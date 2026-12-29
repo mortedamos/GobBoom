@@ -48,10 +48,16 @@ https://sonniss.com/gameaudiogdc/
 
 ---
 
-# FONT
+# FONTS
 ## Lilita One
 Juan Montoreano - SIL Open Font License 1.1
 https://openfontlicense.org/
+
+## Caveat and Reenie Beanie
+The Caveat Project Authors, James Grieshaber - SIL Open Font License 1.1
+
+## Homemade Apple
+Font Diner - Apache License 2.0
 
 ---
 

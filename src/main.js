@@ -1044,6 +1044,7 @@ const carried = () => mates.list.find((m) => m.goblin === goblin)?.flair || flai
 const PERSONAL = new Set(['hop', 'phew', 'bump', 'landed', 'throw', 'noThrow', 'fling', 'hurt', 'patter', 'drink', 'woreOff', 'heal', 'unwoolled', 'goblinDazed',
   'shrug', 'stuck', 'pilfer', 'hex', 'power', 'whisk', 'spellReady', 'polymorphed', 'ballad', 'plunder', 'tracked', 'fetched', 'trapSprung', 'chainEnd', 'found', 'downed', 'revived', 'left', 'bought', 'ready', 'late']);
 function happen(e) {
+  bill.witness(e);
   const mate = world.coop && PERSONAL.has(e.type) && e.seat !== world.local.seat && mates.of(e.seat);
   if (!mate) { react[e.type]?.(e); return; }
   // A phone only buzzes for its own goblin.

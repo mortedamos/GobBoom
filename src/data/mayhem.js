@@ -8,9 +8,9 @@ export const MAYHEM = {
   near: 4,                       // a blast that only just missed a goblin
 };
 
-// Goblin Frenzy: tiny goblins turn up and do as they please.
+// Goblin Frenzy: a tiny Gobb turns up and does as he pleases.
 export const FRENZY = {
-  goblins: 3, turns: 5,          // turns with enemies about; they wait between waves
+  goblins: 1, turns: 5,          // turns with enemies about; they wait between waves
   far: 6, speed: 9,              // tiles they can run in a turn, and in a second
   fuse: 2,                       // turns until something they light goes off
   boot: 3,                       // tiles a bomb rolls when they kick it

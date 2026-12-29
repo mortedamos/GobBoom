@@ -49,7 +49,7 @@ Each round, and each wave within it, has a new field, about as big as 12×12 til
 - A number over each lit bomb shows the turns left.
 - Round one comes with the Big Barrel, so chains are possible from the start.
 - Fire hurts the goblin too, eats crates and sets off explosives. Fireworks harm nobody but do set off explosives.
-- A Chicken Bomb runs 2 tiles in a random direction every turn until it goes off. It never runs anywhere that would leave a goblin with no way out.
+- A Chicken Bomb runs up to 2 tiles every turn until it goes off. 66% of the time it heads for the nearest enemy, going round walls and water; otherwise it runs anywhere. It never runs anywhere that would leave a goblin with no way out.
 - **Later:** diagonal cross, single-tile instant bomb, 5×5 bomb, bouncing bomb, sticky bomb.
 
 ### Blasts and obstacles
@@ -99,7 +99,7 @@ Paying at the end means the first kill in a long chain is worth as much as the l
 In Clear 'Em Out and Boss Rush, alone or together. The numbers are in `src/data/mayhem.js`, the rules in `src/sim/mayhem.js` and the tiny goblins' looks in `src/view/mob.js`.
 
 - **Mayhem meter:** smashing things, beating enemies, chains longer than 2 and blasts that only just miss a goblin all fill it.
-- **Goblin Frenzy:** a full meter brings three tiny goblins at the start of the next turn with enemies about. For 5 turns they do as they please: punch or rob enemies, light fuses, start fires, boot bombs along and kick enemies' bombs back. A punch stuns for 2 turns, or 1 for a boss, and never the same enemy twice running. Titans don't notice. The meter doesn't fill meanwhile.
+- **Goblin Frenzy:** a full meter brings one tiny goblin, Gobb, at the start of the next turn with enemies about. For 5 turns he does as he pleases: punch or rob enemies, light fuses, start fires, boot bombs along and kick enemies' bombs back. A punch stuns for 2 turns, or 1 for a boss, and never the same enemy twice running. Titans don't notice. The meter doesn't fill meanwhile.
 - They can't be hurt, only sent flying. Anything they light gives 2 turns' warning, and they leave every goblin a way out.
 - **Dares:** one a round, shown under the wave count, for bonus gold: smash so many things, beat an enemy with a powder keg, blow yourself up and still win, and so on. Failing one costs nothing.
 - **Cursed deals:** the shop offers one bargain with a catch, for the next round only. Playing together, it applies to everyone.
@@ -112,7 +112,7 @@ In Clear 'Em Out and Boss Rush, alone or together. The numbers are in `src/data/
 | **Rowdy Reputation** | Mayhem builds twice as fast | 2 more enemies in every wave (Clear 'Em Out only) |
 | **Heart for Sale** | 60 gold at once | Costs 2 hearts |
 
-- **Damage bill:** after a round the view closes to black and an invoice comes up for everything broken and everyone beaten, before the shop. It costs nothing. Its words are in `src/data/bill.txt`, with a part for each terrain, and can be edited freely.
+- **Damage bill:** after a round the view closes to black and an invoice comes up for everything broken and everyone beaten, before the shop. It costs nothing. It is filled in by hand on old, creased paper, which is stained or singed at times (more often after a fire or if the goblin blew itself up). Two offended locals scribble a complaint on it, each in their own handwriting: the first about something you did, such as a long chain or a Chicken Bomb. None comes back until the rest have been used. Its words are in `src/data/bill.txt`, with a part for each terrain, and can be edited freely.
 
 ## 5. Getting hurt
 

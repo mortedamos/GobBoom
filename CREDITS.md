@@ -6,6 +6,7 @@ Gob-Boom! © 2026 ArxNWorks; see [LICENSE](LICENSE). The game's Credits screen s
 - The eight playable goblins, the sheep and the chicken (`public/art/goblin_*.png`, `down_*.png`, `peek_*.webp`, `laurel_wing.png`, `sheep.png`): made for this game with Google Gemini, using the Kingdom Marches art pipeline. Prompts are in `art/prompts/`.
 - Ice and fire elementals (`public/art/ice.png`, `flame.png`): made for this game with Google Gemini, using the Kingdom Marches art pipeline. Prompts are in `art/prompts/`.
 - Font: Lilita One by Juan Montoreano, SIL Open Font License 1.1 (from the `@fontsource/lilita-one` package). Licence text: `public/licences/lilita-one.txt`.
+- Handwriting on the damage bill: Caveat (The Caveat Project Authors) and Reenie Beanie (James Grieshaber), SIL Open Font License 1.1, and Homemade Apple (Font Diner), Apache License 2.0, all from `@fontsource` packages. Licence texts: `caveat.txt`, `reenie-beanie.txt` and `homemade-apple.txt` in `public/licences/`.
 - Music (`audio/music/`): made for this game with Suno, profile [@abstractchord957](https://suno.com/@abstractchord957).
 - 3D engine: three.js, MIT License. Licence text: `public/licences/three.txt`.
 - Code: written with the help of an AI assistant (Claude, by Anthropic), directed by the project owner.

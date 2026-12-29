@@ -204,14 +204,16 @@
   </div>
   <div id="bill" hidden>
     <div class="paper" role="dialog" aria-labelledby="billname">
+      <canvas id="billpaper" aria-hidden="true"></canvas>
       <h2 id="billname">Invoice</h2>
       <dl><dt>From</dt><dd id="billfrom"></dd><dt>To</dt><dd id="billto"></dd><dt>For</dt><dd id="billfor"></dd></dl>
       <ul id="billlines"></ul>
       <p id="billtotal"><span>Total owed</span><b><i class="coin"></i><span id="billsum"></span></b></p>
+      <div id="billgripes"></div>
       <p id="billnote"></p>
-      <div id="billstamp" aria-hidden="true">Unpaid</div>
-      <button id="billok" class="main">Not paying that!</button>
+      <div id="billstamp" aria-hidden="true"></div>
     </div>
+    <button id="billok" class="main">Not paying that!</button>
   </div>
   <div id="keep" class="veil" hidden>
     <div class="card" role="dialog" aria-labelledby="keepname">

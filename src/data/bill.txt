@@ -12,6 +12,13 @@
 # - Also charged: one of these is added to each bill at random, as
 #       - Anything you like: gold
 # - Notes: one of these goes at the bottom, picked at random.
+# - Stamps: one of these is stamped in the corner. Keep them to about 11 letters.
+# - Complaints: two of these are scribbled on by hand, by people you have upset, as
+#       - Name, who they are: what they have to say
+#   To have one turn up only after you have done something, start it with what and a >, as
+#       - chicken > Name, who they are: what they have to say
+#   {n} becomes how many times you did it (such a complaint needs at least 2).
+#   *Stars* around words underline them. Everyone always has the same handwriting.
 # - A terrain's own "also charged" and notes are mixed in with those from "everywhere".
 # - The bill is only for fun. Nobody has ever paid one.
 #
@@ -21,6 +28,18 @@
 #   keg                      powder kegs
 #   gate, bridge, trap
 #   knight, dwarf, wizard, archer, longbow, trouble, ice, flame, titan, boss
+#
+# What a complaint can be about: any kind of damage above, or
+#   chain       a chain of 5 explosions or more ({n} is how long it was)
+#   singed      a goblin blew itself up
+#   spotless    nobody lost a heart all round
+#   chicken, firework, fire      a bomb of that kind went off
+#   nudge       knocking one bomb with another
+#   frenzy      a Goblin Frenzy
+#   drink       drinking
+#   chest       opening a treasure chest
+#   splash      something ended up in the water
+#   phew        near misses
 
 
 === everywhere ===
@@ -57,6 +76,12 @@ Also charged:
 - Paper for this bill: 3
 - The ink as well: 2
 - Looking pleased with yourself: 50
+- Singed eyebrows (six pairs): 48
+- Unauthorised whooping: 30
+- Counting all this: 45
+- Smell: 60
+- One nice hat, last seen heading north: 38
+- Being a goblin in a public place: 20
 
 Notes:
 - Payment was due yesterday.
@@ -66,6 +91,74 @@ Notes:
 - Payment in teeth is not accepted.
 - Interest is charged by the scream.
 - A copy has been sent to your mother.
+- Please pay the exact amount. We cannot make change. You blew up the change.
+- This bill may be used as evidence.
+- Do not light this bill. Not again.
+- Complaints about this bill will be added to this bill.
+- Thank you for your custom. Do not come back.
+
+Stamps:
+- Unpaid
+- Overdue
+- Shameful
+- Final notice
+- Appalling
+- Outrageous
+- Goblins!
+
+Complaints:
+- Miss Agatha Prim, neighbour: I have never been so offended, and I have been to the *opera*.
+- Miss Agatha Prim, neighbour: I shut my curtains. The curtains are now in a tree.
+- Miss Agatha Prim, neighbour: In my day goblins stayed under things.
+- Mr. Percival Stiff, magistrate: There are eleven laws against this. I had to write four of them *today*.
+- Mr. Percival Stiff, magistrate: The cackling was quite unnecessary.
+- Lady Hortensia Plume, of the big house: My tea has *gravel* in it.
+- Lady Hortensia Plume, of the big house: I fainted twice. Nobody noticed the first time, so I did it again.
+- Brother Quill, monk: I have taken a vow of silence, so I am *writing* this very loudly.
+- Mr. Crumb, baker: My soufflé heard you. It will never rise again.
+- Nurse Grimble, retired: That goblin wants a bath and a good talking-to.
+- Professor Wick, fellow of the college: I was napping. For *science*.
+- Mrs. Tuttle, chair of the Quiet Committee: We had gone nine days without a bang. There was going to be *cake*.
+- Mr. Dabney Fusspot, inspector of fences: Not one form was filled in beforehand. *Not one*.
+- chain > Mrs. Tuttle, chair of the Quiet Committee: {n} explosions in a row. One would have been rude.
+- chain > Professor Wick, fellow of the college: I counted {n} bangs. I would like my ears back.
+- chain > Miss Agatha Prim, neighbour: After the third bang I wrote a letter. After the fourth I had no desk.
+- singed > Nurse Grimble, retired: Blew *itself* up! I laughed. I am not proud of it.
+- singed > Mr. Percival Stiff, magistrate: I saw the goblin fly past my window. It *waved*.
+- singed > Lady Hortensia Plume, of the big house: It landed smoking, and it did not even apologise to the lawn.
+- spotless > Mr. Percival Stiff, magistrate: Not a scratch on that goblin. There is no justice, and I *am* the justice.
+- spotless > Miss Agatha Prim, neighbour: I had rather hoped you would be hurt. Only a *little*.
+- chicken > Mr. Crumb, baker: That was *my chicken*. Her name was Duchess.
+- chicken > Mr. Dabney Fusspot, inspector of fences: Poultry must be kept on a lead and must *not explode*.
+- chicken > Miss Agatha Prim, neighbour: It looked me in the eye. It was *ticking*.
+- firework > Lady Hortensia Plume, of the big house: Fireworks! And it is nobody’s birthday!
+- firework > Brother Quill, monk: Very pretty. *Never again*.
+- fire > Mr. Dabney Fusspot, inspector of fences: On fire. All of it. Even the bucket marked “In case of fire”.
+- fire > Nurse Grimble, retired: Somebody ought to put that out. Not me. I am writing.
+- nudge > Professor Wick, fellow of the college: It is playing *marbles* with them!
+- nudge > Mr. Dabney Fusspot, inspector of fences: Bombs are not to be bowled, rolled, bumped or otherwise *enjoyed*.
+- frenzy > Mrs. Tuttle, chair of the Quiet Committee: There is a *little one* now?!
+- frenzy > Mr. Crumb, baker: A tiny goblin ran through my shop. I had six pies. I have *none* pies.
+- frenzy > Nurse Grimble, retired: The small one bit me. I bit it back.
+- drink > Brother Quill, monk: Drinking! In the middle of the day! Without offering!
+- drink > Mrs. Tuttle, chair of the Quiet Committee: The *burp* was heard in three parishes.
+- chest > Lady Hortensia Plume, of the big house: That was my treasure chest. I shall deny it if asked where I got it.
+- splash > Mr. Dabney Fusspot, inspector of fences: The fish have asked me to pass on their *disgust*.
+- phew > Mr. Percival Stiff, magistrate: Missed by an inch. We were all *so close* to a quiet evening.
+- hut > Mr. Crumb, baker: I was *in there*.
+- hut > Nurse Grimble, retired: Some of us had been waiting for that outhouse.
+- tree > Professor Wick, fellow of the college: That tree was older than me, and *far* better behaved.
+- wall > Mr. Dabney Fusspot, inspector of fences: I had just finished *inspecting* that wall. It passed.
+- crate > Miss Agatha Prim, neighbour: {n} broken. I counted them from under the bed.
+- keg > Mr. Percival Stiff, magistrate: “DO NOT IGNITE” was written on the side. In *three* languages.
+- bridge > Mrs. Tuttle, chair of the Quiet Committee: My sister lives over that bridge. On reflection, *thank you*.
+- trap > Mr. Dabney Fusspot, inspector of fences: Those traps were for *you*. Most inconsiderate.
+- knight > Lady Hortensia Plume, of the big house: Sir Reginald came home wearing a *barrel*.
+- dwarf > Brother Quill, monk: A dwarf without his beard is a very sad sight. He has the chin of a *baby*.
+- wizard > Professor Wick, fellow of the college: He is a *doctor* of magic, and you set fire to his trousers.
+- archer > Nurse Grimble, retired: I have been picking arrows out of the washing all afternoon.
+- titan > Professor Wick, fellow of the college: It slept for a thousand years. I had only just finished *drawing* it.
+- boss > Mr. Percival Stiff, magistrate: I did not care for that one either, but there are *procedures*.
 
 
 === meadow ===
@@ -84,6 +177,12 @@ Also charged:
 Notes:
 - The village fete is cancelled. You know why.
 
+Complaints:
+- Farmer Nobbs, of Nobbs’ field: My cows are giving *butter*. Straight out.
+- Farmer Nobbs, of Nobbs’ field: I planted that field in rows. Now it is planted in *circles*.
+- The Reverend Mr. Pew, vicar: The church bell rang by itself. So did the *vicar*.
+- tree > Mrs. Pocket, knitting circle: We used to knit beneath that tree. Now we knit beneath *you*, and we are cross.
+
 
 === castle ===
 
@@ -101,6 +200,12 @@ Also charged:
 Notes:
 - The castle had stood for 600 years. Until Tuesday.
 
+Complaints:
+- Sir Cuthbert Haughty, the king’s herald: His Majesty is displeased. He threw a *spoon*.
+- Sir Cuthbert Haughty, the king’s herald: One does not *yell “boom”* in the throne room.
+- The Royal Duster, second class: I dust this castle. All of it. By *hand*.
+- tree > Sir Cuthbert Haughty, the king’s herald: That statue had his good side. It has *no* sides now.
+
 
 === winter ===
 
@@ -117,6 +222,12 @@ Also charged:
 
 Notes:
 - The avalanche is also your fault.
+
+Complaints:
+- Fräulein Frost, ski instructor: Beginners’ slope! It said *beginners’ slope*!
+- Old Olaf, lodge keeper: Forty years I kept this place quiet, so the mountain would not hear.
+- Old Olaf, lodge keeper: The snow was white when I went to bed.
+- splash > Fräulein Frost, ski instructor: People were *skating* on that.
 
 
 === graveyard ===
@@ -136,6 +247,12 @@ Also charged:
 Notes:
 - The residents have complained. All of them.
 
+Complaints:
+- The late Mr. Mossop, plot 14: I was told this would be *eternal* rest.
+- The late Mr. Mossop, plot 14: I did not die for this. I died of *gravy*.
+- Widow Crepe, mourner: I was in the middle of a very good weep.
+- crate > The late Mr. Mossop, plot 14: That headstone was the only nice thing anyone ever said about me.
+
 
 === jungle ===
 
@@ -152,6 +269,12 @@ Also charged:
 
 Notes:
 - The prophecy did not mention a goblin.
+
+Complaints:
+- Dr. Digby Trowel, archaeologist: I had it all labelled. *Every brick*.
+- Dr. Digby Trowel, archaeologist: Thirty years I looked for this temple. You found it with your *head*.
+- The High Priest, retired: The gods are angry. *I* am livid.
+- wall > Dr. Digby Trowel, archaeologist: That wall had survived nine earthquakes and my *mother-in-law*.
 
 
 === tavern ===
@@ -172,6 +295,12 @@ Also charged:
 Notes:
 - You are barred. So is the bar.
 
+Complaints:
+- Big Marge, barmaid: You did not *tip*.
+- Fenwick the Bard, artist in residence: I was on my big finish. So, it seems, were you.
+- Fenwick the Bard, artist in residence: I have written a song about this. You will *not* like it.
+- tree > A paladin, table six: I had a winning hand. I now have a *flaming* hand.
+
 
 === ship ===
 
@@ -188,6 +317,12 @@ Also charged:
 
 Notes:
 - Acts of goblin are not covered.
+
+Complaints:
+- Bosun Bilge, ship’s conduct officer: We are *pirates*, and even we were shocked.
+- Bosun Bilge, ship’s conduct officer: There are holes in the boat. I need hardly explain about *boats*.
+- Polly, parrot: Pieces of deck. *Pieces of deck*.
+- tree > The lookout, formerly up the mast: I should like to know who to see about *getting down so fast*.
 
 
 === dungeon ===
@@ -206,6 +341,12 @@ Also charged:
 Notes:
 - Please rate your dungeon experience from 1 to 20.
 
+Complaints:
+- Morwen, dungeon housekeeping: I had just got the cobwebs *right*.
+- Morwen, dungeon housekeeping: Heroes at least wipe their feet.
+- A mimic, disguised as a chair: I have never been so sat upon, shouted at and *exploded*.
+- wall > A skeleton, tomb seven: Knock first. *Knock first!*
+
 
 === factory ===
 
@@ -222,6 +363,12 @@ Also charged:
 
 Notes:
 - The factory made fire extinguishers.
+
+Complaints:
+- Mr. Gasket, safety officer: I have resigned. I left the letter on the desk that is now on the *roof*.
+- Mr. Gasket, safety officer: Hard hats were provided. You *ate* yours.
+- Mrs. Sprocket, night shift: The whistle means *lunch*. It does not mean “throw”.
+- tree > Mrs. Sprocket, night shift: That boiler made the tea.
 
 
 === tabletop ===
@@ -240,3 +387,9 @@ Also charged:
 
 Notes:
 - Rocks fall. Everyone pays.
+
+Complaints:
+- Kevin, rules lawyer: You can’t throw that far. Page 94. *I looked it up*.
+- Kevin, rules lawyer: It was not even your *turn*.
+- Kevin’s mum, upstairs: Keep it down, or there will be no more snacks.
+- tree > Your Dungeon Master, tired: Do you know how long tiny leaves take to *glue*?

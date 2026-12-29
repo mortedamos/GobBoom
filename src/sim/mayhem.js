@@ -137,7 +137,7 @@ export class Mayhem {
 
   // ---- things with legs ----
   // Chicken Bombs run about, and so do barrels under a certain curse. Never to where a goblin
-  // could no longer get clear.
+  // could no longer get clear. A chicken mostly makes for the nearest enemy.
   walkers() {
     const w = this.world;
     for (const b of w.bombs) {
@@ -156,11 +156,25 @@ export class Mayhem {
       }
       const safe = to.filter((t) => w.foes.leavesWayOut(b, ...t));
       if (!safe.length) continue;
-      const [x, y] = this.pick(safe);
+      const { chase } = T.EXPLOSIVES[b.type];
+      const [x, y] = this.pick((chase && w.random() < chase && this.closer(b, safe)) || safe);
+      if (x === b.x && y === b.y) continue;
       const time = T.WALK_TIME * Math.max(Math.abs(x - b.x), Math.abs(y - b.y));
       Object.assign(b, { fromX: b.x, fromY: b.y, x, y, state: 'flying', timer: time, rolls: time, walks: true });
       w.emit('waddle', { bomb: b });
     }
+  }
+
+  // Whichever of these tiles are the shortest walk from an enemy. Staying put, if all of them
+  // are further off than it is already; nothing, if there is no enemy it could walk to.
+  closer(b, tiles) {
+    const { foes } = this.world;
+    const walks = foes.list.flatMap((e) => foes.cells(e)).map(([x, y]) => this.reach({ x, y }));
+    const far = ([x, y]) => Math.min(...walks.map((all) => all.get(key(x, y))?.n ?? Infinity));
+    const best = Math.min(...tiles.map(far));
+    const now = far([b.x, b.y]);
+    if (Math.min(best, now) === Infinity) return null;
+    return best > now ? [[b.x, b.y]] : tiles.filter((t) => far(t) === best);
   }
 
   // ---- Goblin Frenzy ----

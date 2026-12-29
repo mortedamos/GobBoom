@@ -4,6 +4,7 @@
   --ink: #2a1b2e; --panel: #2a1b2e; --raised: #4a3350; --lift: #604468; --shade: #67536d;
   --text: #fff6df; --dim: #cdbfd0; --gold: #ffd23e; --goblin: #8dee4f; --goblin-hi: #aaff6e;
   --title: 'Lilita One', 'Trebuchet MS', sans-serif;
+  --hand: 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
 }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; overflow: hidden; background: #000; color: var(--text); font: 16px/1.35 var(--title); font-synthesis: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none; overscroll-behavior: none; }
@@ -544,20 +545,22 @@ body[data-mode=menu] :is(header, #hotbar, #options, #chain, #banner, #speech, #f
 #cursed button:hover { background: #5c1a3c; } #cursed strong { color: #ff9ab0; font-weight: 400; } #cursed .deal { font-size: 20px; }
 #cursed small { grid-column: 1; } #cursed .good { color: var(--goblin); } #cursed .bad { color: #ff9a8e; } #cursed .own { grid-area: 2 / 2 / 4 / 3; align-self: center; font-size: 13px; }
 #cursed button:disabled { cursor: default; } #cursed button:disabled:not(.sold) { opacity: .55; } #cursed .sold { box-shadow: inset 0 0 0 4px var(--goblin); } #cursed .sold .own { color: var(--goblin); }
-#bill { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; background: #000; } #bill[hidden] { display: none; }
-#bill .paper { position: relative; width: min(470px, 92vw); max-height: 96dvh; overflow-y: auto; padding: 20px 30px 22px; color: #40291f; background: linear-gradient(#0000 96%, #c9a87a55) 0 0 / 100% 30px, #f6e6c3; border-radius: 4px; rotate: -1.2deg; animation: slap .35s ease-out; }
+#bill { position: fixed; inset: 0; z-index: 4; display: grid; justify-items: center; align-content: safe center; gap: 12px; padding: 8px 0; overflow: hidden auto; background: #000; } #bill[hidden] { display: none; }
+#bill .paper { position: relative; isolation: isolate; width: min(490px, 95vw); padding: 24px 36px 26px; color: #40291f; rotate: -1.2deg; animation: slap .35s ease-out; } #billpaper { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
 @keyframes slap { from { translate: 0 -60px; rotate: 6deg; opacity: 0; } }
 #bill h2 { font: 400 38px/1 var(--title); text-align: center; color: #8a2430; }
-#bill dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 10px 0 8px; font-size: 15px; line-height: 1.3; } #bill dt { color: #8f6b4c; } #bill dd { margin: 0; font-weight: 700; }
+#bill dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 10px 0 8px; font-size: 15px; line-height: 1.3; } #bill dt { color: #8f6b4c; } #bill dd { margin: 0; } #bill :is(dd, li) { font: 600 21px/1.1 var(--hand); color: #1f2f63; }
 #billlines { list-style: none; margin: 0; padding: 7px 0; border: solid #40291f; border-width: 2px 0; }
-#billlines li { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; font-size: 16px; line-height: 1.5; } #billlines em { font-style: normal; font-variant-numeric: tabular-nums; } #billlines b { text-align: right; }
+#billlines li { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; padding: 1px 0; } #billlines em { font-style: normal; font-variant-numeric: tabular-nums; } #billlines b { text-align: right; }
 #billtotal { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 0; font: 400 24px/1.2 var(--title); } #billtotal .coin { margin-right: 6px; }
-#billnote { margin: 8px 0 14px; font-size: 15px; font-style: italic; text-align: center; }
-#bill :is(li, #billtotal) { animation: jot .18s backwards; } @keyframes jot { from { opacity: 0; translate: -8px 0; } }
+#billnote { margin: 8px 0 0; font-size: 14px; font-style: italic; text-align: center; }
+#billgripes p { margin: 9px 2px 0; transform-origin: 30% 50%; } #billgripes cite { display: block; font-style: normal; text-align: right; opacity: .85; } #billgripes u { text-decoration-thickness: 2px; text-underline-offset: 2px; }
+#billgripes .neat { font: 600 22px/1.05 var(--hand); } #billgripes .scrawl { font: 400 27px/.92 'Reenie Beanie', var(--hand); -webkit-text-stroke: .4px; } #billgripes .prim { font: 400 14px/1.6 'Homemade Apple', var(--hand); }
+#bill :is(li, #billtotal, #billgripes p) { animation: jot .18s backwards; } @keyframes jot { from { opacity: 0; translate: -8px 0; } }
 #billstamp { position: absolute; right: 26px; top: 16px; padding: 3px 12px; font: 400 25px/1.2 var(--title); color: #c0283c; border: 4px solid #c0283c; border-radius: 8px; rotate: 13deg; opacity: .8; pointer-events: none; animation: stamp .16s ease-in backwards; }
 @keyframes stamp { from { opacity: 0; scale: 2.6; } }
-#bill.all :is(li, #billtotal, #billstamp) { animation: none; }
-#bill button { display: block; width: 100%; padding: 11px; font: 400 22px var(--title); color: var(--ink); background: var(--goblin); border: 0; border-radius: 12px; cursor: pointer; } #bill button:hover { background: var(--goblin-hi); }
+#bill.all :is(li, #billtotal, #billgripes p, #billstamp) { animation: none; }
+#bill button { display: block; width: min(420px, 90vw); padding: 11px; font: 400 22px var(--title); color: var(--ink); background: var(--goblin); border: 0; border-radius: 12px; cursor: pointer; } #bill button:hover { background: var(--goblin-hi); }
 @media (max-height: 860px) and (min-height: 521px) { #shop .card { padding: 12px 26px 14px; } #shop h2 { font-size: 32px; } #goods button { padding: 6px 6px 8px; } #goods img { width: 50px; height: 50px; } #goods, #cursed button { margin-bottom: 9px; } #shop #next { padding: 9px; } }
 @media (max-width: 1240px) { body.many:not(.touch) .slot { width: 78px; padding: 5px; } body.many:not(.touch) .slot :is(strong, small) { display: none; } }
 .touch.many { --slots: 7.1; } .touch.many.haspower { --slots: 8.1; }
@@ -565,7 +568,11 @@ body[data-mode=menu] :is(header, #hotbar, #options, #chain, #banner, #speech, #f
 .touch #dare { margin-top: 1px; padding-top: 1px; border: 0; font-size: 12px; } .touch #round:has(#bars:not([hidden])) #dare { display: none; }
 @media (max-height: 520px) {
   .touch #cursed { grid-column: 1 / -1; } .touch #cursed button { grid-template-columns: auto 1fr 1fr auto auto; align-items: center; margin-bottom: 6px; padding: 5px 12px; } .touch #cursed :is(small, .own) { grid-area: auto; font-size: 12px; } .touch #cursed strong { font-size: 14px; }
-  #bill .paper { width: min(640px, 94vw); padding: 8px 22px 10px; rotate: none; } #bill h2 { font-size: 24px; } #bill dl { margin: 2px 0 4px; font-size: 13px; } #billlines { padding: 3px 0; } #billlines li { font-size: 14px; line-height: 1.3; } #billtotal { margin-top: 3px; font-size: 19px; } #billnote { margin: 2px 0 6px; font-size: 13px; } #bill button { padding: 6px; font-size: 18px; }
+  #bill { gap: 5px; padding: 4px 0; } #bill .paper { display: grid; grid-template-columns: 1.15fr 1fr; column-gap: 22px; width: min(760px, 97vw); padding: 12px 24px 14px; rotate: none; } #bill .paper > :is(h2, dl, ul, #billtotal) { grid-column: 1; }
+  #billgripes { grid-area: 2 / 2 / 5 / 3; align-self: center; } #billnote { grid-area: 5 / 1 / 6 / 3; margin-top: 3px; font-size: 13px; } #bill h2 { font-size: 24px; text-align: left; } #bill dl { margin: 2px 0 4px; font-size: 13px; } #bill :is(dd, li) { font-size: 18px; line-height: 1; } #bill #billfrom { font-size: 16px; line-height: 18px; white-space: nowrap; } #billlines { padding: 3px 0; } #billtotal { margin-top: 3px; font-size: 19px; }
+  #billgripes p { margin-top: 5px; } #billgripes .neat { font-size: 19px; } #billgripes .scrawl { font-size: 23px; } #billgripes .prim { font-size: 12px; line-height: 1.5; } #bill button { padding: 5px; font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { #mayhem.wild, #dare.fresh, #bill .paper { animation: none; } }
 @media (max-width: 560px) { .touch #mayhem { width: 92px; } #bill h2 { text-align: left; } #billstamp { right: 18px; font-size: 21px; } }
+@media (max-width: 560px) { #bill .paper { padding: 22px 24px 24px; } #billgripes .prim { font-size: 13px; } }
+@media (max-height: 740px) and (min-height: 521px) { #bill { gap: 8px; } #bill .paper { padding-block: 16px 18px; } #bill h2 { font-size: 30px; } #bill dl { margin: 4px 0; } #bill :is(dd, li) { font-size: 19px; } #billgripes p { margin-top: 5px; } #bill button { padding: 7px; } }
