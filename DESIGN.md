@@ -59,6 +59,29 @@ Each round, and each wave within it, has a new field, about as big as 12×12 til
 - A line or cross blast continues past an obstacle it destroys.
 - A powder keg is never placed behind a shed, where it couldn't be seen.
 
+### Gadgets
+
+Contraptions for trick shots. None can be used up, and what each does never depends on luck. Arenas get about one for every 45 tiles (`PER` in `src/data/gadgets.js`), so usually 3 to 5, suited to the terrain (`FOUND`). The rules are in `src/sim/gadgets.js`.
+
+| Gadget | What it does |
+|---|---|
+| **Seesaw** | Covers 2 tiles. A bomb (or a flung goblin) landing on one end launches whatever is on the other up to 3 tiles, over walls |
+| **Bumper** | A bomb thrown or knocked into it goes off at a right angle and rolls 2 tiles. A blast turns it |
+| **Catapult** | Load it with a bomb, or step in. At the end of the turn it flings bombs, goblins and enemies up to 5 tiles, over walls. A blast turns it |
+| **Cannon** | Throw a bomb in and it fires this turn, up to 12 tiles straight ahead, going off on whoever it hits or just short of a wall. Any bomb works, even a Big Barrel. A blast turns it |
+| **Pillar** | A blast topples it away, crushing 2 tiles (power 2) and knocking over other pillars. Back after about 12 turns |
+| **Boulder** | A blast rolls it until it hits something (power 2), flattening enemies and setting off bombs. It sinks in water, and turns up elsewhere later. A snowball in winter, a marble on the tabletop |
+| **Powder trail** | Lit by a blast or fire, it burns one tile a turn and sets off any bomb beside it, carrying on the chain. Laid again after 12 turns |
+| **Pipes** | In pairs. A bomb going in one end rolls out of the other, and so does a blast, 3 tiles long |
+| **Gong** | Sends a bomb landing beside it back to whoever threw it, then hums for 4 turns. A boss's bomb sent back counts as yours |
+
+- **Trick shots:** each different kind of gadget in a chain adds one to the multiplier and is called out. Two or more get a fanfare.
+- **Aiming** shows the whole way a bomb will go as dots, where it ends up, and everything that would be knocked over. A catapult shows its aim when you are next to it.
+- **Flung** goblins land unhurt. Enemies land dazed. Dragons and titans are too heavy.
+- Nobody is hurt by a gadget that an *enemy's* bomb sets off, as there would be no warning of it.
+- **Pipes** have three looks for each terrain (`src/view/pipes.js`): hollow logs in the meadow, bamboo in the jungle, brass in the factory. Both ends of a pair match, and up to three pairs in one arena differ.
+- Puzzles use them too, as described under Puzzle below.
+
 ### Sheds, outhouses and treasure
 
 About 6 rounds in 10 have one to three small buildings, in the style of the terrain.
@@ -237,6 +260,10 @@ Clear 'Em Out and Boss Rush are a series of rounds with a shop between them. Los
   - Aiming shows how many of the chosen bomb each obstacle in the blast would take, as it is now: a skull for one, or else the number. It assumes that every one of them reaches it, and counts the flames a Firepot leaves.
   - Bombs don't come back and nothing regrows. There's no turn limit.
   - Running out of bombs loses, and so does one hit from your own blast. **Try again** resets the same puzzle and the score you came in with.
+  - **Gadgets** (`src/sim/contraptions.js`) join one at a time, each in a puzzle that brings in no new bomb: boulder 2, pillar 4, cannon 5, pipe 7, bumper 8, catapult 9, powder 11, seesaw 12 and gong 14. The hint line says what a new one does.
+    - Most of them open a vault: a powder keg walled in on every side. By way of the gadget it takes one Gob Bomb (two for a seesaw), and breaking in takes four. A trail lights two or three kegs with one bomb. A gong has to be rung first, and sends the bomb back to where you stand.
+    - From puzzle 16 about three puzzles in four have a gadget. From 24 there are always two, half the time chained: the keg in one vault topples the pillar, rolls the boulder or fires the pipe that opens the next. From 32 there are three, and from 44 four (`plot` in `PUZZLE`).
+    - Gadgets don't count as things to destroy.
   - Chains score as usual, and the best five runs are kept. Only solved puzzles count.
   - It starts with Gob Bombs alone. Cross Crackers join at puzzle 3, rockets at 6, barrels at 10, powder kegs at 13 and Firepots at 15. The answer needs 2 bombs at first, 3 from puzzle 3 and one more every eight puzzles after that, up to 8 at puzzle 43. The terrain changes every three puzzles.
 - **Bosses:** after three rounds of waves in Clear 'Em Out comes a boss, one of the other goblins or a monster, alone in an area of its own, and another after every three rounds from then on. It is never the one you are playing, and none comes back until you have met the rest. A goblin boss throws the same bombs you do and dodges some of what it can see coming. Every boss shows its attacks a turn before they land, and never makes one you couldn't step out of.
@@ -279,7 +306,7 @@ Rounds get harder by adding more enemies, new mixes and shorter gaps, not by giv
 
 ### Arenas
 
-- **Size:** the first rounds keep to the small sizes, and later ones get bigger.
+- **Size:** about 13×13 tiles of floor in the first rounds, and up to 1.5 times that later. No side is ever longer than 20: the relay refuses tiles past that.
 - **Shape:** arenas can be rectangles, or L, T, Z, U, O and plus shapes (`src/data/fields.js`). Ships, tabletops and puzzles are always plain squares or rectangles.
 - **Lakes:** outdoor arenas can have one or two small lakes, on their own or joined to a river. The ground is never cut in two by them.
 - **Dungeon:** torches on the walls, 2 to 4 traps lying in plain sight, and often a chest. No sheds.
@@ -288,7 +315,7 @@ Rounds get harder by adding more enemies, new mixes and shorter gaps, not by giv
 
 ### Sandbox
 
-Build a level: pick a terrain and size, then paint ground, obstacles, bombs, enemies and bosses. Play it, or save it to a file that anyone can open from Load Game or the Sandbox. A level with enemies is won when they are all gone; one without is free play. Every explosive is unlocked. **Edit level** (or Esc) goes back to the builder at any time while playing, and the level is kept in the browser as you build. `src/data/levels.js` reads the files and refuses anything that isn't a sound level.
+Build a level: pick a terrain and size, then paint ground, obstacles, bombs, gadgets, enemies and bosses. Click a gadget again to turn it; pipes go down in pairs. Play it, or save it to a file that anyone can open from Load Game or the Sandbox. A level with enemies is won when they are all gone; one without is free play. Every explosive is unlocked. **Edit level** (or Esc) goes back to the builder at any time while playing, and the level is kept in the browser as you build. `src/data/levels.js` reads the files and refuses anything that isn't a sound level.
 
 ### Saving
 
@@ -301,6 +328,7 @@ Build a level: pick a terrain and size, then paint ground, obstacles, bombs, ene
 - **On a beat:** Co-op, Co-op Boss Rush and Vs. don't wait for anyone. Every half second the turn moves on, and each player can throw and move once in that time (`BEAT`). While blasts and attacks are playing out it waits for them, then leaves at least 0.3 seconds to act. Turns being so short, every fuse and every warning of an attack lasts 2 turns longer than when playing alone (`ONLINE`): a Gob Bomb goes off after 4 turns, and a knight gives 3 turns' notice. When everyone acts at once, or a player falls behind, that copy runs faster until it has caught up (`haste` in `src/sim/world.js`). A bar under the prompt shows the time left. A key pressed just too early counts for the next beat.
 - A question, such as what to take from a chest, still pauses the game for everyone, for 15 seconds at most.
 - Every copy of the game stays alike because the beat itself goes through the relay, in the same order for all.
+- **Bots:** whoever makes a game can fill its free seats with computer players, each with a skill of its own: Easy, Normal, Hard or Brutal. Better ones act in more turns, see danger further ahead, take more shots and, from Hard up, look for throws a rival can't walk away from; in Vs. Puzzle they mostly just work faster (`SKILLS` in `src/data/bots.js`). They only know what is on the field, follow the same rules and use the same actions as people. **Play with bots** starts a game with nobody else in it, which needs no server at all. Bots never hurry anyone out of the shop, leave when their host does, and stand still once no person has done anything for 3 minutes, so that an abandoned game still closes.
 - **Vs. Puzzle:** everyone races through the same five rooms, each in a copy of their own, with no waiting. Every 4 things you destroy send 3 or 4 more to whichever rival is furthest ahead, laid out to suit one kind of bomb, and that bomb with them. Your own blast, or running out of bombs, starts your room again. First through the last room wins. Small maps and progress bars show how rivals are doing; Tab, or a click or tap on one, opens a bigger view of that rival's room. Their blasts are heard as distant rumbles and shake their map, worked out from what each player already reports, so the relay isn't involved. Half the time, a set arrives with a goblin's laugh (`src/sim/duel.js`, `DUEL`).
 
 ## 10. Look
@@ -339,6 +367,8 @@ Build a level: pick a terrain and size, then paint ground, obstacles, bombs, ene
 - **Known gaps:** nobody has a back view. Gobb still holds knives and is only 128 pixels tall; the other goblins are 256. The Bishop's cheering picture lost its hat, so he uses the throwing one.
 
 ## 11. Sound
+
+Every kind of bomb has an explosion of its own (`src/view/blasts.js`): a run of crackers for the Cross Cracker, a tearing scream and a crack for the rocket, a roaring rush of flame for the Firepot, one of three real fireworks for the Firework, a squawk, a rubbery bang and fluttering feathers for the Chicken Bomb. Bosses' shells and mushrooms have theirs too. Gob Bombs, barrels and kegs keep their plain recorded bangs.
 
 The music in `audio/music/` is `title.mp3` on the start screen, `level_between.mp3` in the shop, `sandbox.mp3` while building in the Sandbox (a level being played has its terrain's track) and one track named after each terrain, with the meadow's standing in for any that are missing. It dips under explosions. All sound is muted while the browser window isn't active. Every sound effect plays up to 5% higher or lower each time, but the chain's climbing notes stay in tune. Explosions use recordings from Kingdom Marches, deeper and louder for bigger blasts. So do muskets, horses, wizards, defeated enemies, the goblin's yelps, fire and the shop. The rest is generated in code: fuse fizz, hops, coins, gulps and hiccups. Chain booms climb a musical scale, so a long chain plays a tune. The Kingdom Marches credits include a voice pack with a non-commercial license, so trace the voice clips here before selling the game.
 

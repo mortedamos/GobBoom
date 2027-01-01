@@ -5,6 +5,7 @@ import { GOBLINS } from './data/goblins.js';
 import { DRINKS, EXPLOSIVES, HEARTS, TERRAINS, THROWABLE } from './data/tuning.js';
 import { BOSSES } from './data/bosses.js';
 import { readLevel } from './data/levels.js';
+import { GADGETS, WAYS } from './data/gadgets.js';
 import { DEALS } from './data/mayhem.js';
 
 export const NAMES = { clear: 'Clear ’Em Out', rush: 'Boss Rush', puzzle: 'Puzzle' };
@@ -24,7 +25,13 @@ function field(d) {
   const gate = door(d.gate, w, h);
   if (!gate || !Object.keys(supply).length) return null;
   const drops = (Array.isArray(d.drops) ? d.drops : []).filter((o) => o && whole(o.x, 0, w - 1) && whole(o.y, 0, h - 1) && THROWABLE.includes(o.type)).map(({ x, y, type }) => ({ x, y, type }));
-  return { terrain: d.terrain, rows: [...rows], gate, entry: door(d.entry, w, h), supply, drops };
+  // A puzzle can't be solved with one of its gadgets missing, so all of them or nothing. None in older saves.
+  const gadgets = (Array.isArray(d.gadgets) ? d.gadgets : []).map((g) => g && { type: g.type, x: g.x, y: g.y, dir: g.dir });
+  const floor = (x, y) => whole(x, 0, w - 1) && whole(y, 0, h - 1) && rows[y][x] === '.';
+  const sound = (g) => g && Object.hasOwn(GADGETS, g.type) && whole(g.dir, 0, 3) && floor(g.x, g.y) && (g.type !== 'seesaw' || floor(g.x + WAYS[g.dir][0], g.y + WAYS[g.dir][1]));
+  if (gadgets.length > w * h || !gadgets.every(sound) || gadgets.filter((g) => g.type === 'pipe').length % 2) return null;
+  const fresh = Object.hasOwn(GADGETS, d.fresh) ? d.fresh : null;
+  return { terrain: d.terrain, rows: [...rows], gate, entry: door(d.entry, w, h), supply, drops, gadgets, fresh };
 }
 // A clean copy with only what belongs in a save, or null. Files come from anywhere.
 export function readSave(s) {

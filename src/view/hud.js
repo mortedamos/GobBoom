@@ -1,5 +1,6 @@
 import { DRINKS, DUEL, EXPLOSIVES, HEARTS, PARTY, THROWABLE, VERSUS } from '../data/tuning.js';
 import { POWERS, SPELL_WAIT } from '../data/goblins.js';
+import { GADGETS } from '../data/gadgets.js';
 import { DEALS, FRENZY } from '../data/mayhem.js';
 import { WORDS, nickname } from './words.js';
 
@@ -87,7 +88,7 @@ export class Hud {
     if (world.puzzle) {
       const { duel } = this;
       $('#round b').textContent = duel ? `Room ${Math.min(world.round, DUEL.rooms)} of ${DUEL.rooms} \u00b7 ${duel.toGo} more hit${duel.toGo > 1 ? '' : 's'} a rival` : `Puzzle ${world.round}`;
-      $('#round span').textContent = world.phase !== 'play' ? 'Solved!' : `${world.obstacles.size} to destroy`;
+      $('#round span').textContent = world.phase !== 'play' ? 'Solved!' : `${world.toDestroy} to destroy`;
       $('#round').classList.remove('hurry');
     }
     for (const id of THROWABLE) {
@@ -120,7 +121,9 @@ export class Hud {
     const { held, chilled, dazed, sheep } = world.goblin;
     const pick = touch.on && world.throws && armed && !chilled && !sheep;      // touch: first a bomb, then a tile
     const aiming = world.selected === 'power' && !world.charging && (!touch.on || touch.holding);
-    const prompt = this.offline || !world.myTurn ? this.holdUp(world) : aiming ? (world.powerTargets().length ? world.power.ask : world.power.none) : pick && touch.holding ? 'Tap a marked tile to throw' : pick ? `Pick a bomb, or ${held ? 'stay put' : step}`
+    // A gadget nobody has met yet says what it does, until the first throw.
+    const novel = world.puzzle && !touch.holding && world.drawn.fresh && world.unlocked.every((id) => world.ammo[id] === world.capacity(id)) ? GADGETS[world.drawn.fresh] : null;
+    const prompt = this.offline || !world.myTurn ? this.holdUp(world) : novel ? `${touch.on ? '' : `${novel.name}: `}${novel.blurb}` : aiming ? (world.powerTargets().length ? world.power.ask : world.power.none) : pick && touch.holding ? 'Tap a marked tile to throw' : pick ? `Pick a bomb, or ${held ? 'stay put' : step}`
       : held ? `Snared! ${world.throws ? 'Throw if you like, then stay' : 'Stay'} put this turn`
       : sheep ? `Baa! Sheep can\u2019t throw: ${step}, or stay put` : chilled ? `${dazed ? 'Glitter in your eyes' : 'Frozen hands'}! No throwing: ${step}, or stay put` : world.throws && !armed ? `Nothing ready to throw: ${step}, or stay put`
       : world.puzzle && world.round === 1 && world.unlocked.every((id) => world.ammo[id] === world.capacity(id)) ? 'Destroy everything, but stay out of your own blasts'
@@ -129,7 +132,7 @@ export class Hud {
         : world.throws ? `Throw a bomb if you like, then ${step}` : `Now ${step}, or stay put`;
     // Small screens have no names under the explosives, so name the one in hand.
     const hand = EXPLOSIVES[world.selected] || world.power || MYSTERY;
-    const name = !touch.on ? '' : touch.holding ? `${hand.name} \u00b7 ${world.blurbOf(EXPLOSIVES[world.selected] ? world.selected : world.spell, hand)}` : 'Your turn';
+    const name = !touch.on ? '' : novel ? novel.name : touch.holding ? `${hand.name} \u00b7 ${world.blurbOf(EXPLOSIVES[world.selected] ? world.selected : world.spell, hand)}` : 'Your turn';
     if (name !== this.hand) { this.hand = name; $('#prompt em').textContent = name; }
     if (this.clock !== this.ticked) {
       this.ticked = this.clock;
@@ -538,7 +541,7 @@ export class Hud {
     const { puzzle } = world;
     $('#wept').src = `${import.meta.env.BASE_URL}art/down_${world.who}.png`;
     $('#over h2').textContent = !puzzle || world.dead ? 'Kaput!' : 'Out of bombs!';
-    $('#why').textContent = !puzzle ? '' : world.dead ? 'You were caught in your own blast' : `${world.obstacles.size} left to destroy`;
+    $('#why').textContent = !puzzle ? '' : world.dead ? 'You were caught in your own blast' : `${world.toDestroy} left to destroy`;
     if (world.won) $('#over h2').textContent = 'Level cleared!';
     $('#over').classList.toggle('happy', !!world.won || world.champion === world.local);
     $('#again').textContent = puzzle ? 'Try again' : sandbox ? 'Play again' : 'Fight again';

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { makePuzzle } from '../src/sim/puzzle.js';
 import { EXPLOSIVES, PUZZLE, TERRAINS, THROWABLE } from '../src/data/tuning.js';
+import { GADGETS } from '../src/data/gadgets.js';
+import { readSave } from '../src/saves.js';
 import { of, randomizer, settle, turn } from './play.js';
 
 const puzzle = (rows, supply, more = {}) => new World({ terrain: 'meadow', rows, supply, ...more }, { mode: 'puzzle' });
@@ -34,8 +36,8 @@ test('every puzzle can be solved with the bombs it comes with, with a few to spa
   let last = null;
   let slowest = 0;
   let hidden = 0;
-  for (let i = 0; i < 160; i++) {
-    const level = 1 + (i % 24);
+  for (let i = 0; i < 200; i++) {
+    const level = 1 + (i % 50);
     const t0 = performance.now();
     const p = makePuzzle(random, level, last, null, i % 3 ? 'right' : null);
     slowest = Math.max(slowest, performance.now() - t0);
@@ -46,12 +48,12 @@ test('every puzzle can be solved with the bombs it comes with, with a few to spa
     const fresh = PUZZLE.kinds.find((k) => k.from === level);
     if (fresh) assert.ok(p.supply[fresh.id], `puzzle ${level} should bring in ${fresh.id}`);
     const w = new World(p, { mode: 'puzzle' });
-    assert.ok(w.obstacles.size >= 2 * (total(p.supply) - p.spare.length) - 1, 'too bare');
+    assert.ok(w.toDestroy >= 2 * (total(p.supply) - p.spare.length) - 1, 'too bare');
     assert.ok(w.unlocked.every((id) => w.ammo[id] > 0));
     settle2(w);
     const events = follow(w, p.solution, 1 / [60, 30, 144][i % 3]);      // on any screen
     assert.equal(w.phase, 'ending', `${p.rows.join('\n')} at ${i % 3}`);
-    assert.equal(w.obstacles.size, 0);
+    assert.equal(w.toDestroy, 0);
     assert.equal(p.spare.length, PUZZLE.spare(level));
     assert.ok(p.spare.length >= 3);
     const found = of(events, 'found').map((e) => e.find.type);
@@ -63,8 +65,8 @@ test('every puzzle can be solved with the bombs it comes with, with a few to spa
   }
   assert.deepEqual([...used].sort(), PUZZLE.kinds.map((k) => k.id).sort());
   assert.equal(seen.size, TERRAINS.length);
-  assert.ok(hidden > 300, `only ${hidden} bombs hidden`);
-  console.log(`${hidden} bombs hidden in 160 puzzles, slowest puzzle ${slowest.toFixed(0)} ms`);
+  assert.ok(hidden > 350, `only ${hidden} bombs hidden`);
+  console.log(`${hidden} bombs hidden in 200 puzzles, slowest puzzle ${slowest.toFixed(0)} ms`);
 });
 
 test('bombs are not given back, and nothing grows back', () => {
@@ -192,4 +194,76 @@ test('the number shown on an obstacle is how many bombs it really takes', () => 
     }
     assert.equal(used, count, `${type} on ${thing.type} ${size || ''}`);
   }
+});
+
+// Plays a puzzle's answer. Returns the world and everything that happened.
+function answer(p) {
+  const w = new World(p, { mode: 'puzzle' });
+  const events = settle2(w);
+  for (const s of p.solution) {
+    if (w.phase !== 'play' || w.over) break;
+    if (s.type) { if (!w.throwNow(s.type, s.x, s.y)) break; } else w.press(s.move);
+    events.push(...settle2(w));
+  }
+  return { w, events };
+}
+
+test('each gadget is brought in by a puzzle of its own, whose answer uses it and would not do without', () => {
+  assert.deepEqual(PUZZLE.gadgets.map((g) => g.id).sort(), Object.keys(GADGETS).sort());
+  const from = [...PUZZLE.kinds, ...PUZZLE.gadgets].map((k) => k.from);
+  assert.equal(new Set([...from, PUZZLE.kegs]).size, from.length + 1, 'one new thing at a time');
+  for (const { id, from: level } of PUZZLE.gadgets) for (let seed = 1; seed <= 12; seed++) {
+    const p = makePuzzle(randomizer(seed * 977 + level).random, level, null, TERRAINS[seed % TERRAINS.length]);
+    assert.equal(p.fresh, id);
+    assert.deepEqual([...new Set(p.gadgets.map((g) => g.type))], [id]);
+    const { w, events } = answer(p);
+    assert.equal(w.phase, 'ending', `${id} ${seed}`);
+    if (id === 'gong') assert.equal(of(events, 'gonged').length, 1);
+    else assert.ok(of(events, 'trick').some((t) => t.kind === id), `${id} ${seed} does nothing`);
+    if (id !== 'gong') assert.notEqual(answer({ ...p, gadgets: [] }).w.phase, 'ending', `${id} ${seed} is not needed`);
+  }
+});
+
+test('later puzzles have several gadgets, and chains of them', () => {
+  const most = (level) => Math.max(...Array.from({ length: 12 }, (_, seed) => {
+    const p = makePuzzle(randomizer(seed * 31 + level).random, level);
+    return Math.max(0, ...of(answer(p).events, 'trick').map((t) => t.tricks));
+  }));
+  assert.ok(most(18) >= 1);
+  assert.ok(most(28) >= 2, 'two in one chain');
+  assert.ok(most(46) >= 2);
+  const kinds = (level) => new Set(Array.from({ length: 40 }, (_, seed) => makePuzzle(randomizer(seed * 53 + level).random, level).gadgets.map((g) => g.type)).flat());
+  assert.equal(kinds(30).size, Object.keys(GADGETS).length);
+});
+
+test('gadgets are not things to destroy, and the fire on a trail counts as hope', () => {
+  const w = puzzle(['G........', '.........', '........C', '.........'], { gob: 1 }, { gadgets: [...Array.from({ length: 6 }, (_, i) => ({ type: 'powder', x: 3 + i, y: 0, dir: 0 })), { type: 'boulder', x: 0, y: 3, dir: 0 }] });
+  w.bombs.push({ id: 900, type: 'keg', x: 8, y: 1, fuse: null, state: 'armed', timer: Infinity, own: false, by: null });
+  settle(w);
+  assert.equal(w.toDestroy, 1);
+  w.throwNow('gob', 2, 0);
+  settle(w);
+  turn(w); turn(w);
+  assert.ok(!w.over && w.gadgets.busy);
+  const seen = [];
+  for (let i = 0; i < 9 && w.phase === 'play' && !w.over; i++) { w.press(null); seen.push(...settle2(w)); }
+  assert.equal(w.phase, 'ending', 'the last crate went up with the keg');
+});
+
+test('a saved puzzle keeps its gadgets, and one with a broken gadget is refused', () => {
+  const { random } = randomizer(4);
+  const w = new World(draw(random), { mode: 'puzzle', random });
+  w.drawn = makePuzzle(random, 7);
+  const s = JSON.parse(JSON.stringify(w.snapshot()));
+  const back = readSave(s);
+  assert.deepEqual(back.drawn.gadgets, w.drawn.gadgets);
+  assert.equal(back.drawn.fresh, 'pipe');
+  for (const change of [{ type: 'nonsense' }, { x: 99 }, { dir: 7 }]) {
+    const bad = JSON.parse(JSON.stringify(s));
+    Object.assign(bad.drawn.gadgets[0], change);
+    assert.equal(readSave(bad), null);
+  }
+  const older = JSON.parse(JSON.stringify(s));
+  delete older.drawn.gadgets;
+  assert.deepEqual(readSave(older).drawn.gadgets, []);
 });

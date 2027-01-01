@@ -2,6 +2,7 @@
 // is picked from the box, then played, or saved to a file for somebody else to play.
 import { MOST_FOES, SIZE, newLevel, readLevel } from '../data/levels.js';
 import { BOSSES, MONSTERS } from '../data/bosses.js';
+import { GADGETS, WAYS } from '../data/gadgets.js';
 import { PLAYABLE } from '../data/goblins.js';
 import { EXPLOSIVES, TERRAINS } from '../data/tuning.js';
 import { fromFile, toFile } from '../saves.js';
@@ -15,11 +16,14 @@ const BOX = [
   ['Ground', [['.', 'ground', 'Floor'], [' ', 'ground', 'No floor'], ['~', 'ground', 'Water'], ['=', 'ground', 'Bridge'], ['>', 'belt', 'Belt'], ['go', 'start', 'Goblin']]],
   ['Things', [['T', 'ground', 'Tall'], ['C', 'ground', 'Small'], ['W', 'ground', 'Wall'], ['1x1', 'hut', 'Hut 1×1'], ['2x1', 'hut', 'Hut 2×1'], ['1x2', 'hut', 'Hut 1×2'], ['2x2', 'hut', 'Hut 2×2'], ['3x2', 'hut', 'Hut 3×2'], ['2x3', 'hut', 'Hut 2×3'], ['4', 'ground', 'd4'], ['6', 'ground', 'd6'], ['8', 'ground', 'd8'], ['2', 'ground', 'd20']]],
   ['Bombs', ['keg', 'gob', 'cross', 'barrel', 'fire', 'firework'].map((id) => [id, 'bomb', EXPLOSIVES[id].name])],
+  ['Gadgets', Object.entries(GADGETS).map(([id, { name }]) => [id, 'gadget', name])],
   ['Enemies', Object.entries(NAMES).map(([id, name]) => [id, 'foe', name])],
   ['Goblins', PLAYABLE.map((id) => [id, 'foe', WORDS[id].name.split(' ').at(-1)])],
   ['Monsters', Object.keys(MONSTERS).map((id) => [id, 'foe', { oak: 'Awakened Oak', bombard: 'Bombard Bob' }[id] || id[0].toUpperCase() + id.slice(1)])],
 ];
 const TOOLS = new Map(BOX.flatMap(([, list]) => list.map(([id, does, name]) => [`${does}:${id}`, { id, does, name }])));
+// The tiles a gadget takes up.
+const spanOf = ({ type, x, y, dir }) => [[x, y], ...(type === 'seesaw' ? [[x + WAYS[dir][0], y + WAYS[dir][1]]] : [])];
 const TURN = { '>': 'v', v: '<', '<': '^', '^': '>' };
 const FLOORS = { meadow: '#74a34a', winter: '#d9e4f0', graveyard: '#66734f', jungle: '#98997a', castle: '#a5a0b3', tavern: '#b88e62', ship: '#d0b286', dungeon: '#8480a0', factory: '#a8a09e', tabletop: '#eee1be' };
 
@@ -108,7 +112,7 @@ export class Sandbox {
   box() {
     this.icons = this.game.icons(this.level.terrain);
     this.pictures = {};
-    $('#box').innerHTML = BOX.map(([title, list]) => `<h3>${title}</h3><div>${list.map(([id, does, name]) => `<button data-tool="${does}:${id === '>' ? '&gt;' : id}" title="${name}"><canvas width="56" height="56"></canvas><small>${name}</small></button>`).join('')}</div>`).join('');
+    $('#box').innerHTML = BOX.map(([title, list]) => `<h3>${title}</h3><div>${list.map(([id, does, name]) => `<button data-tool="${does}:${id === '>' ? '&gt;' : id}" title="${GADGETS[id]?.blurb || name}"><canvas width="56" height="56"></canvas><small>${name}</small></button>`).join('')}</div>`).join('');
     for (const b of document.querySelectorAll('[data-tool]')) {
       const { id, does } = TOOLS.get(b.dataset.tool);
       const g = b.querySelector('canvas').getContext('2d');
@@ -156,6 +160,7 @@ export class Sandbox {
       return;
     }
     if (does === 'bomb') { icon(id); return; }
+    if (does === 'gadget') { icon(id, 1.05); return; }
     const face = this.faces[does === 'start' ? 'start' : id];
     if (!face) return;
     const [fw, fh] = [face.width / 4, face.height];
@@ -174,9 +179,36 @@ export class Sandbox {
     for (let x = 0; x <= this.w; x++) { g.beginPath(); g.moveTo(x * s, 0); g.lineTo(x * s, canvas.height); g.stroke(); }
     for (let y = 0; y <= this.h; y++) { g.beginPath(); g.moveTo(0, y * s); g.lineTo(canvas.width, y * s); g.stroke(); }
     for (const h of level.huts) { g.save(); const m = Math.max(h.w, h.h) * s; g.translate(h.x * s + (h.w * s - m) / 2, h.y * s + (h.h * s - m) / 2); this.stamp(g, 'hut', `${h.w}x${h.h}`, 0, 0, m); g.restore(); }
+    for (const o of level.gadgets) this.gadget(g, o, s);
     for (const b of level.bombs) this.stamp(g, 'bomb', b.type, b.x * s, b.y * s, s);
     for (const f of level.foes) this.stamp(g, 'foe', f.type, f.x * s, f.y * s, BOSSES[f.type]?.wide ? 2 * s : s);
     this.stamp(g, 'start', 'go', level.start[0] * s, level.start[1] * s, s);
+  }
+
+  // Seen from above, with an arrow for the way it faces.
+  gadget(g, { type, x, y, dir }, s) {
+    const long = type === 'seesaw';
+    const [dx, dy] = WAYS[dir];
+    g.save();
+    g.translate((x + 0.5 + (long ? dx / 2 : 0)) * s, (y + 0.5 + (long ? dy / 2 : 0)) * s);
+    if (long) {
+      g.rotate(dir * Math.PI / 2);
+      g.fillStyle = '#b07a48'; g.strokeStyle = '#2a1b2e'; g.lineWidth = 2;
+      g.fillRect(-s * 0.92, -s * 0.28, s * 1.84, s * 0.56); g.strokeRect(-s * 0.92, -s * 0.28, s * 1.84, s * 0.56);
+      g.fillStyle = '#e0703a'; for (const k of [-0.62, 0.62]) { g.beginPath(); g.arc(k * s, 0, s * 0.2, 0, 7); g.fill(); }
+      g.fillStyle = '#565b6e'; g.fillRect(-s * 0.06, -s * 0.34, s * 0.12, s * 0.68);
+    } else if (type === 'bumper') {
+      g.rotate((dir % 2 ? 1 : -1) * Math.PI / 4);
+      g.fillStyle = '#d8406e'; g.strokeStyle = '#2a1b2e'; g.lineWidth = 2; g.fillRect(-s * 0.5, -s * 0.13, s, s * 0.26); g.strokeRect(-s * 0.5, -s * 0.13, s, s * 0.26);
+    } else if (type === 'powder') {
+      g.fillStyle = '#4a4452'; for (const [a, b, r] of [[0, 0, 0.17], [0.16, 0.12, 0.1], [-0.16, 0.1, 0.09], [0.05, -0.18, 0.1]]) { g.beginPath(); g.arc(a * s, b * s, r * s, 0, 7); g.fill(); }
+    } else this.stamp(g, 'gadget', type, -s / 2, -s / 2, s);
+    if (['catapult', 'cannon', 'pipe'].includes(type)) {
+      g.rotate(dir * Math.PI / 2);
+      g.fillStyle = '#ffcf5c'; g.strokeStyle = '#2a1b2e'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(s * 0.5, 0); g.lineTo(s * 0.26, -s * 0.17); g.lineTo(s * 0.26, s * 0.17); g.closePath(); g.fill(); g.stroke();
+    }
+    g.restore();
   }
 
   // ---- changing it ----
@@ -184,6 +216,7 @@ export class Sandbox {
     const { level } = this;
     level.huts = level.huts.filter((h) => x < h.x || y < h.y || x >= h.x + h.w || y >= h.y + h.h);
     for (const k of ['foes', 'bombs']) level[k] = level[k].filter((o) => o.x !== x || o.y !== y);
+    level.gadgets = level.gadgets.filter((o) => !spanOf(o).some(([a, b]) => a === x && b === y));
   }
   set(x, y, c) { this.level.rows[y] = this.level.rows[y].slice(0, x) + c + this.level.rows[y].slice(x + 1); }
   put(x, y, rub, first) {
@@ -198,13 +231,28 @@ export class Sandbox {
     if (does !== 'start' && cells.some(([a, b]) => a === sx && b === sy)) { if (first) this.say('Move the goblin first.'); return; }
     if (does === 'foe' && level.foes.length >= MOST_FOES && !level.foes.some((f) => f.x === x && f.y === y)) { this.say(`${MOST_FOES} enemies is the most a level can hold.`); return; }
     this.say('');
+    if (old && !first) return;
     for (const c of cells) this.clearAt(...c);
+    level.gadgets = [...new Set([...level.gadgets, ...under])];
+    // A click on a gadget already there turns it instead. Bombs and enemies may stand on the flat ones.
+    const old = does === 'gadget' && level.gadgets.find((o) => o.type === id && spanOf(o).some(([a, b]) => a === x && b === y));
+    const under = ['bomb', 'foe'].includes(does) ? level.gadgets.filter((o) => ['seesaw', 'catapult', 'powder'].includes(o.type)) : [];
     const keepBelt = does === 'bomb' && TURN[here];
     if (does === 'ground') this.set(x, y, id);
     else if (does === 'belt') this.set(x, y, first && TURN[here] ? TURN[here] : this.turned || '>');
     else {
       for (const [a, b] of cells) if (!keepBelt) this.set(a, b, '.');
-      if (does === 'hut') level.huts.push({ x, y, w: Number(id[0]), h: Number(id[2]) });
+      if (does === 'gadget') {
+        // The next way round that there is room for.
+        const fits = (dir) => spanOf({ type: id, x: old?.x ?? x, y: old?.y ?? y, dir }).every(([a, b]) => a >= 0 && b >= 0 && a < this.w && b < this.h && (a !== sx || b !== sy));
+        const dir = [0, 1, 2, 3].map((i) => ((old ? old.dir + 1 : this.way || 0) + i) % 4).find(fits);
+        if (dir === undefined) { this.say('No room for that there.'); this.keep(); return; }
+        this.way = dir;
+        const made = { type: id, x: old?.x ?? x, y: old?.y ?? y, dir };
+        for (const c of spanOf(made)) { this.clearAt(...c); this.set(...c, '.'); }
+        level.gadgets.push(made);
+        if (id === 'pipe') this.say(level.gadgets.filter((o) => o.type === 'pipe').length % 2 ? 'Now put down the other end of the pipe.' : '');
+      } else if (does === 'hut') level.huts.push({ x, y, w: Number(id[0]), h: Number(id[2]) });
       else if (does === 'start') level.start = [x, y];
       else level[does === 'foe' ? 'foes' : 'bombs'].push({ type: id, x, y });
     }
@@ -224,6 +272,7 @@ export class Sandbox {
       this.set(...level.start, '.');
       level.huts = level.huts.filter((o) => o.x + o.w <= w && o.y + o.h <= h);
       for (const k of ['foes', 'bombs']) level[k] = level[k].filter((o) => o.x < w && o.y < h);
+      level.gadgets = level.gadgets.filter((o) => spanOf(o).every(([a, b]) => a < w && b < h));
     });
   }
 }

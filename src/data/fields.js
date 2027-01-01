@@ -1,12 +1,15 @@
 // Draws a new battlefield each round, as { terrain, rows, huts, gate, entry }. Same letters as
 // meadow.js, plus ~ for water, = for a bridge over it, H under a hut and a blank for no floor.
+import { FOUND, PER, WAYS } from './gadgets.js';
 import { DUNGEON, HUT_CHANCE, HUT_COUNTS, HUT_SIZES, RIVER_CHANCE, TERRAINS } from './tuning.js';
 
-// About 12 by 12 tiles of ground, but anything from square to long and narrow.
-const AREA = [128, 150];
-const SIDE = [9, 15];
+// About 13 by 13 tiles of ground, but anything from square to long and narrow. Never more than
+// 20 either way: the relay takes no notice of tiles beyond that.
+const AREA = [156, 184];
+const SIDE = [10, 16];
+const WAS = 139;                     // tiles, when it was decided how much to put in one
 // The first rounds stay that size. After them the arenas grow, up to a point.
-const growth = (round = 1) => Math.min(0.6, Math.max(0, round - 3) * 0.075);
+const growth = (round = 1) => Math.min(0.5, Math.max(0, round - 3) * 0.065);
 const SHAPE_CHANCE = 0.5;            // of an arena that isn't a plain rectangle
 const PLAIN = ['ship', 'tabletop'];  // terrains that always are one
 const LAKE_CHANCE = 0.4;
@@ -22,7 +25,7 @@ const BARS = [['WWWWW', 'C.C.C'], ['WWWWWW', '.C.C.C'], ['WWWWW', 'W.C.C'], ['WW
 const TABLES = [['.C.', 'CTC', '.C.'], ['CTC'], ['TC', 'C.'], ['.C.', 'CTK'], ['.CC.', 'CTTC', '.CC.'], ['.C', 'CT', '.C']];
 // On the ship W is a cannon, always at the rail down either side, T a mast and C cargo.
 // Ships are long and narrow: [beam, length].
-export const HULLS = [[9, 14], [9, 15], [10, 13], [10, 14], [10, 15], [11, 13], [11, 14]];
+export const HULLS = [[10, 15], [10, 16], [11, 14], [11, 15], [11, 16], [12, 14], [12, 15]];
 const CANNONS = [['W.W'], ['W.W.W'], ['W..W']];
 const CARGO = [['CC', 'C.'], ['CC'], ['CKC'], ['.C', 'CC'], ['CCC'], ['CC', 'CK']];
 const MASTS = [['T']];
@@ -61,7 +64,7 @@ const turned = (s) => [...s[0]].map((_, x) => s.map((row) => ROUND[row[x]] || ro
 
 function size(random, last, round, odd) {
   const more = growth(round);
-  const most = SIDE[1] + Math.round(more * 6);
+  const most = SIDE[1] + Math.round(more * 8);
   for (;;) {
     const w = SIDE[0] + (odd ? 1 : 0) + Math.floor(random() * (most - SIDE[0] - (odd ? 1 : 0) + 1));
     const area = (AREA[0] + random() * (AREA[1] - AREA[0])) * (1 + more) * (odd ? 1.18 : 1);
@@ -73,7 +76,7 @@ function size(random, last, round, odd) {
 // Can every open tile be walked to from every other?
 function connected(field) {
   const open = [];
-  field.forEach((row, y) => row.forEach((c, x) => { if ('.G=<>^v'.includes(c)) open.push(`${x},${y}`); }));
+  field.forEach((row, y) => row.forEach((c, x) => { if ('.G=<>^vx'.includes(c)) open.push(`${x},${y}`); }));
   const left = new Set(open);
   const edge = [open[0]];
   left.delete(open[0]);
@@ -165,6 +168,77 @@ export function opening(field, side, random, near = false) {
 }
 export const doorstep = ({ side, at }, edge) => (side === 'right' ? [at, edge] : [edge, at]);
 
+// Puts down about n gadgets, each where it has room to do something. They are marked on the
+// field as X if they are solid, or x for floor to be kept clear.
+function contraptions(field, terrain, n, random, keep) {
+  const out = [];
+  const pick = (list) => list[Math.floor(random() * list.length)];
+  const [w, h] = [field[0].length, field.length];
+  const free = (x, y) => field[y]?.[x] === '.';
+  const clear = (x, y) => free(x, y) && keep.every(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - y)) > 1);
+  // How much open floor lies ahead.
+  const room = (x, y, dir) => { let i = 1; while (free(x + WAYS[dir][0] * i, y + WAYS[dir][1] * i)) i++; return i - 1; };
+  const ahead = (x, y, dir, i = 1) => [x + WAYS[dir][0] * i, y + WAYS[dir][1] * i];
+  const best = (x, y) => [0, 1, 2, 3].reduce((a, b) => (room(x, y, b) > room(x, y, a) ? b : a));
+  const spot = () => [1 + Math.floor(random() * (w - 2)), 1 + Math.floor(random() * (h - 2))];
+  // Each returns the gadget or gadgets, then the tiles to mark as [x, y, letter]; or null if it won't fit there.
+  const post = (type) => (x, y) => (WAYS.filter((_, d) => room(x, y, d) >= 2).length >= 3 ? [[{ type, x, y, dir: Math.floor(random() * 4) }], [[x, y, 'X']]] : null);
+  const make = {
+    bumper: post('bumper'), pillar: post('pillar'), boulder: post('boulder'), gong: post('gong'),
+    seesaw(x, y) {
+      const dir = Math.floor(random() * 4);
+      const end = ahead(x, y, dir);
+      if (!clear(...end) || room(...end, dir) < 3) return null;
+      // Sometimes with something on it already.
+      return [[{ type: 'seesaw', x, y, dir }], [[x, y, 'x'], [...end, random() < 0.5 ? 'K' : 'x'], [...ahead(...end, dir), 'x']]];
+    },
+    catapult(x, y) {
+      const dir = best(x, y);
+      return room(x, y, dir) < 4 ? null : [[{ type: 'catapult', x, y, dir }], [[x, y, 'x']]];
+    },
+    cannon(x, y) {
+      const dir = best(x, y);
+      return room(x, y, dir) < 4 ? null : [[{ type: 'cannon', x, y, dir }], [[x, y, 'X'], [...ahead(x, y, dir), 'x'], [...ahead(x, y, dir, 2), 'x']]];
+    },
+    pipe(x, y) {
+      for (let i = 0; i < 20; i++) {
+        const [a, b] = spot();
+        const [d, e] = [best(x, y), best(a, b)];
+        if (!clear(a, b) || Math.abs(a - x) + Math.abs(b - y) < 5 || room(x, y, d) < 3 || room(a, b, e) < 3) continue;
+        return [[{ type: 'pipe', x, y, dir: d }, { type: 'pipe', x: a, y: b, dir: e }], [[x, y, 'X'], [a, b, 'X'], [...ahead(x, y, d), 'x'], [...ahead(a, b, e), 'x']]];
+      }
+      return null;
+    },
+    // From nowhere in particular to a powder keg.
+    powder(x, y) {
+      const trail = [[x, y]];
+      let dir = Math.floor(random() * 4);
+      for (let i = 4 + Math.floor(random() * 3); i > 0; i--) {
+        if (random() < 0.35) dir = (dir + (random() < 0.5 ? 1 : 3)) % 4;
+        const next = ahead(...trail.at(-1), dir);
+        if (!clear(...next) || trail.some(([a, b]) => a === next[0] && b === next[1])) break;
+        trail.push(next);
+      }
+      return trail.length < 5 ? null : [trail.slice(0, -1).map(([a, b]) => ({ type: 'powder', x: a, y: b, dir: 0 })), trail.map(([a, b], i) => [a, b, i < trail.length - 1 ? 'x' : 'K'])];
+    },
+  };
+  let bag = [];
+  for (let tries = 0; n > 0 && tries < 300; tries++) {
+    // One of everything before a second of anything, and only ever one pair of pipes.
+    if (!bag.length) bag = FOUND[terrain].filter((t) => t !== 'pipe' || !out.some((g) => g.type === 'pipe'));
+    const type = pick(bag);
+    const [x, y] = spot();
+    const made = clear(x, y) && make[type](x, y);
+    if (!made || made[1].some(([a, b, c]) => !(c === 'x' ? free(a, b) : clear(a, b)))) continue;
+    for (const [a, b, c] of made[1]) field[b][a] = c;
+    if (!connected(field)) { for (const [a, b] of made[1]) field[b][a] = '.'; continue; }
+    out.push(...made[0]);
+    bag.splice(bag.indexOf(type), 1);
+    n--;
+  }
+  return out;
+}
+
 // A new terrain for every field, and all of them before any comes round again.
 export function tour(wanted = null) {
   let left = [];
@@ -245,10 +319,12 @@ export function makeField(random = Math.random, last = null, wanted = null, thro
     const [x2, y2] = cells.at(-1);
     huts.push({ x, y, w: x2 - x + 1, h: y2 - y + 1 });
   }
-  // Bigger arenas need more to fill them.
-  const more = 1 + growth(round);
-  for (const [shapes, n] of PLENTY[terrain]) for (let i = 0; i < Math.round(n * more); i++) stamp(shapes);
-  const drawn = { terrain, rows: field.map((row) => row.join('')), huts, gate, entry };
+  const floor = field.flat().filter((c) => c !== ' ').length;
+  const gadgets = contraptions(field, terrain, Math.round(floor / PER), random, [[gx, gy], [ox, oy]]);
+  // Bigger arenas need more to fill them, though gadgets do some of that.
+  const more = (floor / WAS) * 0.92;
+  for (const [shapes, n] of PLENTY[terrain]) for (let i = 0; i < (shapes === MASTS ? n : Math.round(n * more)); i++) stamp(shapes);
+  const drawn = { terrain, rows: field.map((row) => row.join('').replace(/[xX]/g, '.')), huts, gadgets, gate, entry };
   if (terrain !== 'dungeon') return drawn;
   // A dungeon comes with its traps already set, and sometimes a chest in plain sight.
   const free = field.flatMap((row, y) => row.map((c, x) => [x, y, c])).filter(([x, y, c]) => c === '.' && [[gx, gy], [ox, oy]].every(([a, b]) => Math.max(Math.abs(a - x), Math.abs(b - y)) > 2));

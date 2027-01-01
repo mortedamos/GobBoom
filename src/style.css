@@ -576,3 +576,27 @@ body[data-mode=menu] :is(header, #hotbar, #options, #chain, #banner, #speech, #f
 @media (max-width: 560px) { .touch #mayhem { width: 92px; } #bill h2 { text-align: left; } #billstamp { right: 18px; font-size: 21px; } }
 @media (max-width: 560px) { #bill .paper { padding: 22px 24px 24px; } #billgripes .prim { font-size: 13px; } }
 @media (max-height: 740px) and (min-height: 521px) { #bill { gap: 8px; } #bill .paper { padding-block: 16px 18px; } #bill h2 { font-size: 30px; } #bill dl { margin: 4px 0; } #bill :is(dd, li) { font-size: 19px; } #billgripes p { margin-top: 5px; } #bill button { padding: 7px; } }
+
+/* ---- bots in the room ---- */
+.alone .named { display: none !important; }
+#lobby [data-pane=list] .row { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 0; }
+#crew button.free { min-width: 0; padding: 6px 6px 10px; text-align: center; background: var(--raised); border: 3px dashed var(--lift); border-radius: 12px; opacity: .8; }
+#crew button.free:hover { opacity: 1; background: var(--lift); }
+#crew button.free i { display: grid; place-items: center; font: 400 54px/1 var(--title); color: var(--goblin); }
+#crew .bot { position: relative; }
+#crew .face { display: block; width: 100%; padding: 0; background: none; border: 0; box-shadow: none; }
+#crew .kick { position: absolute; top: 2px; right: 2px; z-index: 1; width: 34px; height: 34px; padding: 0; font: 400 24px/1 var(--title); background: var(--shade); border-radius: 50%; }
+#crew .skill { width: 100%; margin-top: 3px; padding: 5px 4px; font: 400 16px/1.2 var(--title); color: var(--ink); background: var(--goblin); border-radius: 8px; }
+#crew .skill.normal { background: var(--gold); } #crew .skill.hard { background: #ff9a4a; } #crew .skill.brutal { color: #fff; background: #c93a4e; }
+#crew button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@media (max-height: 520px) {
+  #lobby [data-pane=room]:not([hidden]) { display: grid; grid-template-columns: 1.6fr 1fr; gap: 0 9px; } #roomabout, #crew { grid-column: 1 / -1; }
+  #lobby #othergoblin { margin: 0; } #lobby [data-pane=room] button.main, #lobby #othergoblin, #lobbyback { padding-block: 9px; }
+  #crew { margin: 6px 0 9px; } #crew i { height: 54px; width: 54px; } #crew button.free i { font-size: 40px; } #lobbysay { margin-top: 6px; } #lobbyback { margin-top: 6px; }
+}
+@media (max-height: 520px) {
+  #lobby .fields { gap: 8px; } #lobby .fields fieldset { grid-template-columns: 1fr 1.6fr 1fr 1.2fr; } #lobby .fields fieldset span { padding-block: 5px; } #lobby .fields button.main, #lobby [data-pane=list] button { padding-block: 9px; }
+  #lobby [data-pane=list] .fields label { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; } #lobby [data-pane=list] .fields span { margin: 0; } #lobby .fields input:not([type]) { height: 38px; }
+  #lobby h3 { margin: 4px 0; } #lobby #games { height: 86px; margin-bottom: 8px; }
+  #newform { grid-template-columns: 1fr 1fr; gap: 6px 14px !important; } #newform > :not(.named) { grid-column: 1 / -1; }
+}

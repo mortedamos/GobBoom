@@ -94,12 +94,13 @@
       </div>
       <div data-menu="controls" hidden>
         <h3>Controls</h3>
-        <p>Every explosive set off by another adds to the multiplier. Nothing moves until you do. Each turn, throw a bomb if you like, then move one tile. Playing online, a new turn comes every half second, and fuses and warnings last 2 turns longer. Big red tiles are hit this turn, small ones later.</p>
+        <p>Every explosive set off by another adds to the multiplier. Nothing moves until you do. Each turn, throw a bomb if you like, then move one tile. Playing online, a new turn comes every half second, and fuses and warnings last 2 turns longer. No friends about? Fill the seats with bots. Big red tiles are hit this turn, small ones later.</p>
       <ul class="bykeys">
           <li><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span> Move one tile, ending your turn</li>
           <li><span><kbd>Space</kbd></span> Stay put, ending your turn</li>
           <li><span>Mouse</span> Aim, click to throw before you move</li>
           <li><span>Aim at a bomb</span> Knock it two tiles on, if there is room</li>
+          <li><span>Aim at a gadget</span> Dots show where your bomb will go. Each new kind in a chain adds one to the multiplier</li>
           <li><span><kbd>1</kbd>–<kbd>6</kbd> or wheel</span> Switch explosive</li>
           <li><span><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></span> Zoom in, out or reset. Ctrl + wheel works too</li>
           <li><span><kbd>F</kbd></span> Special ability, if your goblin has one</li>
@@ -107,7 +108,7 @@
         </ul>
         <ul class="bytouch">
           <li><span>Tap a bomb</span> See where it can go</li>
-          <li><span>Tap a tile</span> Throw it there, before you move. Hit another bomb to knock it two tiles on</li>
+          <li><span>Tap a tile</span> Throw it there, before you move. Hit another bomb to knock it two tiles on, or a gadget for a trick shot</li>
           <li><span>Arrows</span> Move one tile, ending your turn</li>
           <li><span>Stay</span> Stay put, ending your turn</li>
           <li><span>Drag</span> Look around, with no bomb picked</li>
@@ -164,11 +165,11 @@
         </div>
         <h3>Games to join</h3>
         <div id="games"></div>
-        <button id="newgame" class="main">New game</button>
+        <div class="row"><button id="newgame" class="main">New game</button><button id="withbots">Play with bots</button></div>
       </div>
       <form id="newform" data-pane="new" class="fields" autocomplete="off" hidden>
-        <label><span>Game name</span><input id="newname" maxlength="30" autocomplete="off" spellcheck="false"></label>
-        <label><span>Password</span><input id="newpass" type="password" maxlength="64" autocomplete="new-password" aria-describedby="passnote"><small id="passnote">For your friends to get in. Don’t reuse a real one</small></label>
+        <label class="named"><span>Game name</span><input id="newname" maxlength="30" autocomplete="off" spellcheck="false"></label>
+        <label class="named"><span>Password</span><input id="newpass" type="password" maxlength="64" autocomplete="new-password" aria-describedby="passnote"><small id="passnote">For your friends to get in. Don’t reuse a real one</small></label>
         <fieldset><legend>Game mode</legend>
           <label><input type="radio" name="mode" value="coop" checked><span>Co-op</span></label>
           <label><input type="radio" name="mode" value="cooprush"><span>Co-op Boss Rush</span></label>
@@ -176,7 +177,7 @@
           <label><input type="radio" name="mode" value="puzzle"><span>Vs. Puzzle</span></label>
         </fieldset>
         <label class="switch"><span>Friendly fire</span><input id="friendly" type="checkbox" role="switch" aria-describedby="firenote"><small id="firenote"></small></label>
-        <button class="main">Start<small>Opens the game for friends to join</small></button>
+        <button id="newgo" class="main"></button>
       </form>
       <form id="joinform" data-pane="join" class="fields" autocomplete="off" hidden>
         <label><span>Password</span><input id="joinpass" type="password" maxlength="64" autocomplete="new-password"></label>

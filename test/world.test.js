@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../src/sim/world.js';
 import { makeField } from '../src/data/fields.js';
+import { SOLID } from '../src/data/gadgets.js';
 import { MEADOW } from '../src/data/meadow.js';
 import { BRIDGE_REBUILD, ICE_TURNS, TERRAINS, THROWABLE, THROW_RANGE } from '../src/data/tuning.js';
 import { hush, of, randomizer, settle, turn, turns } from './play.js';
@@ -35,9 +36,9 @@ test('fields come in many shapes and sizes, odd ones too, with every tile reacha
     const field = makeField(random, last); const f = field.rows;
     const [w, h] = [f[0].length, f.length];
     assert.ok(f.every((row) => row.length === w));
-    assert.ok(w >= 9 && w <= 18 && h >= 9 && h <= 18, `${w}x${h}`);
+    assert.ok(w >= 9 && w <= 20 && h >= 9 && h <= 20, `${w}x${h}`);          // the relay knows no tile past 19
     const floor = f.join('').replaceAll(' ', '').length;
-    assert.ok(floor >= 110 && floor <= 175, `${floor} tiles`);
+    assert.ok(floor >= 135 && floor <= 215, `${floor} tiles`);
     if (floor < w * h) { odd++; assert.notEqual(field.terrain, 'ship'); }
     seenTerrain.add(field.terrain);
     if (f.join('').includes('~')) {
@@ -59,7 +60,7 @@ test('fields come in many shapes and sizes, odd ones too, with every tile reacha
         if (!seen.has(k) && world.canEnter(a + dx, b + dy)) { seen.add(k); edge.push([a + dx, b + dy]); }
       }
     }
-    assert.equal(seen.size, text.replace(field.terrain === 'winter' ? /[^.G=~]/g : /[^.G=<>^v]/g, '').length);
+    assert.equal(seen.size, text.replace(field.terrain === 'winter' ? /[^.G=~]/g : /[^.G=<>^v]/g, '').length - field.gadgets.filter((g) => SOLID.includes(g.type)).length);
     shapes.add(`${w}x${h}`);
     last = field;
   }

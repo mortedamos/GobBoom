@@ -1,8 +1,11 @@
 // Multiplayer, before the game itself: the list of games, making or joining one,
 // and the room where everyone gathers.
 import { rude } from '../../server/profanity.js';
+import { SKILLS, unmask } from '../data/bots.js';
 import { PLAYABLE } from '../data/goblins.js';
 import { Link, RELAY, listGames } from '../net/relay.js';
+import { Table } from '../net/table.js';
+import { Bots } from './bots.js';
 import { hueOf } from './mates.js';
 
 const $ = (s) => document.querySelector(s);
@@ -38,14 +41,15 @@ export class Lobby {
   // onStart({ start, seat, send }): everyone is in. Returns what to call with all that follows.
   // onSong(name): what to play in here, and on the way out.
   constructor(hud, picker, onClick, onStart, onSong) {
-    Object.assign(this, { hud, picker, onStart, onSong, play: null, link: null, pane: null, joining: null, timer: 0, looks: 0 });
+    Object.assign(this, { hud, picker, onStart, onSong, play: null, link: null, bots: null, alone: false, pane: null, joining: null, timer: 0, looks: 0 });
     $('#multi').hidden = !RELAY;
     if (!RELAY) return;
     $('#myname').value = hud.load(NAME) || '';
     const on = (s, type, run) => $(s).addEventListener(type, run);
     on('#multi', 'click', () => { onClick(); this.open(); });
     on('#lobbyback', 'click', () => { onClick(); this.back(); });
-    on('#newgame', 'click', () => { onClick(); if (this.me()) this.show('new'); });
+    on('#newgame', 'click', () => { onClick(); this.alone = false; if (this.me()) this.show('new'); });
+    on('#withbots', 'click', () => { onClick(); this.alone = true; this.show('new'); });
     on('#games', 'click', (e) => {
       const b = e.target.closest('[data-game]');
       if (!b || !this.me()) return;
@@ -62,6 +66,13 @@ export class Lobby {
     on('#ready', 'click', () => {
       onClick();
       this.link?.send({ t: 'ready', ready: !this.mine?.ready });
+    });
+    on('#crew', 'click', (e) => {
+      const b = e.target.closest('button');
+      if (!b || !this.bots) return;
+      onClick();
+      const { add, skill, face, kick } = b.dataset;
+      if (add) this.bots.add(); else if (skill) this.bots.harder(Number(skill)); else if (face) this.bots.other(Number(face)); else this.bots.drop(Number(kick));
     });
     on('#othergoblin', 'click', () => { onClick(); this.choose(); });
     on('#lobby', 'input', () => this.say(''));
@@ -88,20 +99,22 @@ export class Lobby {
     $('#start').hidden = false;
     this.onSong('title');
   }
-  hangUp() { if (this.picker.instead) this.picker.close(); this.link?.leave(); this.link = this.play = null; this.busy(false); }
+  hangUp() { if (this.picker.instead) this.picker.close(); this.bots?.leave(); this.link?.leave(); this.link = this.play = this.bots = null; this.busy(false); }
 
   show(pane, words = '') {
     this.pane = pane;
     for (const p of document.querySelectorAll('#lobby [data-pane]')) p.hidden = p.dataset.pane !== pane;
-    $('#lobbytitle').textContent = { list: 'Multiplayer', new: 'New game', join: `Join ${this.joining}`, room: this.game }[pane];
+    $('#lobbytitle').textContent = { list: 'Multiplayer', new: this.alone ? 'Play with bots' : 'New game', join: `Join ${this.joining}`, room: this.game }[pane];
     $('#lobbyback').textContent = pane === 'room' ? 'Leave game' : 'Back';
+    $('#newform').classList.toggle('alone', this.alone);
+    $('#newgo').innerHTML = this.alone ? 'Next<small>Pick your goblin, then your bots</small>' : 'Start<small>Opens the game for friends to join</small>';
     this.say(words);
     clearTimeout(this.timer);
     this.looks++;
     for (const s of ['#newpass', '#joinpass']) if (pane !== 'room' && pane !== 'list') $(s).value = '';
     if (pane === 'list') this.look();
     // On a touch screen this would throw up the keyboard.
-    if (!document.body.classList.contains('touch')) $({ list: '#newgame', new: '#newname', join: '#joinpass', room: '#ready' }[pane]).focus();
+    if (!document.body.classList.contains('touch')) $({ list: '#newgame', new: this.alone ? '#newgo' : '#newname', join: '#joinpass', room: '#ready' }[pane]).focus();
   }
   say(words) { $('#lobbysay').textContent = words; }
   busy(on) { for (const b of document.querySelectorAll('#lobby form button')) b.disabled = on; }
@@ -163,6 +176,7 @@ export class Lobby {
     $('#firenote').textContent = value === 'puzzle' ? 'No use here: everyone has their own room. Destroy things to send more to your rival. First through five rooms wins' : vs ? 'Always on in Vs. Last goblin standing wins the round, first to two wins the match' : box.checked ? 'Your bombs, and whatever they set off, hurt your team' : 'Your bombs can’t hurt your team';
   }
   make() {
+    if (this.alone) { this.solo(); return; }
     const game = $('#newname').value.trim();
     const wrong = this.wrong(game, 'the game');
     if (wrong) { this.say(wrong); $('#newname').focus(); return; }
@@ -170,6 +184,21 @@ export class Lobby {
     this.kind = mode;
     this.connect({ game, password: $('#newpass').value, create: true, mode: real(mode), friendly: $('#friendly').checked });
   }
+  // Nobody but this player and some bots: no name, no password and no relay.
+  solo() {
+    const kind = $('#newform').elements.mode.value;
+    this.hangUp();
+    this.kind = kind;
+    const mode = real(kind);
+    const table = new Table({ name: 'Play with bots', mode, friendly: mode === 'versus' || $('#friendly').checked, terrain: kind === 'puzzle' ? 'puzzle' : null });
+    const typed = $('#myname').value.trim();
+    const me = { name: typed && !this.wrong(typed, 'yourself') ? typed : 'You', goblin: this.picker.chosen };
+    const link = table.sit(me, (m) => { if (link === this.link) this.hear(m); });
+    this.link = link;
+    this.invite((hello, on) => table.sit(hello, on));
+    this.bots.add();
+  }
+  invite(sit) { this.bots = new Bots(sit, (why) => this.say(NO[why] || NO.bad)); }
   connect(hello) {
     const me = this.me();
     if (!me) return;
@@ -179,6 +208,8 @@ export class Lobby {
     this.say('Connecting…');
     const link = new Link({ ...hello, ...me }, (m) => { if (link === this.link) this.hear(m); });
     this.link = link;
+    // Bots come from whoever made the game.
+    if (hello.create) this.invite((bot, on) => new Link({ game: hello.game, password: hello.password, ...bot }, on));
   }
 
   // ---- from the relay ----
@@ -197,12 +228,14 @@ export class Lobby {
       this.pane = null;
       clearTimeout(this.timer);
       $('#lobby').hidden = true;
-      this.play = this.onStart({ start: m, seat: this.seat, send: (act) => link.send({ t: 'act', act }) });
+      const bots = this.bots?.start(m.terrain === 'puzzle') || [];
+      this.play = this.onStart({ bots, start: m, seat: this.seat, send: (act) => link.send({ t: 'act', act }) });
     } else if (m.t === 'no' || m.t === 'lost') {
       const words = NO[m.why || m.t] || NO.bad;
       if (m.t === 'lost' && this.picker.instead) { this.picker.close(); $('#lobby').hidden = false; }
       if (this.pane === 'room' && m.t === 'no') { this.say(words); return; }
-      this.link = null;
+      this.bots?.leave();
+      this.link = this.bots = null;
       this.busy(false);
       if (this.pane === 'room' || m.why === 'missing') this.show('list', words); else this.say(words);
     }
@@ -220,19 +253,31 @@ export class Lobby {
     });
   }
 
-  room({ players, host, mode, friendly, terrain }) {
+  room({ players: seated, host, mode, friendly, terrain }) {
+    const players = seated.map(unmask);
+    if (this.bots) this.bots.players = players;
+    const held = document.activeElement?.closest('#crew button');
+    const [what, which] = held ? Object.entries(held.dataset)[0] : [];
     this.mine = players.find((p) => p.seat === this.seat);
     $('#roomabout').textContent = about({ mode, friendly, terrain });
     $('#crew').innerHTML = [0, 1, 2, 3].map((seat) => {
       const p = players.find((q) => q.seat === seat);
-      if (!p) return '<div class="free"><i></i><strong>Free</strong><small></small></div>';
+      if (!p) return this.bots ? `<button type="button" class="free" data-add="${seat + 1}"><i>+</i><strong>Add a bot</strong><small></small></button>` : '<div class="free"><i></i><strong>Free</strong><small></small></div>';
       const url = `url(${import.meta.env.BASE_URL}art/goblin_${p.goblin}.png)`;
       const hue = hueOf(players.map((q) => q.goblin), p.goblin, seat);
       const dye = hue === null ? '' : `;--dye:#${hue.toString(16)};mask-image:${url}" class="dyed`;
       const art = PLAYABLE.includes(p.goblin) ? `style="background-image:${url}${dye}"` : '';
       const how = !p.here ? 'Away' : p.ready ? 'Ready' : seat === host ? 'Host' : 'Not ready';
+      if (p.bot) {
+        const own = this.bots?.at(seat);
+        const name = safe(p.name);
+        const face = `<i ${art}></i>`;
+        const level = SKILLS[p.bot].name;
+        return `<div class="set bot">${own ? `<button type="button" class="face" data-face="${seat}" aria-label="Another goblin for ${name}">${face}</button><button type="button" class="kick" data-kick="${seat}" aria-label="Remove ${name}">×</button>` : face}<strong>${name}</strong>${own ? `<button type="button" class="skill ${p.bot}" data-skill="${seat}" aria-label="Skill of ${name}: ${level}. Change it">${level}</button>` : `<small>${level}</small>`}</div>`;
+      }
       return `<div class="${p.ready ? 'set' : ''}"><i ${art}></i><strong>${safe(p.name)}</strong><small>${how}</small></div>`;
     }).join('');
+    if (what) ($(`#crew [data-${what}="${which}"]`) || $('#crew button'))?.focus();
     if (this.started) return;
     // The relay starts the game once everybody is ready. The host goes last.
     const hosting = host === this.seat;
@@ -241,7 +286,7 @@ export class Lobby {
     const button = $('#ready');
     button.disabled = hosting && !all && !this.mine.ready;
     button.textContent = hosting ? (this.mine.ready ? 'Wait, not yet' : 'Start') : this.mine.ready ? 'Not ready after all' : 'I’m ready';
-    this.say(!others.length ? 'Waiting for friends. Tell them the game’s name and password.'
-      : !all ? 'Waiting for everyone to be ready.' : hosting ? 'Everyone’s ready!' : 'Waiting for the host to start.');
+    this.say(!others.length ? (this.alone ? 'Add a bot to play with.' : 'Waiting for friends. Tell them the game’s name and password, or add bots.')
+      : !all ? 'Waiting for everyone to be ready.' : hosting ? (this.bots?.list.length ? 'Tap a bot’s skill to change it.' : 'Everyone’s ready!') : 'Waiting for the host to start.');
   }
 }

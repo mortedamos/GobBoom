@@ -5,6 +5,7 @@ import { GOBLINS, POWERS, SPELL_WAIT } from '../data/goblins.js';
 import { BOSSES, HEX, ROOM, RUSH, knackOf } from '../data/bosses.js';
 import { doorstep } from '../data/fields.js';
 import { Enemies } from './enemies.js';
+import { Gadgets } from './gadgets.js';
 import { Mayhem } from './mayhem.js';
 import { Player, OWN } from './player.js';
 
@@ -91,6 +92,7 @@ export class World {
     this.quickBonus = 0;
     this.foes = new Enemies(this);
     this.mayhem = new Mayhem(this);
+    this.gadgets = new Gadgets(this);
     this.nextParcel = this.fight ? this.parcelWait() : 0;     // turns until a drink comes into sight
     if (from) this.resume(from);
     else if (this.fight) {
@@ -113,8 +115,8 @@ export class World {
     const { mode, round, score, bestChain, nextChain: chain } = this;
     const base = { game: 'gobboom', kind: 'save', v: 1, mode, round, score, bestChain, chain, when: Date.now() };
     if (this.puzzle) {
-      const { terrain, rows, gate, entry, supply, drops } = this.drawn;
-      return { ...base, ...this.before, drawn: { terrain, rows, gate, entry, supply, drops }, run: this.started || 0 };
+      const { terrain, rows, gate, entry, supply, drops, gadgets, fresh } = this.drawn;
+      return { ...base, ...this.before, drawn: { terrain, rows, gate, entry, supply, drops, gadgets, fresh }, run: this.started || 0 };
     }
     const { mind, wave } = this.foes;
     const { who: goblin, hearts, gold, drinks, bought, offers } = this;
@@ -216,6 +218,7 @@ export class World {
       if (entry) this.place(entry[0], entry[1], x, y);
     }));
     for (const h of this.drawn.huts || []) this.build(h);
+    this.gadgets.layOut(this.drawn.gadgets);
     if (this.fight) {
       for (const { type, x, y } of this.drawn.traps || []) this.traps.push({ id: this.nextId++, type, x, y, fromX: x, fromY: y });
       if (this.drawn.hoard) this.chests.push({ id: this.nextId++, ...this.drawn.hoard, tiles: 2 });
@@ -302,7 +305,7 @@ export class World {
 
   // Nothing left that could still go off. Barrels alone are no use without a spark.
   get spent() {
-    return !this.fires.length && !this.bombs.some((b) => b.fuse !== null) && !this.flying
+    return !this.fires.length && !this.gadgets.busy && !this.bombs.some((b) => b.fuse !== null) && !this.flying
       && !this.unlocked.some((id) => EXPLOSIVES[id].fuse !== null && this.ammo[id] > 0) && !this.hope;
   }
 
@@ -326,8 +329,10 @@ export class World {
 
   get gateStep() { return doorstep(this.gate, 0); }
 
+  // How much there is to destroy in a puzzle. Gadgets can't be.
+  get toDestroy() { let n = 0; for (const o of this.obstacles.values()) if (!o.gadget) n++; return n; }
   // Won or lost, once everything has gone off.
-  get decided() { return this.puzzle && !this.flying && (!this.obstacles.size || this.spent); }
+  get decided() { return this.puzzle && !this.flying && (!this.toDestroy || this.spent); }
 
   fail(how) {
     this.over = true;
@@ -776,7 +781,8 @@ export class World {
   // A big boss is coming: fewer things in the way, so that it can get about.
   makeRoom() {
     const clear = (o) => {
-      if (o.type in EXPLOSIVES) this.bombs = this.bombs.filter((b) => b !== o);
+      if (o.gadget) this.gadgets.remove(o);
+      else if (o.type in EXPLOSIVES) this.bombs = this.bombs.filter((b) => b !== o);
       else for (const [at, other] of [...this.obstacles]) if (other === o) this.obstacles.delete(at);
     };
     const all = [...new Set(this.obstacles.values()), ...this.bombs.filter((b) => EXPLOSIVES[b.type].native)];
@@ -951,23 +957,14 @@ export class World {
     if (EXPLOSIVES[type].solid && this.someoneAt(x, y)) return null;
     const slight = (a, b) => Math.abs(a) < Math.abs(b) * 0.4142;       // under 22.5 degrees
     const dir = [slight(dx, dy) ? 0 : Math.sign(dx), slight(dy, dx) ? 0 : Math.sign(dy)];
-    let to = null;
-    for (let far = 1, [a, b] = [x, y]; far <= T.NUDGE_TILES; far++) {
-      const [c, d] = [a + dir[0], b + dir[1]];
-      // Not between two obstacles that touch corners, just as for throws.
-      if (dir[0] && dir[1] && this.obstacleAt(c, b) && this.obstacleAt(a, d)) break;
-      if (this.wet(c, d)) return { bomb, dir, x: c, y: d, far, sinks: true };
-      if (!this.canLand(bomb.type, c, d) || this.someoneAt(c, d)) break;
-      to = { bomb, dir, x: c, y: d, far };
-      if (this.trapAt(c, d)) break;
-      [a, b] = [c, d];
-    }
-    return to;
+    const to = this.gadgets.roll(bomb.type, x, y, dir, T.NUDGE_TILES);
+    return to && { bomb, dir, far: to.path.length - 1, ...to };
   }
   // It gets moving as the thrown one lands, though it counts as being there already.
-  nudge(thrown, { bomb, x, y, far }) {
+  nudge(thrown, { bomb, x, y, far, path, tricks, into }) {
     const rolls = T.NUDGE_TIME * (0.4 + 0.6 * far);
-    Object.assign(bomb, { fromX: bomb.x, fromY: bomb.y, x, y, state: 'flying', timer: T.FLIGHT_TIME + rolls, rolls, pusher: thrown.by });
+    Object.assign(bomb, { fromX: bomb.x, fromY: bomb.y, x, y, state: 'flying', timer: T.FLIGHT_TIME + rolls, rolls, pusher: thrown.by, path: tricks.length || into ? path : null, into: into || null });
+    for (const t of tricks) this.gadgets.mark(bomb, t);
     thrown.knocks = bomb;
   }
   // A knocked or kicked bomb has stopped: in the water, on a trap, or just there.
@@ -996,7 +993,8 @@ export class World {
       if (!side && this.obstacleAt(x + sx, y) && this.obstacleAt(x, y + sy)) return false;
       if (side <= 0) { x += sx; i++; }
       if (side >= 0) { y += sy; j++; }
-      if (this.obstacleAt(x, y)) return false;
+      // Some gadgets are there to be thrown at.
+      if (this.obstacleAt(x, y)) return x === tx && y === ty && ['bumper', 'pipe', 'cannon'].includes(this.gadgets.solidAt(x, y)?.type);
     }
     return true;
   }
@@ -1010,7 +1008,7 @@ export class World {
     for (let y = g.y - R; y <= g.y + R; y++) {
       for (let x = g.x - R; x <= g.x + R; x++) {
         const far = dist(x - g.x, y - g.y);
-        if (far <= R && (this.canLand(type, x, y) || this.nudgeOf(type, x, y)) && this.clearThrow(x, y)) list.push({ x, y, far });
+        if (far <= R && (this.canLand(type, x, y) || this.nudgeOf(type, x, y) || this.gadgets.catches(type, x, y)) && this.clearThrow(x, y)) list.push({ x, y, far });
       }
     }
     return list;
@@ -1068,6 +1066,8 @@ export class World {
     return EXPLOSIVES[type].reach + far + ((foe ? foe.brews.boom : by.drinks.boom > 0) ? 1 : 0) + (this.mayhem.has('big') && EXPLOSIVES[type].power ? 1 : 0) - (foe && BOSSES[foe.who].smaller?.[type] || 0);
   }
   blastOf(b) { return this.blast(b.type, b.x, b.y, b.dir, b.foe, this.thrower(b)); }
+  // And everything it would bring down with it.
+  coverOf(b) { return this.gadgets.cover(b.type, b.x, b.y, b.dir, b.foe, this.thrower(b)); }
 
   // Every tile a blast covers, and what it does to obstacles in the way.
   blast(type, x, y, dir, foe = null, by = this.me) {
@@ -1336,7 +1336,15 @@ export class World {
       fromX: pos.x, fromY: pos.y, chain: null, own: true, by: this.me,
     };
     const push = this.nudgeOf(type, shot.x, shot.y);
+    const caught = push ? null : this.gadgets.catches(type, shot.x, shot.y);
     if (push) this.nudge(bomb, push);
+    else if (caught) {
+      // In the air as far as the gadget, then on along the ground.
+      const rolls = caught.path.length > 1 ? T.NUDGE_TIME * (0.4 + 0.6 * (caught.path.length - 1)) : 0;
+      Object.assign(bomb, { x: caught.x, y: caught.y, via: [shot.x, shot.y], path: caught.path, into: caught.into || null, rolls, timer: T.FLIGHT_TIME + rolls });
+      for (const t of caught.tricks) this.gadgets.mark(bomb, t);
+      this.emit('caught', { gadget: this.gadgets.solidAt(shot.x, shot.y), bomb });
+    }
     this.bombs.push(bomb);
     this.emit('throw', { bomb, shot, from: pos });
     return true;
@@ -1389,6 +1397,7 @@ export class World {
     // Each link adds one to the multiplier, or two for a Beverage Goblin.
     chain.count += chain.blasts ? (this.party ? 2 : 1) : 1 + Number(chain.sad);
     chain.blasts++;
+    for (const t of bomb.tricks || []) this.gadgets.trick(chain, t, bomb.x, bomb.y);
     const tiles = this.blastOf(bomb);
     this.emit('explode', { bomb, tiles, chain, count: chain.count });
     if (EXPLOSIVES[bomb.type].native && !bomb.stray) { this.regrow('keg', 'keg', bomb.x, bomb.y, T.KEG_REGROW); this.mayhem.tally('keg'); }
@@ -1501,6 +1510,7 @@ export class World {
 
   // Fire hurts whatever stands in it, eats wood and sets off explosives.
   burn() {
+    this.gadgets.burn();
     if (!this.fires.length) return;
     this.blow++;
     // Playing together, everyone's fires make a chain of their own.
@@ -1582,6 +1592,7 @@ export class World {
 
   hitTile({ x, y, dist, obstacle, breaks }, source, chain, def = EXPLOSIVES[source.type]) {
     if (!def.steady) this.strike(x, y, def.power, chain);
+    if (def.power) this.gadgets.touched(x, y, source, chain, def);
     const trap = def.power && this.trapAt(x, y);
     if (trap) {
       this.traps = this.traps.filter((t) => t !== trap);
@@ -1589,7 +1600,9 @@ export class World {
       chain.pot += T.TRAP_POINTS;
       this.emit('trapBroken', { trap });
     }
-    if (obstacle?.type === 'hut') {
+    if (obstacle?.gadget) {
+      // It has done whatever it does.
+    } else if (obstacle?.type === 'hut') {
       if (def.power) this.hitHut(obstacle, def.power, source, chain, dist);
     } else if (obstacle?.type === 'die') {
       if (def.power && !def.steady && !obstacle.air) this.throwDie(obstacle, source);
@@ -1602,7 +1615,7 @@ export class World {
         const { regrow } = OBSTACLES[obstacle.type];
         if (regrow) this.regrow('obstacle', obstacle.type, x, y, regrow);
         // No use dropping one once there is nothing left to blow up.
-        const drop = this.puzzle && this.obstacles.size && this.drawn.drops?.find((d) => d.x === x && d.y === y);
+        const drop = this.puzzle && this.toDestroy && this.drawn.drops?.find((d) => d.x === x && d.y === y);
         if (drop) {
           const find = { id: this.nextId++, ...drop };
           this.finds.push(find);
@@ -1634,7 +1647,8 @@ export class World {
         this.setOff(b, chain, T.CHAIN_DELAY + dist * T.SPREAD_DELAY);
       }
     }
-    if (!def.power) return;
+    // Nobody is hurt by what an enemy's bomb knocks over: there was no warning of that.
+    if (!def.power || (def.secondhand && source.foe)) return;
     for (const p of this.struck([{ x, y }])) this.as(p, () => {
       if (chain.flung.has(p) || this.spared(source, chain) || (!source.foe && this.drinking('stout') && this.answersFor(source, chain))) return;
       // Its own doing, and shrugged off: the rest of the chain can't hurt it either, unless
@@ -1741,7 +1755,7 @@ export class World {
     const total = chain.pot * chain.count;
     this.score += total;
     this.bestChain = Math.max(this.bestChain, chain.count);
-    this.emit('chainEnd', { chain, count: chain.count, pot: chain.pot, total });
+    this.emit('chainEnd', { chain, tricks: chain.tricks?.size || 0, count: chain.count, pot: chain.pot, total });
   }
 
   // ---- turns ----
@@ -1862,7 +1876,7 @@ export class World {
 
   // Nothing is still moving or exploding.
   get landed() { return this.crew.every((p) => p.goblin.mode === 'idle'); }
-  get settled() { return this.landed && !this.rolling.length && !this.shots.length && !this.liveChains.size && this.foes.still && this.mayhem.still; }
+  get settled() { return this.landed && !this.rolling.length && !this.shots.length && !this.gadgets.moving.length && !this.liveChains.size && this.foes.still && this.mayhem.still; }
   get waiting() { return !!(this.offer || this.loot); }        // for the player to answer a question
   get flying() { return this.bombs.some((b) => b.state === 'flying'); }
   get myTurn() { return this.phase === 'play' && !this.over && this.stage === 'plan' && !this.waiting && (this.coop ? this.goblin.mode === 'idle' : this.settled) && !this.decided && !this.me.done && !this.me.down; }
@@ -1898,6 +1912,7 @@ export class World {
     if (this.waiting) return;
     this.fetch(dt);
     this.mayhem.run(dt);
+    this.gadgets.update(dt);
     for (const d of [...this.rolling]) if ((d.air -= dt) <= 0) this.landDie(d);
     for (const s of [...this.shots]) {
       if ((s.t -= dt) > 0) continue;
@@ -1912,10 +1927,13 @@ export class World {
         b.state = 'armed';
         b.timer = Infinity;
         const rolled = b.rolls;
-        b.rolls = 0;
+        const air = !rolled && !b.belt && !b.walks;
+        Object.assign(b, { rolls: 0, path: null, via: null, lob: 0, flat: false });
+        if (b.impact) { b.impact = false; this.detonate(b); continue; }
         if (b.belt || b.walks) b.belt = b.walks = false; else this.emit('land', { bomb: b });
         if (b.knocks) { this.emit('nudge', { bomb: b.knocks }); b.knocks = null; }
-        if (rolled) this.comeToRest(b);
+        if (rolled && !b.into) this.comeToRest(b);
+        this.gadgets.landed(b, air);
       } else this.detonate(b);
     }
     const p = this.pendingThrow;
@@ -1935,7 +1953,7 @@ export class World {
     if (!this.settled) return;
     if (this.stage === 'plan') {
       if (this.versus && this.living.length < 2 && !this.flying) this.endBout();
-      else if (this.decided) { if (this.obstacles.size) this.fail('empty'); else this.endArea(); }
+      else if (this.decided) { if (this.toDestroy) this.fail('empty'); else this.endArea(); }
       else if (this.sandbox && this.foes.arrivals && !this.foes.list.length && !this.flying) this.win();
       else if (this.foes.cleared && !this.flying) this.endRound();
       else if (this.gate && this.foes.beaten && !this.flying) this.endArea();
@@ -1955,6 +1973,7 @@ export class World {
     } else if (this.stage === 'bombs') {
       const ball = this.falling.find((f) => f.fuse <= 0);
       if (ball) { this.comeDown(ball); return; }
+      if (this.gadgets.fire()) return;
       // One at a time, so an earlier blast can pull a later one into its chain.
       const due = this.bombs.find((b) => b.fuse !== null && b.fuse <= 0);
       if (due) { this.detonate(due); return; }
@@ -2003,7 +2022,7 @@ export class World {
     for (const r of [...this.regrowing]) {
       if (--r.wait > 0) continue;
       // Kegs turn up somewhere new; everything else grows back where it was.
-      if (r.type === 'keg') {
+      if (r.type === 'keg' || r.type === 'boulder') {
         const spot = this.foes.randomSpot((x, y) => this.foes.gap(x, y) >= 2 && !this.behindHut(x, y));
         if (!spot) continue;
         [r.x, r.y] = spot;
@@ -2012,7 +2031,8 @@ export class World {
       // Buildings give the goblin some room.
       if (r.hut && r.hut.cells.some((c) => this.foes.gap(...c) < 2)) continue;
       this.regrowing.splice(this.regrowing.indexOf(r), 1);
-      if (r.hut) this.build(r.hut); else this.place(r.kind, r.type, r.x, r.y);
+      if (r.kind === 'gadget') this.gadgets.add({ id: this.nextId++, gadget: true, type: r.type, x: r.x, y: r.y, dir: 0, toughness: Infinity, left: Infinity, blow: 0, rest: 0 });
+      else if (r.hut) this.build(r.hut); else this.place(r.kind, r.type, r.x, r.y);
       this.emit('regrow', { x: r.x, y: r.y });
     }
     for (const r of this.river.values()) {
@@ -2024,6 +2044,7 @@ export class World {
     this.mayhem.endTurn();
     if (this.phase !== 'play') return;
     this.runBelts();
+    this.gadgets.endTurn();
     this.mayhem.startTurn();
     this.startTurn();
   }
@@ -2111,7 +2132,7 @@ export class World {
   isEmpty(x, y) {
     if (!this.inBounds(x, y)) return false;
     if (this.living.some(({ goblin: g }) => (g.x === x && g.y === y) || (Math.round(g.fromX) === x && Math.round(g.fromY) === y))) return false;
-    if (this.parcel?.x === x && this.parcel.y === y) return false;
+    if ((this.parcel?.x === x && this.parcel.y === y) || this.gadgets.keeps(x, y)) return false;
     return !this.river.has(key(x, y)) && !this.trapAt(x, y) && !this.obstacleAt(x, y) && !this.targetAt(x, y) && !this.bombAt(x, y)
       && !this.foes.at(x, y) && ![...this.coins, ...this.bottles, ...this.chests].some((c) => c.x === x && c.y === y);
   }
@@ -2125,6 +2146,7 @@ export class World {
     this.emit('landed', { was });
     const trap = was !== 'bump' && !this.over && !this.me.down && this.trapAt(g.x, g.y);
     if (trap) this.spring(trap);
+    if (was === 'fling') this.gadgets.tip(g);
   }
 }
 

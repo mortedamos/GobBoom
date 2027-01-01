@@ -18,7 +18,7 @@ export function placeSet(w, level = 1, random = w.random) {
   const between = (a, b) => a + Math.floor(random() * (b - a + 1));
   const kinds = PUZZLE.kinds.filter((k) => k.id !== 'barrel' && level >= k.from).map((k) => k.id);
   const g = w.goblin;
-  const free = (x, y) => w.isEmpty(x, y) && !w.belts.has(key(x, y)) && Math.max(Math.abs(x - g.x), Math.abs(y - g.y)) > 1
+  const free = (x, y) => w.isEmpty(x, y) && !w.belts.has(key(x, y)) && !w.gadgets.powder.has(key(x, y)) && Math.max(Math.abs(x - g.x), Math.abs(y - g.y)) > 1
     && !(w.gateStep[0] === x && w.gateStep[1] === y) && !w.finds.some((f) => f.x === x && f.y === y);
   const before = [...walks(w).keys()];
   for (let n = 0; n < 200; n++) {
@@ -68,17 +68,20 @@ export function placeSet(w, level = 1, random = w.random) {
 // What a room looks like from afar, in letters.
 export function sketch(w) {
   return Array.from({ length: w.h }, (_, y) => Array.from({ length: w.w }, (_, x) => (
-    w.goblin.x === x && w.goblin.y === y ? 'G' : w.obstacleAt(x, y) ? '#' : w.bombAt(x, y) ? 'o' : '.')).join('')).join('/');
+    w.goblin.x === x && w.goblin.y === y ? 'G' : w.obstacleAt(x, y) && !w.gadgets.solidAt(x, y) ? '#' : w.bombAt(x, y) ? 'o' : '.')).join('')).join('/');
 }
 
 export class Duel {
   // seeded(seed): a run of random numbers. send(act): to everyone, this player included.
-  constructor({ seed, players, seat, send, seeded }) {
+  // source: another racer's on this computer, as the rooms are the same and take a while to draw.
+  constructor({ seed, players, seat, send, seeded, source = null }) {
     Object.assign(this, { send, seat, count: 0, waiting: [], over: null, pause: 0 });
     this.players = players.map((p) => ({ ...p, room: 1, left: 0, full: 0, map: '', gone: false }));
     this.me = this.players.find((p) => p.seat === seat);
     // Everyone draws the same rooms, whatever else has happened to them.
-    this.source = (random, last, wanted, through, n) => makePuzzle(seeded((seed + n * 7919) % 2147483646 + 1), this.level(n), last, null, through);
+    const drawn = new Map();
+    const draw = (random, last, wanted, through, n) => makePuzzle(seeded((seed + n * 7919) % 2147483646 + 1), this.level(n), last, null, through);
+    this.source = source || ((...how) => { const n = how[4]; if (!drawn.has(n)) drawn.set(n, draw(...how)); return drawn.get(n); });
   }
   level(n) { return DUEL.levels[Math.min(n, DUEL.levels.length) - 1]; }
   get rivals() { return this.players.filter((p) => p !== this.me && !p.gone); }
@@ -132,7 +135,7 @@ export class Duel {
     const now = `${w.round} ${sketch(w)}`;
     if (now !== this.told) {
       this.told = now;
-      this.send({ kind: 'room', n: Math.min(DUEL.rooms, w.round), left: w.obstacles.size, map: sketch(w) });
+      this.send({ kind: 'room', n: Math.min(DUEL.rooms, w.round), left: w.toDestroy, map: sketch(w) });
     }
     if (this.waiting.length && this.pause <= 0) { this.waiting.shift(); this.pause = 1.2; placeSet(w, this.level(w.round)); }
   }

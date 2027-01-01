@@ -1,5 +1,6 @@
 // Shows where the next throw will land and exactly what it will cover.
 import * as THREE from 'three';
+import { LAUNCH, WAYS } from '../data/gadgets.js';
 import { EXPLOSIVES } from '../data/tuning.js';
 import { numeral } from './actors.js';
 import { middle } from './huts.js';
@@ -32,6 +33,11 @@ export class AimView {
     this.light = new THREE.Color(0xff8a5c);
     this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), 12);
     this.dots.frustumCulled = false;
+    // Where gadgets will take things from there.
+    this.trail = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }), 160);
+    this.trail.frustumCulled = false;
+    this.trail.renderOrder = 5;
+    stage.scene.add(this.trail);
     const ring = new THREE.RingGeometry(0.34, 0.46, 28);
     ring.rotateX(-Math.PI / 2);
     this.spot = new THREE.Mesh(ring, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }));
@@ -70,7 +76,7 @@ export class AimView {
 
   // On everything this throw would hit: a skull if one is enough, or else how many it takes.
   tally(world, shot, tiles, time) {
-    const hit = world.puzzle && shot && shot.type !== 'power' ? [...new Set(tiles.map((t) => t.obstacle).filter(Boolean))] : [];
+    const hit = world.puzzle && shot && shot.type !== 'power' ? [...new Set(tiles.map((t) => t.obstacle).filter((o) => o && !o.gadget))] : [];
     let n = 0;
     for (const o of hit) {
       const count = world.countFor(shot.type, o);
@@ -101,6 +107,21 @@ export class AimView {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 
+  // Dots creeping from tile to tile: over the ground, or through the air. Returns how many there are now.
+  route(n, path, time, color) {
+    for (let i = 1; i < path.length; i++) {
+      const [[x0, y0], [x1, y1, how]] = [path[i - 1], path[i]];
+      if (how === 'pipe') continue;
+      const far = Math.hypot(x1 - x0, y1 - y0);
+      const count = Math.max(2, Math.round(far * 2.5));
+      for (let j = 0; j < count && n < 160; j++) {
+        const k = (j + (time * 2.4) % 1) / count;
+        this.put(this.trail, n++, x0 + (x1 - x0) * k, y0 + (y1 - y0) * k, 0.12 + (how === 'air' ? Math.sin(k * Math.PI) * 2.2 : 0), color);
+      }
+    }
+    return n;
+  }
+
   // holding: a touch player has picked an explosive and is choosing a tile.
   update(world, cursor, time, holding) {
     let n = 0;
@@ -124,8 +145,12 @@ export class AimView {
 
     // Big tiles are hit at the end of this turn, small ones later.
     const shot = cursor && world.myTurn && world.throws > 0 ? world.aim(world.selected, cursor.x, cursor.y) : null;
-    const tiles = shot ? world.blast(shot.type, shot.x, shot.y, shot.dir) : [];
-    const push = shot && shot.type !== 'power' && EXPLOSIVES[shot.type].shape !== 'line' ? world.nudgeOf(shot.type, shot.x, shot.y) : null;
+    const lobbed = shot && shot.type !== 'power' && EXPLOSIVES[shot.type].shape !== 'line';
+    // Where it ends up, gadgets and all.
+    const fate = lobbed ? world.gadgets.fate(shot.type, shot.x, shot.y) : null;
+    const end = fate || shot;
+    const tiles = !shot || fate?.sinks ? [] : shot.type === 'power' ? world.blast(shot.type, shot.x, shot.y, shot.dir) : world.gadgets.cover(shot.type, end.x, end.y, shot.dir);
+    const push = lobbed ? world.nudgeOf(shot.type, shot.x, shot.y) : null;
     this.arrow.visible = this.stop.visible = !!push;
     if (push) {
       const slide = 0.5 + Math.sin(time * 7) * 0.08;
@@ -134,16 +159,32 @@ export class AimView {
       this.stop.position.set(this.stage.x(push.x), 0.05, this.stage.x(push.y));
       for (const m of [this.arrow, this.stop]) m.material.color.set(push.sinks ? 0x7fd4ff : 0xffe07a);
     }
+    const sent = lobbed ? world.gadgets.sends(shot.x, shot.y) : null;
+    n = 0;
+    if (fate) n = this.route(n, fate.path, time, 0xffffff);
+    if (push) n = this.route(n, push.path, time, push.sinks ? 0x7fd4ff : 0xffe07a);
+    if (sent) n = this.route(n, [sent.from, [...sent.to, 'air']], time, 0xffa95c);
+    // A catapult within a step, or a cannon about to fire, shows its aim.
+    if (world.myTurn) for (const g of world.gadgets.list) {
+      const near = Math.abs(g.x - world.goblin.x) + Math.abs(g.y - world.goblin.y) <= 1;
+      if (g.loaded) { const t = world.gadgets.target(g); n = this.route(n, [[g.x, g.y], [t.x, t.y]], time, 0xff7a5c); }
+      else if (g.type === 'catapult' && near) {
+        const to = world.gadgets.flightFrom(g.x, g.y, WAYS[g.dir], LAUNCH.catapult, (x, y) => world.canEnter(x, y) && !world.someoneAt(x, y));
+        if (to) n = this.route(n, [[g.x, g.y], [...to, 'air']], time, 0xffcf5c);
+      }
+    }
+    this.done(this.trail, n);
     // Zones: anything with a burning fuse, and whatever this throw would set off.
     // One tint per tile, so overlapping zones don't pile up into mud.
     const zone = new Map();
-    for (const o of [...world.bombs, ...world.falling]) {
+    for (const e of [...world.gadgets.expected(), ...world.falling]) {
+      const o = e.of || e;
       // One about to be knocked on is shown going off where it will end up.
       if (push?.bomb === o && push.sinks) continue;
-      const b = push?.bomb === o ? { ...o, x: push.x, y: push.y } : o;
+      const b = push?.bomb === o ? { ...o, x: push.x, y: push.y } : sent?.bomb === o ? { ...o, x: sent.to[0], y: sent.to[1] } : e;
       const lit = b.fuse !== null;
       if (!['armed', 'falling'].includes(b.state) || !(lit || (world.selected !== 'power' || world.spell === 'fireball') && tiles.some((t) => t.x === b.x && t.y === b.y))) continue;
-      for (const t of world.blastOf(b)) {
+      for (const t of world.coverOf(b)) {
         const now = b.fuse === 1;
         const at = `${t.x},${t.y}`;
         if (now || !zone.get(at)?.[4]) zone.set(at, [t.x, t.y, EXPLOSIVES[b.type].tint, now ? 1 : 0.55, now]);
@@ -169,11 +210,11 @@ export class AimView {
     if (shot) {
       const { tint, shape } = EXPLOSIVES[shot.type] || world.power;
       const ready = world.readyToThrow(shot.type);
-      for (const t of tiles) this.put(this.tiles, n++, t.x, t.y, 0.03, t.obstacle && !t.breaks ? 0x6b6478 : tint);
+      for (const t of tiles) if (n < MAX) this.put(this.tiles, n++, t.x, t.y, 0.03, t.obstacle && !t.breaks && !t.obstacle.gadget ? 0x6b6478 : tint, t.secondhand ? 0.6 : 1);
       this.tiles.material.opacity = (ready ? 0.7 : 0.3) + Math.sin(time * 7) * 0.08;
-      const end = shape === 'line' ? tiles[tiles.length - 1] : shot;
-      if (end) {
-        this.spot.position.set(this.stage.x(end.x), 0.04, this.stage.x(end.y));
+      const spot = shape === 'line' ? tiles.findLast((t) => !t.secondhand) : end;
+      if (spot) {
+        this.spot.position.set(this.stage.x(spot.x), 0.04, this.stage.x(spot.y));
         this.spot.scale.setScalar(1 + Math.sin(time * 7) * 0.08);
       } else this.spot.visible = false;
       if (shape !== 'line') {

@@ -3,6 +3,8 @@
 // audio/music, one track each: title.mp3, level_between.mp3 for the shop,
 // sandbox.mp3 for building levels, and one
 // named after each terrain. A terrain without its own track borrows the meadow's.
+import { BLASTS } from './blasts.js';
+
 const TRACKS = Object.fromEntries(Object.entries(import.meta.glob('../../audio/music/*.mp3', { query: '?url', import: 'default', eager: true }))
   .map(([path, url]) => [path.split('/').pop().slice(0, -4), url]));
 
@@ -290,17 +292,16 @@ export class Sound {
     const big = (0.7 + size * 0.65) * crowd;
     const step = Math.min(count - 1, 19);
     const heavy = type === 'barrel' || type === 'keg';
-    this.tone('sine', 170 + step * 4, 34, 0.8 * big, 0.35 + size * 0.4);          // thump you feel
-    if (!this.clip(type === 'fire' || type === 'fireball' ? 'fireball' : heavy ? 'big' : 'small', 1.1 * big, 1.15 - size * 0.35)) {
+    const own = BLASTS[type];
+    this.tone('sine', 170 + step * 4, 34, 0.8 * big * (own?.thump ?? 1), 0.35 + size * 0.4);          // thump you feel
+    if (own) own.play(this, big);
+    else if (!this.clip(type === 'fireball' ? 'fireball' : heavy ? 'big' : 'small', 1.1 * big, 1.15 - size * 0.35)) {
       this.hiss('highpass', 1800, 900, 0.5 * big, 0.06);
       this.hiss('lowpass', 2600, 90, 0.95 * big, 0.65, { echo: true });
     }
     // The note that climbs as the chain grows.
     this.tone('triangle', note(step), note(step) * 0.995, 0.26 + step * 0.008, 0.42, { echo: true, tuned: true });
     this.tone('square', note(step) * 2, note(step) * 2, 0.045, 0.16, { tuned: true });
-    if (type === 'rocket') this.tone('sawtooth', 380, 1900, 0.16, 0.2);
-    if (type === 'firework') for (let i = 0; i < 9; i++) this.hiss('highpass', 5200, 2600, 0.22, 0.05, { delay: 0.12 + Math.random() * 0.7, echo: true });
-    if (type === 'cross') this.hiss('bandpass', 5200, 1500, 0.35, 0.28, { q: 3 });
   }
 
   hop() { this.tone('sine', 250 + Math.random() * 40, 460, 0.12, 0.08); }
@@ -420,6 +421,12 @@ export class Sound {
   fiddle() { [0, 2, 4, 5].forEach((s, i) => this.tone('sawtooth', note(s + 5), note(s + 5), 0.05, 0.12, { delay: i * 0.1, attack: 0.02 })); }
   belt() { this.hiss('bandpass', 320, 420, 0.16, 0.5, { attack: 0.08, q: 3 }); for (let i = 0; i < 4; i++) this.tone('square', 190, 150, 0.035, 0.04, { delay: i * 0.12 }); }
   dice() { [0, 0.07, 0.13, 0.17].forEach((d, i) => { this.tone('triangle', 1300 - i * 120, 700, 0.16 - i * 0.03, 0.04, { delay: d }); this.hiss('bandpass', 2600, 1400, 0.16 - i * 0.03, 0.03, { delay: d, q: 3 }); }); }
+  boing() { this.tone('sine', 170, 620, 0.3, 0.16); this.tone('triangle', 620, 260, 0.16, 0.22, { delay: 0.12 }); }
+  twang() { this.tone('sawtooth', 95, 340, 0.16, 0.12); this.tone('sine', 420, 130, 0.25, 0.3, { delay: 0.07 }); this.toss(); }
+  gong() { [98, 147, 233, 311, 466].forEach((f, i) => this.tone('sine', f, f * 0.985, 0.26 / (1 + i * 0.5), 2.2 - i * 0.3, { attack: 0.01 + i * 0.02, echo: true })); this.hiss('bandpass', 2600, 900, 0.12, 0.25, { q: 2 }); }
+  clank() { [620, 930].forEach((f, i) => this.tone('square', f, f * 0.8, 0.07, 0.09, { delay: i * 0.05 })); this.thud(); }
+  pipe() { this.tone('sine', 520, 190, 0.22, 0.18); this.tone('sine', 190, 560, 0.22, 0.18, { delay: 0.2 }); }
+  tada(n) { for (let i = 0; i <= n; i++) this.tone('square', 523 * 1.26 ** i, 523 * 1.26 ** i, 0.07, i === n ? 0.35 : 0.1, { delay: i * 0.09, echo: true }); }
   regrow() { this.tone('sine', 330, 640, 0.05, 0.12); }
 
   // A coin-like run up the scale; longer chains get more notes.

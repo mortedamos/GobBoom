@@ -12,6 +12,8 @@ import { Stage } from './view/stage.js';
 import { Effects } from './view/fx.js';
 import { sampleOf, Actors } from './view/actors.js';
 import { AimView } from './view/aim.js';
+import { GadgetViews, sampleGadget } from './view/gadgets.js';
+import { GADGETS } from './data/gadgets.js';
 import { GoblinView } from './view/goblin.js';
 import { Flair } from './view/flair.js';
 import { Confetti } from './view/confetti.js';
@@ -36,6 +38,8 @@ import { Hud } from './view/hud.js';
 import { lineFor, nickname } from './view/words.js';
 import { Picker } from './view/picker.js';
 import { Lobby, NO } from './view/lobby.js';
+import { fighters, racers } from './view/bots.js';
+import { unmask } from './data/bots.js';
 import { Mates } from './view/mates.js';
 import { MobView } from './view/mob.js';
 import { Bill } from './view/bill.js';
@@ -61,6 +65,7 @@ let world = new World(BACKDROP);
 const stage = new Stage($('#game'), world);
 const fx = new Effects(stage);
 const actors = new Actors(stage, fx, { fire: art.trap_fire, ice: art.trap_frost });
+const gadgets = new GadgetViews(stage, fx);
 const aim = new AimView(stage);
 const newGoblin = () => new GoblinView(stage, { gobb: art.goblin, ...Object.fromEntries(PLAYABLE.map((id) => [id, art[`goblin_${id}`]])) },
   Object.fromEntries(['gobb', ...PLAYABLE].map((id) => [id, art[`down_${id}`]])), art.laurel_wing, art.sheep);
@@ -143,6 +148,7 @@ let quiet = 0;           // seconds before the goblin may speak again
 let hiccup = 2;          // seconds to the next one
 let snore = 0;
 let runBest = 0;         // longest chain this run
+let bots = null;         // the ones played from this computer: { hear(m), update(dt) }
 let duel = null;         // Vs. Puzzle: the race this room is part of
 let resumed = 0;         // the round or puzzle a loaded game began at
 let solvedBest = 0;      // the same, without the puzzle being played
@@ -287,6 +293,7 @@ const sandbox = new Sandbox({
   play: (l) => { level = l; begin('sandbox'); }, song: () => sound.buildSong(),
   icons: (terrain) => (icons[terrain] ||= { ...hud.icons, ...modelIcons({
     keg, T: sampleOf('tree', terrain), C: sampleOf('crate', terrain), W: sampleOf('wall', terrain), ...Object.fromEntries([4, 6, 8, 20].map((n) => [n === 20 ? 2 : n, () => makeDie(n, n - 1)])),
+    ...Object.fromEntries(Object.keys(GADGETS).map((id) => [id, sampleGadget(id, terrain)])),
   }) }),
   faces: { ...Object.fromEntries(SKINS.map((id) => [id, art[id]])), ...Object.fromEntries(PLAYABLE.map((id) => [id, art[`goblin_${id}`]])), start: art.goblin },
 });
@@ -321,18 +328,19 @@ function begin(mode, from = null) {
 }
 const lost = ({ why }) => NO[why] || 'Lost the connection to the game.';
 // Everyone has pressed Start. Returns what to do with each message from the relay.
-function together({ start, seat, send }) {
+function together({ start, seat, send, bots: invited }) {
   const { seed, mode, friendly, terrain, players } = start;
-  if (terrain === 'puzzle') return race({ start, seat, send });
-  const crew = players.map((p) => ({ ...p, goblin: Object.hasOwn(GOBLINS, p.goblin) ? p.goblin : 'gobb' }));
+  if (terrain === 'puzzle') return race({ start, seat, send, invited });
+  const crew = players.map(unmask).map((p) => ({ ...p, goblin: Object.hasOwn(GOBLINS, p.goblin) ? p.goblin : 'gobb' }));
   const kind = { cooprush: 'rush', versus: 'versus' }[mode] || 'clear';
   const source = kind === 'rush' ? tour(terrain || null) : (random, last, now, through, round) => makeField(random, last, now || terrain || null, through, round);
   const w = new World(source, { mode: kind, random: seeded(seed), crew, local: seat, friendly });
   w.send = send;
   sound.start();
   enter(w);
+  const gang = bots = invited.length ? fighters(w, invited, players) : null;
   return (m) => {
-    if (m.t === 'act' || m.t === 'gone') w.hear(m);
+    if (m.t === 'act' || m.t === 'gone') { w.hear(m); gang?.hear(m); }
     else if (m.t === 'lobby') mates.away = new Set(m.players.filter((p) => !p.here).map((p) => p.seat));
     else if (m.t === 'away') hud.offline = true;
     // Anything sent just as the line went dead may never have arrived.
@@ -341,17 +349,19 @@ function together({ start, seat, send }) {
   };
 }
 // Vs. Puzzle: a world to yourself, and word of what the others are up to.
-function race({ start: { seed, players }, seat, send }) {
-  const crew = players.map((p) => ({ ...p, goblin: Object.hasOwn(GOBLINS, p.goblin) ? p.goblin : 'gobb' }));
+function race({ start: { seed, players }, seat, send, invited }) {
+  const crew = players.map(unmask).map((p) => ({ ...p, goblin: Object.hasOwn(GOBLINS, p.goblin) ? p.goblin : 'gobb' }));
   duel = new Duel({ seed, players: crew, seat, send, seeded });
   const w = new World(duel.source, { mode: 'puzzle' });
   sound.start();
   const mine = duel;
   enter(w, mine);
+  const gang = bots = invited.length ? racers(mine, invited, { seed, players }, seeded) : null;
   return (m) => {
     if (duel !== mine) return;
     if (m.t === 'lost') { if (!mine.over) { menu(); lobby.open(lost(m)); } return; }
     if (m.t !== 'act' && m.t !== 'gone') return;
+    gang?.hear(m);
     const news = mine.hear(m);
     if (news?.set) { hud.announce(`${news.set.name} is sending you more!`); sound.warn?.(); }
     if (news?.heard) { sound.distant(news.blasts, news.broke); stage.shake(0.05); hud.jolt(news.heard); }
@@ -366,6 +376,7 @@ function race({ start: { seed, players }, seat, send }) {
 }
 function enter(next, racing = null) {
   duel = racing;
+  bots = null;
   world = next;
   const { mode } = world;
   mates.set(world);
@@ -377,7 +388,7 @@ function enter(next, racing = null) {
   quiet = 0;
   dress();
   sound.setSong(world.terrain);
-  actors.clear();
+  actors.clear(); gadgets.clear();
   foes.clear();
   goblin.sootT = 9;
   later = [];
@@ -395,7 +406,7 @@ function enter(next, racing = null) {
 // The same puzzle again, from the start.
 function retry() {
   if (!world.retry()) return;
-  actors.clear();
+  actors.clear(); gadgets.clear();
   goblin.sootT = 9;
   later = [];
   runBest = solvedBest;
@@ -931,7 +942,9 @@ const react = {
     haptics.buzz(20);
     hud.floater(`+1 ${EXPLOSIVES[find.type].name}`, stage.x(find.x), 1.3, stage.x(find.y), 0x8dee4f, 1.1);
   },
-  chainEnd({ count, pot, total }) {
+  chainEnd({ count, pot, total, tricks }) {
+    // Worth shouting about.
+    if (tricks > 1) wait(0.5, () => { hud.announce(['Trick shot!', 'Splendid contraption!', 'Goblin genius!'][Math.min(2, tricks - 2)]); sound.tada(tricks); });
     runBest = Math.max(runBest, count);
     if (count >= 6) slow = 0.55;
     if (count >= 4 && !world.over && playing) { goblin.laugh(); say('chain'); }
@@ -1034,6 +1047,47 @@ const react = {
     haptics.buzz(40, 30, 40, 30, 90);
     sound.victory();
   },
+  // ---- gadgets ----
+  trick({ kind, x, y, tricks }) { hud.floater(GADGETS[kind].shout, stage.x(x), 1.9, stage.x(y), 0xffe14d, 1 + tricks * 0.12); },
+  tipped({ gadget, sent }) { gadgets.kick(gadget); if (sent) { sound.boing(); haptics.buzz(20); } else sound.creak(); },
+  launched() { goblin.onFling(); sound.fling(); haptics.buzz(30, 30, 30); hud.floater('Wheee!', goblin.pos.x, 1.6, goblin.pos.z, 0xffe07a, 1.1); },
+  foeFlung({ enemy }) { sound.fling(); foes.wobble(enemy.id); },
+  catapulted({ gadget }) { gadgets.kick(gadget); sound.twang(); fx.dust(stage.x(gadget.x), stage.x(gadget.y), 6); },
+  caught({ gadget, bomb }) {
+    wait(bomb.timer - bomb.rolls, () => {
+      if (!gadget) return;
+      gadgets.kick(gadget);
+      if (gadget.type === 'bumper') sound.boing(); else if (gadget.type === 'pipe') sound.pipe();
+    });
+  },
+  loaded({ gadget }) { sound.clank(); sound.fuse(); haptics.buzz(20); hud.floater('Loaded!', stage.x(gadget.x), 1.5, stage.x(gadget.y), 0xffe07a, 1); },
+  cannonFired({ gadget, bomb }) {
+    const way = [Math.sign(bomb.x - gadget.x), Math.sign(bomb.y - gadget.y)];
+    gadgets.kick(gadget);
+    sound.cannon();
+    haptics.buzz(70);
+    stage.shake(0.45);
+    const [x, z] = [stage.x(gadget.x) + way[0] * 0.6, stage.x(gadget.y) + way[1] * 0.6];
+    fx.flash(x, 0.5, z, 1.6);
+    for (let i = 0; i < 5; i++) fx.puff(x, 0.5, z, way[0] * (1 + i * 0.4), 0.4, way[1] * (1 + i * 0.4), 0.4, 0.6, 0xe4e0ea);
+  },
+  gonged({ gadget }) { gadgets.kick(gadget); sound.gong(); fx.ring(stage.x(gadget.x), stage.x(gadget.y), 2, 0xffd874, 0.7); hud.floater('BONNNG!', stage.x(gadget.x), 1.9, stage.x(gadget.y), 0xffd23e, 1.3); stage.shake(0.2); },
+  rang({ gadget }) { gadgets.kick(gadget); sound.gong(); },
+  turned({ gadget }) { gadgets.kick(gadget); wait(0.1, () => sound.creak()); },
+  toppled({ gadget, way }) { gadgets.topple(gadget, way); sound.creak(); sound.rumble(); },
+  crushed({ gadget, tiles }) {
+    sound.smash(); sound.stomp(); stage.shake(0.5); haptics.buzz(60);
+    for (const t of [gadget, ...tiles]) { fx.shatter(stage.x(t.x), stage.x(t.y), [0xb3afc4, 0x8f89aa, 0xd0cbdc], 9, 0); fx.dust(stage.x(t.x), stage.x(t.y), 8, 0xcfcad6); stage.mow(t.x, t.y); }
+  },
+  shoved() { sound.rumble(); },
+  rolled({ gadget }) { fx.dust(stage.x(gadget.x), stage.x(gadget.y), 3, 0xcfcad6); stage.mow(gadget.x, gadget.y); },
+  bonk({ gadget }) { sound.thud(); stage.shake(0.2); fx.shatter(stage.x(gadget.x), stage.x(gadget.y), [0x9a96a6, 0x7f7b8c], 5, 0); },
+  spurted({ gadget, tiles }) {
+    gadgets.kick(gadget);
+    sound.pipe(); sound.fireball(); stage.shake(0.3);
+    if (tiles.length) fx.explosion({ tiles: tiles.map((t) => ({ ...t, dist: t.dist })), tint: 0x6fd07f, x: stage.x(tiles[0].x), z: stage.x(tiles[0].y), reach: 0.6, count: 1 });
+  },
+  fizz() { sound.fuse(); },
   regrow({ x, y }) { sound.regrow(); fx.dust(stage.x(x), stage.x(y), 4); },
 };
 
@@ -1042,7 +1096,7 @@ const react = {
 const dirge = () => { if (world.knack.ballad) sound.ballad(); else sound.kaput(); };
 const carried = () => mates.list.find((m) => m.goblin === goblin)?.flair || flair;
 // What happens to one goblin, or is done by it. Everything else happens to everyone.
-const PERSONAL = new Set(['hop', 'phew', 'bump', 'landed', 'throw', 'noThrow', 'fling', 'hurt', 'patter', 'drink', 'woreOff', 'heal', 'unwoolled', 'goblinDazed',
+const PERSONAL = new Set(['hop', 'phew', 'bump', 'landed', 'launched', 'throw', 'noThrow', 'fling', 'hurt', 'patter', 'drink', 'woreOff', 'heal', 'unwoolled', 'goblinDazed',
   'shrug', 'stuck', 'pilfer', 'hex', 'power', 'whisk', 'spellReady', 'polymorphed', 'ballad', 'plunder', 'tracked', 'fetched', 'trapSprung', 'chainEnd', 'found', 'downed', 'revived', 'left', 'bought', 'ready', 'late']);
 function happen(e) {
   bill.witness(e);
@@ -1132,6 +1186,7 @@ function step(real, seen = true) {
   if (playing && world.coop) for (lag += dt * world.haste; lag >= TICK; lag -= TICK) world.update(TICK);
   else if (playing) world.update(dt);
   if (playing) tickClock(real);
+  if (playing && !hud.offline) bots?.update(real);
   if (playing && duel) { duel.update(real, world); hud.updateDuel(); }
   stage.follow = world.phase === 'leaving';
   if (playing && world.goblin !== greeted.goblin) {
@@ -1161,6 +1216,7 @@ function step(real, seen = true) {
     hud.floater('z', goblin.pos.x + 0.3, 1, goblin.pos.z, 0xcfe0ff, 0.9);
   }
   actors.sync(world, dt, time);
+  gadgets.sync(world, dt, time);
   foes.sync(world, dt, time);
   trow.sync(world, dt, time);
   mob.sync(world, dt, time);

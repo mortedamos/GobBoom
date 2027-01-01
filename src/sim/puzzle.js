@@ -3,6 +3,7 @@
 // real rules, before the player sees it. Then come a few spares, for mistakes.
 import { doorstep, HULLS, opening } from '../data/fields.js';
 import { EXPLOSIVES, PUZZLE, TERRAINS, THROW_RANGE } from '../data/tuning.js';
+import { BOMBS, CHAINED, contraption } from './contraptions.js';
 import { DIRS, World } from './world.js';
 
 const key = (x, y) => `${x},${y}`;
@@ -20,7 +21,7 @@ export function cover(type, x, y, dir) {
 // ---- laying one out ----
 class Draft {
   constructor(w, h, random) {
-    Object.assign(this, { w, h, random, cells: new Map(), keep: new Set(), groups: [] });
+    Object.assign(this, { w, h, random, cells: new Map(), keep: new Set(), groups: [], gadgets: [], taken: new Set() });
   }
   in(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h; }
   free(x, y) { return this.in(x, y) && !this.cells.has(key(x, y)) && !this.keep.has(key(x, y)); }
@@ -29,6 +30,13 @@ class Draft {
   between(a, b) { return a + Math.floor(this.random() * (b - a + 1)); }
   put(tiles, letters) { for (const [x, y] of tiles) this.cells.set(key(x, y), this.pick(letters)); }
   hold(tiles) { for (const [x, y] of tiles) if (this.in(x, y) && !this.cells.has(key(x, y))) this.keep.add(key(x, y)); }
+
+  // A gadget, or several in a chain, and what it is there to blow up.
+  rig(type, more, kegs) {
+    const steps = contraption(this, type, more, kegs);
+    if (steps) this.groups.push({ steps, links: [] });
+    return !!steps;
+  }
 
   // One bomb and the obstacles that suit it. Returns whether it fitted.
   root(type) {
@@ -76,10 +84,11 @@ class Draft {
   // A barrel, or a keg that is there already, where something else will set it
   // off, amid walls and trees that only it can bring down.
   link(type) {
-    if (!this.groups.length) return false;
-    const group = this.pick(this.groups);
+    const groups = this.groups.filter((g) => g.links.length);
+    if (!groups.length) return false;
+    const group = this.pick(groups);
     const from = this.pick(group.links);
-    const spots = cover(from.type, from.x, from.y, from.dir).filter(([a, b]) => this.in(a, b) && !this.cells.has(key(a, b))
+    const spots = cover(from.type, from.x, from.y, from.dir).filter(([a, b]) => this.in(a, b) && !this.cells.has(key(a, b)) && !this.taken.has(key(a, b))
       && !group.links.some((l) => l.x === a && l.y === b) && !(from.type === 'rocket' && a === from.x && b === from.y));
     if (!spots.length) return false;
     const [x, y] = this.pick(spots);
@@ -126,23 +135,66 @@ export function walks(w, from = w.goblin, most = Infinity, shut = null) {
 }
 
 // Everywhere that might blow up if this goes off: to be on the safe side, as if
-// nothing stood in the way.
+// nothing stood in the way. Gadgets and powder carry it further.
 function danger(w, { type, x, y, dir }) {
   const hit = new Set();
   const lit = new Set();
   const queue = [{ type, x, y, dir }];
-  for (const b of queue) for (const [a, c] of cover(b.type, b.x, b.y, b.dir)) {
+  const light = (a, c) => { for (const o of w.bombs) if (o.x === a && o.y === c && !lit.has(o)) { lit.add(o); queue.push(o); } };
+  const burnt = new Set();
+  for (const b of queue) for (const [a, c] of [...cover(b.type, b.x, b.y, b.dir), ...w.gadgets.cover(b.type, b.x, b.y, b.dir).map((t) => [t.x, t.y])]) {
     hit.add(key(a, c));
-    for (const o of w.bombs) if (o.x === a && o.y === c && !lit.has(o)) { lit.add(o); queue.push(o); }
+    light(a, c);
+    const trail = [[a, c]];
+    for (const [i, j] of trail) {
+      if (!w.gadgets.powder.has(key(i, j)) || burnt.has(key(i, j))) continue;
+      burnt.add(key(i, j));
+      for (const [p, q] of w.gadgets.beside(i, j)) { light(p, q); trail.push([p, q]); }
+    }
   }
   return hit;
 }
 
-// Walks up, throws, and gets clear. False if there is no safe way to do it.
-function carryOut(w, step, moves) {
-  const { type, x, y, dir } = step;
-  const { fuse, range = THROW_RANGE, solid } = EXPLOSIVES[type];
-  const risky = fuse === null ? new Set() : danger(w, step);
+// Whether this can be thrown from s and ends up where it is meant to.
+function throwable(w, { type, x, y }, s, end = { x, y }) {
+  const { range = THROW_RANGE } = EXPLOSIVES[type];
+  if ((s.x === x && s.y === y) || Math.hypot(s.x - x, s.y - y) > range || !w.clearThrow(x, y, s)) return false;
+  if (!w.canLand(type, x, y) && !w.gadgets.catches(type, x, y, s)) return false;
+  const to = end && w.gadgets.fate(type, x, y, s);
+  return !end || (to.x === end.x && to.y === end.y && !to.sinks);
+}
+
+// Two throws in turns that follow each other: one on to a seesaw and one to launch it, or
+// one to ring a gong and one while it hums.
+function double(w, { type, x, y, end: [ex, ey], from, then }) {
+  const first = danger(w, { type, x: ex, y: ey, dir: null });
+  const second = danger(w, then);
+  const steps = (p) => [null, ...DIRS].map((d) => ({ d, x: p.x + (d?.[0] || 0), y: p.y + (d?.[1] || 0) })).filter((q) => !q.d || w.canEnter(q.x, q.y));
+  let best = null;
+  for (const [at, path] of walks(w)) {
+    if (best && path.length >= best.path.length) continue;
+    const [sx, sy] = at.split(',').map(Number);
+    const s = { x: sx, y: sy };
+    if (from && (from[0] !== sx || from[1] !== sy)) continue;
+    if (!throwable(w, { type, x, y }, s, from ? s : undefined)) continue;
+    const ways = function* () {
+      for (const p of steps(s)) if (throwable(w, then, p, null)) for (const q of steps(p)) if (!first.has(key(q.x, q.y))) for (const r of steps(q)) if (!second.has(key(r.x, r.y)) && !first.has(key(r.x, r.y))) yield { path, mid: p.d, away: [q.d, r.d] };
+    };
+    best = ways().next().value || best;
+  }
+  return best;
+}
+
+// The shortest way to throw this from somewhere and get clear: directions there and away.
+// Null if there is no safe way to do it.
+export function approach(w, step) {
+  if (step.then) return double(w, step);
+  const { type, x, y, dir, end } = step;
+  const { solid } = EXPLOSIVES[type];
+  const goal = end ? { x: end[0], y: end[1] } : { x, y };
+  // Out of a cannon it goes off the same turn.
+  const fuse = EXPLOSIVES[type].fuse && w.gadgets.solidAt(x, y)?.type === 'cannon' ? 1 : EXPLOSIVES[type].fuse;
+  const risky = fuse === null ? new Set() : danger(w, { type, dir, ...goal });
   let best = null;
   for (const [at, path] of walks(w)) {
     if (best && path.length >= best.path.length) continue;
@@ -153,21 +205,34 @@ function carryOut(w, step, moves) {
       for (const [to, away] of walks(w, { x, y }, fuse)) if (!risky.has(to)) { best = { path, away }; break; }
       continue;
     }
-    if ((sx === x && sy === y) || Math.hypot(sx - x, sy - y) > range || !w.canLand(type, x, y) || !w.clearThrow(x, y, { x: sx, y: sy })) continue;
+    if (!throwable(w, step, { x: sx, y: sy }, goal)) continue;
     for (const [to, away] of walks(w, { x: sx, y: sy }, fuse || 0, solid ? key(x, y) : null)) {
       if (!risky.has(to)) { best = { path, away }; break; }
     }
   }
+  return best;
+}
+
+// All of it in order: { move } (null to stay put) or { type, x, y } to throw.
+export function script({ type, x, y, dir, then }, { path, mid, away }) {
+  const moves = (list) => list.map((move) => ({ move }));
+  return [...moves(path), { type, x: dir ? x + dir[0] : x, y: dir ? y + dir[1] : y }, ...(then ? [{ move: mid }, { type: then.type, x: then.x, y: then.y }] : []), ...moves(away)];
+}
+
+// Does it. False if that can't be done.
+function carryOut(w, step, moves) {
+  const best = approach(w, step);
   if (!best) return false;
   const go = (d) => { moves.push({ move: d }); w.press(d); return idle(w); };
-  for (const d of best.path) if (!go(d)) return false;
-  if (!w.throws && !go(null)) return false;           // one throw a turn
-  const [tx, ty] = dir ? [x + dir[0], y + dir[1]] : [x, y];
-  if (!w.throwNow(type, tx, ty)) return false;
-  moves.push({ type, x: tx, y: ty });
-  if (!idle(w)) return false;
-  for (const d of best.away) if (w.phase === 'play' && !go(d)) return false;
-  while (w.phase === 'play' && (w.fires.length || w.bombs.some((b) => b.fuse !== null))) if (!go(null)) return false;
+  for (const act of script(step, best)) {
+    if (w.phase !== 'play') break;
+    if (!act.type) { if (!go(act.move)) return false; continue; }
+    if (!w.throws && !go(null)) return false;           // one throw a turn
+    if (!w.throwNow(act.type, act.x, act.y)) return false;
+    moves.push(act);
+    if (!idle(w)) return false;
+  }
+  while (w.phase === 'play' && (w.fires.length || w.gadgets.busy || w.bombs.some((b) => b.fuse !== null))) if (!go(null)) return false;
   return true;
 }
 
@@ -190,6 +255,8 @@ export function solve(field, groups) {
 }
 
 // ---- the next puzzle ----
+// Those that can be the start of a chain.
+const VAULTS = PUZZLE.gadgets.filter((g) => !['powder', 'gong'].includes(g.id));
 // level counts from 1. last, wanted and through are as for makeField.
 export function makePuzzle(random = Math.random, level = 1, last = null, wanted = null, through = null) {
   const pick = (list) => list[Math.floor(random() * list.length)];
@@ -198,7 +265,15 @@ export function makePuzzle(random = Math.random, level = 1, last = null, wanted 
   const terrain = wanted || (stay ? last.terrain : pick(TERRAINS.filter((t) => t !== last?.terrain)));
   const known = PUZZLE.kinds.filter((k) => level >= k.from);
   for (let tries = 0; ; tries++) {
-    const count = Math.max(2, PUZZLE.bombs(level) - Math.floor(tries / 80));
+    // The newest gadget by itself; later on more of them, and chained. If that won't fit, fewer.
+    const fresh = PUZZLE.gadgets.find((g) => g.from === level)?.id || null;
+    const plot = fresh ? [0] : PUZZLE.plot(level, random).map((n) => Math.max(0, n - Math.floor(tries / 150)));
+    const rigs = plot.map((n) => {
+      const type = fresh || pick(n ? VAULTS : PUZZLE.gadgets).id;
+      return { type, more: Array.from({ length: n }, () => pick(CHAINED)), kegs: level < 32 ? 2 : 3 };
+    });
+    const gobs = rigs.reduce((n, r) => n + (BOMBS[r.type] || 1), 0);
+    const count = Math.max(2, gobs + 1, PUZZLE.bombs(level) - Math.floor(tries / 80));
     const side = (terrain === 'ship' && through) || (random() < 0.5 ? 'left' : 'right');
     const grow = PUZZLE.grow(level);
     let [w, h] = [0, 0];
@@ -213,22 +288,24 @@ export function makePuzzle(random = Math.random, level = 1, last = null, wanted 
     draft.hold([start, ...AROUND.map(([i, j]) => [start[0] + i, start[1] + j]), doorstep(gate, 0)]);
     // The newest kind is always in it, then a mixture; barrels need something to light them.
     const kinds = [known.find((k) => k.from === level)?.id || pick(known).id];
-    while (kinds.length < count) kinds.push(pick(known).id);
-    if (known.length > 1 && new Set(kinds).size < 2) continue;
+    while (kinds.length < count - gobs) kinds.push(pick(known).id);
+    if (known.length > 1 && new Set(gobs ? [...kinds, 'gob'] : kinds).size < 2) continue;
     const roots = kinds.filter((k) => k !== 'barrel');
     const barrels = kinds.length - roots.length;
     if (!roots.length || barrels > roots.length + 1) continue;
     const kegs = level >= PUZZLE.kegs ? Math.floor(random() * 3) : 0;
     const fit = (make) => { for (let n = 0; n < 40; n++) if (make()) return true; return false; };
+    if (!rigs.every((r) => { for (let n = 0; n < 150; n++) if (draft.rig(r.type, r.more, r.kegs)) return true; return false; })) continue;
     if (!roots.every((t) => fit(() => draft.root(t)))) continue;
     if (!Array.from({ length: barrels }).every(() => fit(() => draft.link('barrel')))) continue;
     for (let n = 0; n < kegs; n++) fit(() => draft.link('keg'));
 
     for (const [at, c] of draft.cells) { const [x, y] = at.split(',').map(Number); bare[y][x] = c; }
     bare[start[1]][start[0]] = 'G';
+    for (let n = 0; n < gobs; n++) kinds.push('gob');
     const supply = {};
     for (const k of kinds) supply[k] = (supply[k] || 0) + 1;
-    const field = { terrain, rows: bare.map((r) => r.join('')), gate, entry, supply };
+    const field = { terrain, rows: bare.map((r) => r.join('')), gate, entry, supply, gadgets: draft.gadgets, fresh };
     const solution = solve(field, draft.groups);
     if (!solution) continue;
     // Gob Bombs, which are always some use, in turn with whatever else the puzzle calls for.
@@ -241,6 +318,6 @@ export function makePuzzle(random = Math.random, level = 1, last = null, wanted 
       const [x, y] = at.split(',').map(Number);
       drops.push({ x, y, type: pick(kinds) });
     }
-    return { ...field, solution, spare, drops };
+    return { ...field, solution, plan: draft.groups, spare, drops };
   }
 }

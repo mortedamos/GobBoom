@@ -442,7 +442,7 @@ export class Enemies {
     for (const e of [...this.list]) {
       e.t += dt;
       if (e.state === 'charge') this.charge(e);
-      else if (e.state === 'move' && e.t >= (e.flit ? T.FLING_TIME : T.STEP_TIME)) { e.flit = false; this.set(e, 'wait'); }
+      else if (e.state === 'move' && e.t >= (e.flit ? T.FLING_TIME : T.STEP_TIME)) { e.flit = false; const dizzy = e.reeling; e.reeling = false; this.set(e, dizzy ? 'stunned' : 'wait', dizzy ? T.STAGGER : 1); }
       else if (e.state === 'cast' && e.t >= T.FALL_TIME) { if (e.type === 'wizard') this.burn(e); else if (AFTER[e.type]) this[AFTER[e.type]](e); else this.land(e); }
     }
   }

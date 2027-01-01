@@ -126,6 +126,10 @@ export const ICE_TURNS = 4;          // turns a hole in the ice stays open
 export const PUZZLE = {
   // Which bombs a puzzle can use, from which puzzle on.
   kinds: [{ id: 'gob', from: 1 }, { id: 'cross', from: 3 }, { id: 'rocket', from: 6 }, { id: 'barrel', from: 10 }, { id: 'fire', from: 15 }],
+  // Gadgets: one new one at a time, in the puzzles that bring in no new bomb. After that each
+  // puzzle has as many as plot() says, each with so many others chained on to it.
+  gadgets: [{ id: 'boulder', from: 2 }, { id: 'pillar', from: 4 }, { id: 'cannon', from: 5 }, { id: 'pipe', from: 7 }, { id: 'bumper', from: 8 }, { id: 'catapult', from: 9 }, { id: 'powder', from: 11 }, { id: 'seesaw', from: 12 }, { id: 'gong', from: 14 }],
+  plot: (level, random) => (level < 16 ? [] : level < 24 ? (random() < 0.75 ? [0] : []) : level < 32 ? (random() < 0.5 ? [1] : [0, 0]) : level < 44 ? (random() < 0.5 ? [1, 0] : [2]) : (random() < 0.5 ? [1, 1] : [2, 0])),
   kegs: 13,                                                      // powder kegs lying about, from this one on
   bombs: (level) => (level < 3 ? 2 : Math.min(8, 3 + Math.floor((level - 3) / 8))),
   grow: (level) => Math.min(3, Math.floor(level / 10)),      // how much bigger the field gets

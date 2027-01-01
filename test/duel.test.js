@@ -47,7 +47,7 @@ test('every few things destroyed send a rival a set, which arrives with the bomb
   assert.equal(bombs(), had + 1);
   assert.equal(of(b.w.drain(), 'delivery').length, 1);
   b.duel.update(1, b.w); deliver();
-  assert.equal(a.duel.rivals[0].left, b.w.obstacles.size, 'and word of it gets back');
+  assert.equal(a.duel.rivals[0].left, b.w.toDestroy, 'and word of it gets back');
 });
 
 test('one bomb is enough for each set, and nothing is ever walled off', () => {

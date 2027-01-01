@@ -4,7 +4,7 @@ You are a goblin with too many explosives. See [DESIGN.md](DESIGN.md) for the fu
 
 Alone, the game is turn-based: throw a bomb if you like, then move one tile. Then bombs and enemies take their turn. Online, a new turn comes every half second for everyone.
 
-**Now playable:** build steps 1 to 3. Play Clear 'Em Out across ten terrains, face the other goblins and six monsters in Boss Rush, or clear arenas with a handful of bombs in Puzzle mode, or build and share levels in the Sandbox. There's a shop between rounds, seven explosives, seven drinks and high scores for each mode.
+**Now playable:** build steps 1 to 3. Play Clear 'Em Out across ten terrains, face the other goblins and six monsters in Boss Rush, or clear arenas with a handful of bombs in Puzzle mode, or build and share levels in the Sandbox. Arenas hold gadgets for trick shots: seesaws, bumpers, catapults, cannons, pillars, boulders, powder trails, pipes and gongs. There's a shop between rounds, seven explosives, seven drinks and high scores for each mode.
 
 ## Play
 
@@ -21,6 +21,7 @@ Every push to `main` is tested, built and published to https://mortedamos.github
 | Space | Stay put, ending your turn |
 | Mouse, left click | Aim, throw (before you move) |
 | Throw at another bomb or a keg | Knock it two tiles on, or one if that is all there is room for |
+| Throw at a gadget | Bounce, fire, fling or pipe your bomb: the dots show where it will go |
 | Tap an explosive, then a marked tile | Throw on a touch screen (before you move) |
 | On-screen arrows, Stay | Move or stay put on a touch screen |
 | Drag, with no explosive picked | Look around the field on a touch screen |
@@ -46,6 +47,9 @@ It listens on `ws://127.0.0.1:5185`, for this computer only. Players who give th
 - `src/view/lobby.js` and `src/net/relay.js`: the lobby, and the game's end of the connection. A published build shows Multiplayer only if it was built with `VITE_RELAY` set to the relay's `wss://` address
 - `src/sim/player.js`: what belongs to each player. `World` hands `hearts`, `goblin` and so on to whichever player is `me`; anything done on someone's behalf goes through `world.as(player, ...)`
 - `src/view/mates.js`: the other players' goblins and names
+- `src/data/bots.js`, `src/sim/bot.js` and `src/view/bots.js`: computer players. They are played on the host's computer, each over a connection of its own, so to the relay they are ordinary players; the skill is part of the goblin's id (`botId`)
+- `src/net/table.js`: stands in for the relay when there are only bots to play with
+- `node test/bots.mjs versus easy,hard 10`: bots against each other, much faster than life. Also `coop`, `cooprush` and `puzzle`
 - `test/relay.test.js` and `test/coop.test.js`: include copies of the game that must stay identical
 
 Every copy must work everything out alike, so the rules may not use `Math.random`, the time, or `world.local` (who is at this computer).

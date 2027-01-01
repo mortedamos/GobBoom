@@ -111,6 +111,7 @@ export class Actors {
     for (const o of world.obstacles.values()) {
       if (seen.has(o.id)) continue;          // a hut is listed under each of its tiles
       seen.add(o.id);
+      if (o.gadget) continue;                // drawn in gadgets.js
       let v = this.views.get(o.id);
       if (o.type === 'hut') {
         if (!v) {
@@ -249,7 +250,9 @@ export class Actors {
       seen.add(b.id);
       const v = this.views.get(b.id) || this.add(b.id, b.dir ? aimed(makeExplosive[b.type], b.dir) : makeExplosive[b.type], 'bomb');
       const def = EXPLOSIVES[b.type];
-      if (b.state === 'flying' && b.rolls) {
+      v.root.visible = true;
+      if (b.state === 'flying' && b.path && b.timer <= b.rolls) { this.follow(v, b, dt); continue; }
+      if (b.state === 'flying' && b.rolls && !b.path) {
         // Kicked or knocked on: bounces along upright, once for every tile, lower each time.
         const k = 1 - Math.min(1, Math.max(0, b.timer) / b.rolls);         // 0 until it is hit
         if (b.belt) {                                                      // carried along, upright
@@ -273,13 +276,16 @@ export class Actors {
         continue;
       }
       if (b.state === 'flying') {
-        const k = 1 - Math.max(0, b.timer) / FLIGHT_TIME;
+        // Thrown, flung (b.lob) or fired (b.flat). via: a gadget it will go on from.
+        const [tx, ty] = b.via || [b.x, b.y];
+        const k = 1 - Math.max(0, b.lob ? b.timer / b.lob : (b.timer - (b.via ? b.rolls : 0)) / FLIGHT_TIME);
         v.root.position.set(
-          X(b.fromX + (b.x - b.fromX) * k),
-          (1 - k) * 1.1 + Math.sin(k * Math.PI) * 1.5,
-          X(b.fromY + (b.y - b.fromY) * k),
+          X(b.fromX + (tx - b.fromX) * k),
+          b.flat ? 0.28 : b.lob ? Math.sin(k * Math.PI) * 2.6 : (1 - k) * 1.1 + Math.sin(k * Math.PI) * 1.5,
+          X(b.fromY + (ty - b.fromY) * k),
         );
         v.root.rotation.set(k * 6.28, YAW, 0);
+        if (b.flat) this.fx.puff(v.root.position.x, 0.5, v.root.position.z, 0, 0.3, 0, 0.3, 0.35, 0xd8d4e0);
         v.age = 1;
         continue;
       }
@@ -307,6 +313,21 @@ export class Actors {
       this.views.delete(id);
     }
     this.flying = this.flying.filter((f) => this.fly(f, dt));
+  }
+
+  // Bouncing along past gadgets, a tile at a time. Out of sight inside a pipe.
+  follow(v, b, dt) {
+    const n = b.path.length - 1;
+    const along = (1 - Math.max(0, b.timer) / b.rolls) * n;
+    const i = Math.min(n - 1, Math.floor(along));
+    const k = along - i;
+    const [[x0, y0], [x1, y1, how]] = [b.path[i], b.path[i + 1]];
+    v.root.visible = how !== 'pipe';
+    v.root.position.set(this.stage.x(x0 + (x1 - x0) * k), Math.sin(k * Math.PI) * 0.4, this.stage.x(y0 + (y1 - y0) * k));
+    v.root.rotation.set(0, YAW, 0);
+    v.root.scale.setScalar(1);
+    v.age = 1;
+    if (i !== v.leg) { this.fx.dust(v.root.position.x, v.root.position.z, 3); v.leg = i; }
   }
 
   // Pop in when new, wobble when hit.
