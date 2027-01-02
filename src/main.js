@@ -56,7 +56,7 @@ import { makeCoins, makeDrink, makeExplosive, modelIcons } from './view/models.j
 const $ = (s) => document.querySelector(s);
 const loader = new THREE.ImageLoader();
 const art = Object.fromEntries(await Promise.all(
-  ['goblin', ...PLAYABLE.map((id) => `goblin_${id}`), 'laurel_wing', ...['gobb', ...PLAYABLE].map((id) => `down_${id}`), 'trow', 'trap_fire', 'trap_frost', 'deer', 'stag', 'rabbit', ...SKINS]
+  ['goblin', ...PLAYABLE.map((id) => `goblin_${id}`), 'laurel_wing', ...['gobb', ...PLAYABLE].flatMap((id) => [`down_${id}`, `poses_${id}`]), 'trow', 'trap_fire', 'trap_frost', 'deer', 'stag', 'rabbit', ...SKINS]
     .map(async (n) => [n, await loader.loadAsync(`${import.meta.env.BASE_URL}art/${n}.png`)]),
 ));
 
@@ -70,7 +70,8 @@ const gadgets = new GadgetViews(stage, fx);
 const signs = new TurnSigns(stage);
 const aim = new AimView(stage);
 const newGoblin = () => new GoblinView(stage, { gobb: art.goblin, ...Object.fromEntries(PLAYABLE.map((id) => [id, art[`goblin_${id}`]])) },
-  Object.fromEntries(['gobb', ...PLAYABLE].map((id) => [id, art[`down_${id}`]])), art.laurel_wing, art.sheep);
+  Object.fromEntries(['gobb', ...PLAYABLE].map((id) => [id, art[`down_${id}`]])), art.laurel_wing, art.sheep,
+  Object.fromEntries(['gobb', ...PLAYABLE].map((id) => [id, art[`poses_${id}`]])));
 const mourn = (x, y, z, size) => { fx.skulls.burst(x, y, z, size); sound.poof(); };
 const mine = newGoblin();
 mine.onDead = mourn;
@@ -800,6 +801,7 @@ const react = {
   bottle() { sound.clink(); },
   offer() { sound.clink(); haptics.buzz(25); },
   drink({ bottle, lost, party }) {
+    goblin.drink();
     const { name, tint } = DRINKS[bottle.type];
     sound.gulp();
     hud.floater(name, goblin.pos.x, 1.3, goblin.pos.z, tint, 1);

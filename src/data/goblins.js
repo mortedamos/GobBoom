@@ -55,6 +55,8 @@ export const GOBLINS = {
     hands: [[0.3, 0.68], [0.22, 0.56], [0.81, 0.53]], cheer: 3,
     // She mostly hovers. Where her wings join her back in each picture, as fractions. The last is in tears.
     wings: [[0.52, 0.5], [0.5, 0.5], [0.46, 0.5], [0.52, 0.48], [0.4, 0.58]],
+    // And asleep (they are in the picture), laughing, blown up and drinking.
+    posed: [null, [0.5, 0.55], [0.46, 0.56], [0.52, 0.52]],
     knack: { glitter: 0.25, dazzle: 1 },
   },
   pilcrow: {
