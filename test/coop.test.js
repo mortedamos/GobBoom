@@ -404,7 +404,7 @@ export function party(seed, { mode = 'clear', turns = 60, ticks = 60_000, tamper
       if (w.trapAt(push.x, push.y)) nudges.sprung++;
       nudge.call(w, thrown, push);
     };
-    w.play = (act) => { c.states.push(`${act.kind} ${stateOf(w)}`); kinds.add(act.kind); play.call(w, act); };
+    w.play = (act) => { c.states.push(`${act.kind} ${stateOf(w)}`); kinds.add(act.type === 'turn' ? 'turn' : act.kind); play.call(w, act); };
     w.part = (p) => { c.states.push(`gone ${stateOf(w)}`); kinds.add('gone'); part.call(w, p); };
     return c;
   });
@@ -417,6 +417,7 @@ export function party(seed, { mode = 'clear', turns = 60, ticks = 60_000, tamper
     if (w.phase === 'shop') { if (random() < 0.7 && w.offers.length) w.buy(w.offers[pick(w.offers.length)].id); else w.nextRound(); return; }
     if (w.planning && random() < (w.myTurn ? 0.08 : 0.4)) { w.callTime(); return; }
     if (!w.myTurn) { if (random() < 0.2) w.press(DIRS[pick(4)]); return; }
+    if (w.turnables.length && random() < 0.15) { const g = w.turnables[pick(w.turnables.length)]; w.requestTurn(g.x, g.y); return; }
     if (random() < 0.6) {
       w.select(w.kit[pick(w.kit.length)]);
       let spots = w.landings(w.selected);
@@ -452,7 +453,7 @@ test('every copy stays the same, whoever is playing at it and however late thing
     assert.ok(p.copies[0].w.step > 30 || p.copies[0].w.over, `seed ${seed} got stuck at turn ${p.copies[0].w.step}: ${p.copies[0].w.phase}`);
     for (const k of p.kinds) kinds.add(k);
   }
-  for (const k of ['move', 'throw', 'beat', 'gone']) assert.ok(kinds.has(k), k);
+  for (const k of ['move', 'throw', 'turn', 'beat', 'gone']) assert.ok(kinds.has(k), k);
 });
 
 test('copies of a match stay the same too, to the end', () => {

@@ -1,6 +1,6 @@
 // Touch controls. Tap an explosive to pick it up, which marks every tile it can
 // be thrown to, then tap one of those. With nothing picked, dragging scrolls
-// the field until the goblin next moves. The pad moves. Two fingers zoom.
+// the field until the goblin next moves, and a tap turns a gadget. The pad moves. Two fingers zoom.
 const $ = (s) => document.querySelector(s);
 const MOVES = { w: [0, -1], a: [-1, 0], s: [0, 1], d: [1, 0] };
 
@@ -87,6 +87,7 @@ export class Touch {
     if (!this.game.playing()) return;
     this.stage.endIntro();
     this.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    this.tapped = this.fingers.size === 1 && !this.holding ? { x: e.clientX, y: e.clientY } : null;
     if (this.fingers.size === 2) {
       this.aimed = null;
       this.pinch = { from: this.spread(), close: this.stage.close };
@@ -100,6 +101,7 @@ export class Touch {
     const f = this.fingers.get(e.pointerId);
     if (!f) return;
     const was = this.point(f.x, f.y);
+    if (this.tapped && Math.hypot(e.clientX - this.tapped.x, e.clientY - this.tapped.y) > 10) this.tapped = null;
     f.x = e.clientX;
     f.y = e.clientY;
     if (this.pinch) {
@@ -117,6 +119,8 @@ export class Touch {
       this.game.throwAt(this.aimed.x, this.aimed.y);
       this.drop();
     }
+    if (lifted && this.tapped && !this.holding && this.game.playing()) this.game.turnAt(e.clientX, e.clientY);
+    this.tapped = null;
     this.aimed = null;
     if (!this.fingers.size) this.pinch = null;
   }

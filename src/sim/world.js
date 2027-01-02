@@ -4,6 +4,7 @@ import * as T from '../data/tuning.js';
 import { GOBLINS, POWERS, SPELL_WAIT } from '../data/goblins.js';
 import { BOSSES, HEX, ROOM, RUSH, knackOf } from '../data/bosses.js';
 import { doorstep } from '../data/fields.js';
+import { TURNS } from '../data/gadgets.js';
 import { Enemies } from './enemies.js';
 import { Gadgets } from './gadgets.js';
 import { Mayhem } from './mayhem.js';
@@ -25,6 +26,8 @@ const LEGEND = {
 const FLAMES = { power: 1, steady: true };
 // What the player who has been asked something can do about it.
 const ANSWERS = ['answer', 'take', 'takeAll', 'leaveChest'];
+// Turning a gadget goes as a throw, which the relay already knows, but doesn't hold one up.
+const named = ({ kind, type, x, y, id, n }) => [kind, type === 'turn' ? `${x}.${y}` : id, n].join();
 const MOVED = 'move,,';              // as tell() remembers it
 
 export class World {
@@ -223,7 +226,7 @@ export class World {
       for (const { type, x, y } of this.drawn.traps || []) this.traps.push({ id: this.nextId++, type, x, y, fromX: x, fromY: y });
       if (this.drawn.hoard) this.chests.push({ id: this.nextId++, ...this.drawn.hoard, tiles: 2 });
     }
-    this.pendingThrow = this.queued = null;
+    this.pendingThrow = this.pendingTurn = this.queued = null;
     for (const { type, x, y } of this.drawn.lying || []) {
       this.place('bomb', type, x, y);
       this.bombs.at(-1).lying = true;      // it only goes off when something sets it off
@@ -337,7 +340,7 @@ export class World {
   fail(how) {
     this.over = true;
     this.failed = how;
-    this.queued = this.pendingThrow = null;
+    this.queued = this.pendingThrow = this.pendingTurn = null;
     this.emit('kaput');
   }
   // Blown up, not just out of bombs.
@@ -452,7 +455,7 @@ export class World {
     this.phase = 'shop';
     this.scene = null;
     this.each(() => { this.stock(); this.bargain = this.mayhem.offer(); });
-    this.queued = this.pendingThrow = null;
+    this.queued = this.pendingThrow = this.pendingTurn = null;
     this.emit('shop');
   }
 
@@ -466,7 +469,7 @@ export class World {
     const g = this.goblin;
     this.phase = 'leaving';
     this.hurry = false;
-    this.queued = this.pendingThrow = null;
+    this.queued = this.pendingThrow = this.pendingTurn = null;
     const [ox, oy] = this.gateway(0);
     const routes = this.routes([g.x, g.y]);
     let best = null;
@@ -697,7 +700,7 @@ export class World {
     if (active.length < this.knack.drinks || this.drinking(bottle.type)) { this.drink(bottle); return true; }
     this.offer = { bottle, lost: active[0] };
     this.ask();
-    this.queued = this.pendingThrow = null;
+    this.queued = this.pendingThrow = this.pendingTurn = null;
     this.emit('offer', this.offer);
     return false;
   }
@@ -852,7 +855,7 @@ export class World {
     for (const i of chest.items) if (i.kind === 'unlock' && !this.locked.includes(i.id)) Object.assign(i, { kind: 'gold', amount: T.CHEST_GOLD(1, 0) });
     this.loot = chest;
     this.ask();
-    this.queued = this.pendingThrow = null;
+    this.queued = this.pendingThrow = this.pendingTurn = null;
     this.emit('opened', { chest, prize: null });
   }
 
@@ -1213,16 +1216,27 @@ export class World {
     } else if (!this.waiting) this.pendingThrow = { type: this.selected, x, y, wait: T.INPUT_BUFFER };
   }
 
+  // Gadgets that can be turned by hand, from anywhere, as often as the player likes. Not a
+  // cannon that is about to fire.
+  get turnables() { return this.gadgets.list.filter((g) => TURNS[g.type] && !g.loaded); }
+  requestTurn(x, y) {
+    if (this.coop) { if (!this.myTurn || !this.tell({ kind: 'throw', type: 'turn', x, y, at: this.step })) this.emit('noTurn'); } else if (!this.waiting) this.pendingTurn = { x, y, wait: T.INPUT_BUFFER };
+  }
+  turnNow(x, y) {
+    const g = this.myTurn && this.turnables.find((o) => o.x === x && o.y === y);
+    if (g) this.gadgets.turn(g);
+    return !!g;
+  }
+
   // ---- playing together ----
   // Sends off something this player did, once, and returns true. Alone, or if it has
   // just come back, returns false: go ahead and do it.
   tell(act) {
     if (!this.coop || this.acting) return false;
-    const { kind, id, n } = act;
-    const what = [kind, id, n].join();
+    const what = named(act);
     if (this.sent.has(what)) return true;
     this.sent.add(what);
-    this.send(ANSWERS.includes(kind) ? { ...act, q: this.questions } : act);
+    this.send(ANSWERS.includes(act.kind) ? { ...act, q: this.questions } : act);
     return true;
   }
   // More turns for fuses and warnings, playing together.
@@ -1260,7 +1274,7 @@ export class World {
     this.heardAt = ms;
     this.as(p, () => { if (t === 'gone') this.part(p); else this.play(act); });
     this.acting = false;
-    if (p === this.local && act) this.sent.delete([act.kind, act.id, act.n].join());
+    if (p === this.local && act) this.sent.delete(named(act));
     if (this.phase === 'shop' && this.crew.length && this.crew.every((q) => q.ready)) this.as(this.lead, () => this.startRound());
   }
 
@@ -1308,6 +1322,7 @@ export class World {
 
   throwNow(type, x, y) {
     if (type === 'power') return this.usePower(x, y);
+    if (type === 'turn') return this.turnNow(x, y);
     if (!this.readyToThrow(type)) return false;
     const shot = this.aim(type, x, y);
     if (!shot) return false;
@@ -1697,7 +1712,7 @@ export class World {
       this.emit('downed');
     }
     if (!this.hearts && !this.versus && !(this.coop && this.living.length)) {
-      this.queued = this.pendingThrow = null;
+      this.queued = this.pendingThrow = this.pendingTurn = null;
       this.over = true;
       this.emit('kaput');
     }
@@ -1940,6 +1955,11 @@ export class World {
     if (p) {
       if (this.throwNow(p.type, p.x, p.y)) this.pendingThrow = null;
       else if ((p.wait -= dt) <= 0) { this.pendingThrow = null; this.emit('noThrow', { explosive: p.type }); }
+    }
+    const t = this.pendingTurn;
+    if (t) {
+      if (this.turnNow(t.x, t.y)) this.pendingTurn = null;
+      else if ((t.wait -= dt) <= 0) { this.pendingTurn = null; this.emit('noTurn'); }
     }
     if (this.phase === 'ending') this.updateEnding(dt);
     else if (!this.over) this.advance(dt);

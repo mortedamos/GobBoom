@@ -77,6 +77,7 @@ Contraptions for trick shots. None can be used up, and what each does never depe
 
 - **Trick shots:** each different kind of gadget in a chain adds one to the multiplier and is called out. Two or more get a fanfare.
 - **Aiming** shows the whole way a bomb will go as dots, where it ends up, and everything that would be knocked over. A catapult shows its aim when you are next to it.
+- **Turning by hand:** right-click a bumper, cannon or catapult, or tap it on a touch screen with no bomb picked. It is free, works from anywhere and as often as you like until you move, in every mode. A small sign over each shows how (`src/view/turns.js`). Online, a turn is sent as a throw of type `turn`, so the relay needed no change. Bots don't turn gadgets.
 - **Flung** goblins land unhurt. Enemies land dazed. Dragons and titans are too heavy.
 - Nobody is hurt by a gadget that an *enemy's* bomb sets off, as there would be no warning of it.
 - **Pipes** have three looks for each terrain (`src/view/pipes.js`): hollow logs in the meadow, bamboo in the jungle, brass in the factory. Both ends of a pair match, and up to three pairs in one arena differ.

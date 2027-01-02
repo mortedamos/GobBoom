@@ -22,6 +22,7 @@ Every push to `main` is tested, built and published to https://mortedamos.github
 | Mouse, left click | Aim, throw (before you move) |
 | Throw at another bomb or a keg | Knock it two tiles on, or one if that is all there is room for |
 | Throw at a gadget | Bounce, fire, fling or pipe your bomb: the dots show where it will go |
+| Right-click a bumper, cannon or catapult, or tap it with no explosive picked | Turn it a quarter of the way round, for free (before you move) |
 | Tap an explosive, then a marked tile | Throw on a touch screen (before you move) |
 | On-screen arrows, Stay | Move or stay put on a touch screen |
 | Drag, with no explosive picked | Look around the field on a touch screen |

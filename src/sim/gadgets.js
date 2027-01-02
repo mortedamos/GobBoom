@@ -250,12 +250,14 @@ export class Gadgets {
     if (!g || g.blow === this.world.blow) return;
     g.blow = this.world.blow;
     const way = four(g.x - source.x, g.y - source.y) || WAYS[g.id % 4];
-    if (['bumper', 'cannon', 'catapult'].includes(g.type)) { g.dir = (g.dir + 1) % (g.type === 'bumper' ? 2 : 4); this.world.emit('turned', { gadget: g }); }
+    if (G.TURNS[g.type]) this.turn(g);
     else if (g.type === 'pillar') this.topple(g, way, source, chain);
     else if (g.type === 'boulder') this.push(g, way, source, chain);
     else if (g.type === 'pipe') this.spurt(g, source, chain);
     else this.world.emit('rang', { gadget: g });
   }
+  // A quarter of the way round.
+  turn(g) { g.dir = (g.dir + 1) % G.TURNS[g.type]; this.world.emit('turned', { gadget: g }); }
   // Something a blast has set moving. The chain waits for it.
   start(kind, g, way, time, { by, own, foe }, chain) {
     chain.pending++;

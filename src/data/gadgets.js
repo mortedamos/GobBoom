@@ -16,6 +16,8 @@ export const GADGETS = {
 export const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 export const SOLID = ['bumper', 'cannon', 'pillar', 'boulder', 'pipe', 'gong'];       // nobody walks through these
 
+export const TURNS = { bumper: 2, cannon: 4, catapult: 4 };        // ways each can face, by blast or by hand
+
 export const PER = 45;               // tiles of floor for each gadget in an arena
 export const LAUNCH = { seesaw: 3, catapult: 5, time: 0.6 };      // tiles, and seconds in the air
 export const ROLL = 2;               // tiles a bomb goes on, off a bumper or out of a pipe

@@ -216,3 +216,20 @@ test('levels can be built with gadgets, and bad ones are left out', () => {
   assert.equal(Object.keys(GADGETS).length, 9);
   assert.equal(WAYS.length, 4);
 });
+
+test('a player can turn bumpers, cannons and catapults by hand, for free', () => {
+  const w = arena([{ type: 'cannon', x: 4, y: 2, dir: E }, { type: 'bumper', x: 6, y: 2, dir: 0 }, { type: 'gong', x: 8, y: 2, dir: 0 }, { type: 'catapult', x: 10, y: 2, dir: E }]);
+  const [cannon, bumper, gong, catapult] = w.gadgets.list;
+  const before = { throws: w.throws, moves: w.moves, turn: w.turn };
+  for (let i = 0; i < 3; i++) { w.requestTurn(4, 2); fly(w); }
+  assert.equal(cannon.dir, 3);
+  w.requestTurn(6, 2); fly(w); w.requestTurn(6, 2); fly(w);
+  assert.equal(bumper.dir, 0);
+  w.requestTurn(10, 2); fly(w);
+  assert.equal(catapult.dir, S);
+  w.requestTurn(8, 2); fly(w); w.requestTurn(1, 1); fly(w);
+  assert.equal(gong.dir, 0);
+  assert.deepEqual({ throws: w.throws, moves: w.moves, turn: w.turn }, before);
+  cannon.loaded = { type: 'gob' };
+  assert.equal(w.turnNow(4, 2), false, 'not when it is about to fire');
+});

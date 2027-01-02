@@ -13,6 +13,7 @@ import { Effects } from './view/fx.js';
 import { sampleOf, Actors } from './view/actors.js';
 import { AimView } from './view/aim.js';
 import { GadgetViews, sampleGadget } from './view/gadgets.js';
+import { TurnSigns } from './view/turns.js';
 import { GADGETS } from './data/gadgets.js';
 import { GoblinView } from './view/goblin.js';
 import { Flair } from './view/flair.js';
@@ -66,6 +67,7 @@ const stage = new Stage($('#game'), world);
 const fx = new Effects(stage);
 const actors = new Actors(stage, fx, { fire: art.trap_fire, ice: art.trap_frost });
 const gadgets = new GadgetViews(stage, fx);
+const signs = new TurnSigns(stage);
 const aim = new AimView(stage);
 const newGoblin = () => new GoblinView(stage, { gobb: art.goblin, ...Object.fromEntries(PLAYABLE.map((id) => [id, art[`goblin_${id}`]])) },
   Object.fromEntries(['gobb', ...PLAYABLE].map((id) => [id, art[`down_${id}`]])), art.laurel_wing, art.sheep);
@@ -240,14 +242,18 @@ const track = (e) => { pointer = [(e.clientX / innerWidth) * 2 - 1, 1 - (e.clien
 canvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') track(e); });
 canvas.addEventListener('pointerleave', () => { pointer = null; });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+// Turns the gadget there, if it is one that turns.
+function turnAt(x, y) { const g = signs.at(world, x, y); if (g) world.requestTurn(g.x, g.y); }
 canvas.addEventListener('pointerdown', (e) => {
   if (!world.coop) world.hurry = true;
-  if (!playing || e.button !== 0 || e.pointerType === 'touch') return;
+  if (!playing || e.pointerType === 'touch') return;
   track(e);
+  if (e.button === 2) { turnAt(e.clientX, e.clientY); return; }
+  if (e.button !== 0) return;
   const t = stage.pick(...pointer);
   world.requestThrow(t.x, t.y);
 });
-const touch = new Touch(canvas, stage, { world: () => world, playing: () => playing, throwAt: (x, y) => world.requestThrow(x, y) });
+const touch = new Touch(canvas, stage, { world: () => world, playing: () => playing, throwAt: (x, y) => world.requestThrow(x, y), turnAt });
 // Phones can stop the sound when a call or another app cuts in.
 // Browsers allow no sound before the first tap or click.
 window.addEventListener('pointerdown', () => sound.start(), true);
@@ -479,6 +485,7 @@ const react = {
     if (was === 'fling') { sound.thud(); stage.shake(0.25); }
   },
   throw() { goblin.onThrow(); sound.toss(); haptics.buzz(12); },
+  noTurn() { sound.nope(); },
   noThrow() { sound.nope(); haptics.buzz(8, 40, 8); },
   land({ bomb }) { sound.thud(); fx.dust(stage.x(bomb.x), stage.x(bomb.y), 5); },
   explode({ bomb, tiles, chain, count }) {
@@ -1096,7 +1103,7 @@ const react = {
 const dirge = () => { if (world.knack.ballad) sound.ballad(); else sound.kaput(); };
 const carried = () => mates.list.find((m) => m.goblin === goblin)?.flair || flair;
 // What happens to one goblin, or is done by it. Everything else happens to everyone.
-const PERSONAL = new Set(['hop', 'phew', 'bump', 'landed', 'launched', 'throw', 'noThrow', 'fling', 'hurt', 'patter', 'drink', 'woreOff', 'heal', 'unwoolled', 'goblinDazed',
+const PERSONAL = new Set(['hop', 'phew', 'bump', 'landed', 'launched', 'throw', 'noThrow', 'noTurn', 'fling', 'hurt', 'patter', 'drink', 'woreOff', 'heal', 'unwoolled', 'goblinDazed',
   'shrug', 'stuck', 'pilfer', 'hex', 'power', 'whisk', 'spellReady', 'polymorphed', 'ballad', 'plunder', 'tracked', 'fetched', 'trapSprung', 'chainEnd', 'found', 'downed', 'revived', 'left', 'bought', 'ready', 'late']);
 function happen(e) {
   bill.witness(e);
@@ -1227,6 +1234,7 @@ function step(real, seen = true) {
   whirr(stage, world, fx, dt, time, (boiler) => { if (playing && world.phase !== 'shop') sound.steam(boiler); });
   wildlife.update(dt, time);
   aim.update(world, cursor, time, touch.on && touch.holding);
+  signs.update(world, touch.on || !pointer ? null : signs.at(world, (pointer[0] + 1) / 2 * innerWidth, (1 - pointer[1]) / 2 * innerHeight), touch.on, !playing || (touch.on && touch.holding), time);
   aim.steps.visible = goblin.root.visible;
   fx.update(dt);
   confetti.update(dt);
