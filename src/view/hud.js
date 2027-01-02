@@ -1,4 +1,4 @@
-import { DRINKS, DUEL, EXPLOSIVES, HEARTS, PARTY, THROWABLE, VERSUS } from '../data/tuning.js';
+import { DRINKS, DUEL, EXPLOSIVES, HEARTS, PARTY, PUZZLE, THROWABLE, VERSUS } from '../data/tuning.js';
 import { POWERS, SPELL_WAIT } from '../data/goblins.js';
 import { GADGETS } from '../data/gadgets.js';
 import { DEALS, FRENZY } from '../data/mayhem.js';
@@ -122,8 +122,9 @@ export class Hud {
     const pick = touch.on && world.throws && armed && !chilled && !sheep;      // touch: first a bomb, then a tile
     const aiming = world.selected === 'power' && !world.charging && (!touch.on || touch.holding);
     // A gadget nobody has met yet says what it does, until the first throw.
-    const novel = world.puzzle && !touch.holding && world.drawn.fresh && world.unlocked.every((id) => world.ammo[id] === world.capacity(id)) ? GADGETS[world.drawn.fresh] : null;
-    const prompt = this.offline || !world.myTurn ? this.holdUp(world) : novel ? `${touch.on ? '' : `${novel.name}: `}${novel.blurb}` : aiming ? (world.powerTargets().length ? world.power.ask : world.power.none) : pick && touch.holding ? 'Tap a marked tile to throw' : pick ? `Pick a bomb, or ${held ? 'stay put' : step}`
+    const unused = world.puzzle && !touch.holding && world.unlocked.every((id) => world.ammo[id] === world.capacity(id));
+    const novel = !unused ? null : world.round === PUZZLE.twist ? { name: 'Wrong way!', blurb: `${touch.on ? 'Tap' : 'Right-click'} a gadget to turn it` } : GADGETS[world.drawn.fresh] || null;
+    const prompt = this.offline || !world.myTurn ? this.holdUp(world) : novel ? `${touch.on ? '' : `${novel.name}${novel.name.endsWith('!') ? '' : ':'} `}${novel.blurb}` : aiming ? (world.powerTargets().length ? world.power.ask : world.power.none) : pick && touch.holding ? 'Tap a marked tile to throw' : pick ? `Pick a bomb, or ${held ? 'stay put' : step}`
       : held ? `Snared! ${world.throws ? 'Throw if you like, then stay' : 'Stay'} put this turn`
       : sheep ? `Baa! Sheep can\u2019t throw: ${step}, or stay put` : chilled ? `${dazed ? 'Glitter in your eyes' : 'Frozen hands'}! No throwing: ${step}, or stay put` : world.throws && !armed ? `Nothing ready to throw: ${step}, or stay put`
       : world.puzzle && world.round === 1 && world.unlocked.every((id) => world.ammo[id] === world.capacity(id)) ? 'Destroy everything, but stay out of your own blasts'

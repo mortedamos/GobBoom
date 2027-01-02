@@ -296,6 +296,7 @@ export class Racer {
       this.stuck = 0;
     }
     const act = this.todo[0];
+    if (act.turn) { this.todo.shift(); if (!w.turnNow(...act.turn)) this.todo = []; return; }
     if ('type' in act) {
       if (!w.throws) { w.press(null); return; }
       this.todo.shift();
@@ -334,6 +335,6 @@ export class Racer {
     return false;
   }
   follow(step, ways) {
-    this.todo = script(step, ways).map((act) => (act.type ? act : { dir: act.move }));
+    this.todo = script(this.world, step, ways).map((act) => ('move' in act ? { dir: act.move } : act));
   }
 }

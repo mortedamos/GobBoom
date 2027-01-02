@@ -14,6 +14,7 @@ function follow(w, solution, dt) {
   const events = [];
   for (const s of solution) {
     if (w.phase !== 'play') break;
+    if (s.turn) { assert.ok(w.turnNow(...s.turn), 'a turn in the answer is refused'); continue; }
     if (s.type) assert.ok(w.throwNow(s.type, s.x, s.y), 'a throw in the answer is refused'); else w.press(s.move);
     events.push(...settle2(w, dt));
   }
@@ -202,6 +203,7 @@ function answer(p) {
   const events = settle2(w);
   for (const s of p.solution) {
     if (w.phase !== 'play' || w.over) break;
+    if (s.turn) { w.turnNow(...s.turn); continue; }
     if (s.type) { if (!w.throwNow(s.type, s.x, s.y)) break; } else w.press(s.move);
     events.push(...settle2(w));
   }
@@ -232,8 +234,27 @@ test('later puzzles have several gadgets, and chains of them', () => {
   assert.ok(most(18) >= 1);
   assert.ok(most(28) >= 2, 'two in one chain');
   assert.ok(most(46) >= 2);
-  const kinds = (level) => new Set(Array.from({ length: 40 }, (_, seed) => makePuzzle(randomizer(seed * 53 + level).random, level).gadgets.map((g) => g.type)).flat());
+  const kinds = (level) => new Set(Array.from({ length: 120 }, (_, seed) => makePuzzle(randomizer(seed * 53 + level).random, level).gadgets.map((g) => g.type)).flat());
   assert.equal(kinds(30).size, Object.keys(GADGETS).length);
+});
+
+test('advanced puzzles need gadgets turned, and early ones never do', () => {
+  const at = (level, seed) => makePuzzle(randomizer(seed * 41 + level).random, level);
+  const turned = (p) => new Set(p.solution.filter((s) => s.turn).map((s) => s.turn.join()));
+  for (let level = 1; level < PUZZLE.twist; level++) for (let seed = 1; seed <= 4; seed++) assert.equal(turned(at(level, seed)).size, 0);
+  let swung = 0;
+  for (const level of [18, 21, 25, 30, 36, 44, 60]) for (let seed = 1; seed <= 8; seed++) {
+    const p = at(level, seed);
+    assert.ok(turned(p).size >= 1, `puzzle ${level}, ${seed} has nothing to turn`);
+    assert.equal(answer(p).w.phase, 'ending');
+    assert.notEqual(answer({ ...p, solution: p.solution.filter((s) => !s.turn) }).w.phase, 'ending', `puzzle ${level}, ${seed} works without turning`);
+    // A cannon for two vaults has to be turned between shots.
+    const first = p.solution.findIndex((s) => s.turn);
+    const spot = p.solution[first].turn.join();
+    const shot = p.solution.findIndex((s, i) => i > first && s.type);
+    if (p.solution.some((s, i) => i > shot && s.turn?.join() === spot)) swung++;
+  }
+  assert.ok(swung >= 3, `${swung} turned twice`);
 });
 
 test('gadgets are not things to destroy, and the fire on a trail counts as hope', () => {

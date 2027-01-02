@@ -130,6 +130,10 @@ export const PUZZLE = {
   // puzzle has as many as plot() says, each with so many others chained on to it.
   gadgets: [{ id: 'boulder', from: 2 }, { id: 'pillar', from: 4 }, { id: 'cannon', from: 5 }, { id: 'pipe', from: 7 }, { id: 'bumper', from: 8 }, { id: 'catapult', from: 9 }, { id: 'powder', from: 11 }, { id: 'seesaw', from: 12 }, { id: 'gong', from: 14 }],
   plot: (level, random) => (level < 16 ? [] : level < 24 ? (random() < 0.75 ? [0] : []) : level < 32 ? (random() < 0.5 ? [1] : [0, 0]) : level < 44 ? (random() < 0.5 ? [1, 0] : [2]) : (random() < 0.5 ? [1, 1] : [2, 0])),
+  // How many gadgets, at least, start out facing the wrong way and have to be turned. The rest
+  // that can be are askew as well. turret: a cannon between two vaults, from this puzzle on.
+  twist: 18, turret: 21,
+  twists: (level) => (level < 18 ? 0 : level < 36 ? 1 : 2),
   kegs: 13,                                                      // powder kegs lying about, from this one on
   bombs: (level) => (level < 3 ? 2 : Math.min(8, 3 + Math.floor((level - 3) / 8))),
   grow: (level) => Math.min(3, Math.floor(level / 10)),      // how much bigger the field gets
