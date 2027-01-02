@@ -195,6 +195,9 @@ function heckle(enemy, kind, { pressing = false, chance = 1 } = {}) {
   });
   quiet = 4;
 }
+// Doubled up, and out loud if this goblin has a laugh of its own. always: any goblin will do.
+function cackle(always = false) { goblin.laugh((always || sound.voiced(world.who)) && sound.laugh(world.who) || undefined); }
+let sender = null;                     // the goblin behind the latest delivery in Vs. Puzzle
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 // How close in a mouse player wants the camera: 1 is the whole field. Touch keeps its own.
 const ZOOM = { most: 3, key: 1.25, wheel: 0.0025 };
@@ -369,13 +372,13 @@ function race({ start: { seed, players }, seat, send, invited }) {
     if (m.t !== 'act' && m.t !== 'gone') return;
     gang?.hear(m);
     const news = mine.hear(m);
-    if (news?.set) { hud.announce(`${news.set.name} is sending you more!`); sound.warn?.(); }
+    if (news?.set) { sender = news.set.goblin; hud.announce(`${news.set.name} is sending you more!`); sound.warn?.(); }
     if (news?.heard) { sound.distant(news.blasts, news.broke); stage.shake(0.05); hud.jolt(news.heard); }
     if (news?.left) hud.announce(`${news.left.name} has left`);
     if (news?.winner) {
       w.over = true;
       const won = news.winner === mine.me;
-      if (won) { sound.victory(); goblin.laugh(); say('won', { pressing: true }); } else sound.kaput();
+      if (won) { sound.victory(); wait(0.5, cackle); say('won', { pressing: true }); } else sound.kaput();
       wait(1.4, () => { if (duel === mine) hud.duelOver(mine); });
     }
   };
@@ -521,7 +524,7 @@ const react = {
     fx.ring(stage.x(set.x), stage.x(set.y), 1.6, 0xc98bff, 0.7);
     hud.floater(`+1 ${EXPLOSIVES[set.type].name}`, stage.x(set.x), 1.2, stage.x(set.y), 0xffd23e, 1.1);
     sound.thud(); stage.shake(0.25);
-    if (duel && Math.random() < 0.5) wait(0.35, () => sound.laugh());         // whoever sent it
+    if (duel && Math.random() < 0.5) wait(0.35, () => sound.laugh(sender));         // whoever sent it
   },
   obstacleBroken({ obstacle, dist }) {
     const hit = duel?.broke();
@@ -633,7 +636,7 @@ const react = {
     hud.announce(!winner ? 'Nobody left standing!' : winner === world.local ? 'You win the round!' : `${winner.name} wins the round!`);
     if (winner !== world.local) return;
     sound.victory();
-    goblin.laugh();
+    wait(0.5, cackle);
     wait(0.6, () => say('won', { pressing: true }));
   },
   // However long the call took to come back counts toward the next one.
@@ -641,7 +644,7 @@ const react = {
   match({ winner }) {
     const ended = world;
     $('#shop').hidden = true;
-    if (winner === world.local) { sound.victory(); goblin.laugh(); } else sound.kaput();
+    if (winner === world.local) { sound.victory(); wait(0.5, cackle); } else sound.kaput();
     wait(2, () => { if (world === ended) hud.gameOver(ended, runBest); });
   },
   bought() { if (goblin === mine) { sound.buy(); hud.updateShop(world); } },
@@ -671,7 +674,7 @@ const react = {
     sound.horn();
     sound.bossSong();
     if (all.some((e) => e.who === 'spooncroft')) sound.readySolo();
-    wait(1.3, () => { if (world.foes.list.includes(enemy)) heckle(enemy, 'start', { pressing: true }); });
+    wait(1.3, () => { if (!world.foes.list.includes(enemy)) return; if (sound.voiced(enemy.who)) sound.laugh(enemy.who); heckle(enemy, 'start', { pressing: true }); });
   },
   bossThrow({ enemy }) { sound.toss(); heckle(enemy, 'chain', { chance: 0.12 }); },
   bossKnack({ enemy, kind, drink, from, how, sips }) {
@@ -691,11 +694,11 @@ const react = {
       grow: () => { sound.groan(); heckle(enemy, 'knack', { chance: 0.4 }); },
       heartbreak: () => float('With feeling!', 0x9fb4ff),
       communion: () => { sound.gulp(); float('+1 heart', 0xe58a9a); fx.poof(x, z, 0xb58cf0, 6); heckle(enemy, 'drink', { chance: 0.6 }); },
-      experiment: () => { sound.laugh(); float('For science!', 0xff9a3c); },
+      experiment: () => { sound.laugh(enemy.who); float('For science!', 0xff9a3c); },
       ballad: () => { sound.sparkle(); float('Power ballad!', 0x9fb4ff); heckle(enemy, 'knack', { pressing: true }); },
       guzzle: () => { sound.gulp(); float(DRINKS[drink].name, DRINKS[drink].tint); fx.poof(x, z, DRINKS[drink].tint, 7); heckle(enemy, 'drink', { chance: 0.5 }); },
       snare: () => heckle(enemy, 'knack', { chance: 0.4 }),
-      shrug: () => { if (MONSTERS[enemy.who]) { float('No effect!', 0xff9a3c); return; } sound.laugh(); foes.wobble(enemy.id); float('Didn\u2019t feel a thing!', 0xff9a3c); heckle(enemy, 'knack', { chance: 0.4 }); },
+      shrug: () => { if (MONSTERS[enemy.who]) { float('No effect!', 0xff9a3c); return; } sound.laugh(enemy.who); foes.wobble(enemy.id); float('Didn\u2019t feel a thing!', 0xff9a3c); heckle(enemy, 'knack', { chance: 0.4 }); },
       miracle: () => { sound.choir(); hud.announce('Divine intervention!'); fx.ring(x, z, 2, 0xffe98a, 0.8); heckle(enemy, 'knack', { pressing: true }); },
     };
     done[kind]?.();
@@ -775,13 +778,13 @@ const react = {
     wildlife.spook(x, z, 9);
     hud.floater('Knock knock!', x, 2.2, z, 0xffd23e, 1.2);
     if (world.who === 'laurel') confetti.burst(x, z, tiles);
-    if (laughs) { wait(0.25, () => { goblin.laugh(); sound.laugh(); hud.floater('Heh heh heh!', goblin.pos.x, 1.7, goblin.pos.z, 0xa8e05a, 1); }); }
+    if (laughs) { wait(0.25, () => { cackle(true); hud.floater('Heh heh heh!', goblin.pos.x, 1.7, goblin.pos.z, 0xa8e05a, 1); }); }
   },
   area() { fx.cleanGround(); dress(); sound.setSong(world.terrain); },
   roundWon({ round }) {
     const size = RUSH.size(round + 1);
     hud.announce(world.mode !== 'rush' ? `Round ${round} won!` : size > RUSH.size(round) ? `Fight ${round} won! Now ${size} at a time` : `Fight ${round} won!`);
-    sound.victory(); goblin.laugh();
+    sound.victory(); wait(0.5, cackle);
     wait(0.6, () => say('won', { pressing: true }));
   },
   retreat({ enemy }) { if (enemy.state !== 'arrive') fx.poof(...middleOf(enemy), 0xd8d0e8); },
@@ -886,7 +889,7 @@ const react = {
   },
   plunder({ x, y }) { hud.floater('Plunder!', stage.x(x), 1.9, stage.x(y), 0xffd23e, 1.1); say('knack', { chance: 0.35 }); },
   tracked({ x, y }) { hud.floater('Good hunting!', stage.x(x), 1.9, stage.x(y), 0x8fe08a, 1); say('knack', { chance: 0.35 }); },
-  shrug() { hud.floater('Didn\u2019t feel a thing!', goblin.pos.x, 1.4, goblin.pos.z, 0xff9a3c, 0.9); goblin.laugh(); sound.laugh(); say('knack'); },
+  shrug() { hud.floater('Didn\u2019t feel a thing!', goblin.pos.x, 1.4, goblin.pos.z, 0xff9a3c, 0.9); cackle(true); say('knack'); },
   ballad() { carried().sing(2.5); sound.sparkle(); hud.floater('Power ballad!', goblin.pos.x, 1.7, goblin.pos.z, 0x9fb4ff, 1.1); say('knack', { pressing: true }); },
   power({ kind }) {
     goblin.onThrow();
@@ -954,7 +957,7 @@ const react = {
     if (tricks > 1) wait(0.5, () => { hud.announce(['Trick shot!', 'Splendid contraption!', 'Goblin genius!'][Math.min(2, tricks - 2)]); sound.tada(tricks); });
     runBest = Math.max(runBest, count);
     if (count >= 6) slow = 0.55;
-    if (count >= 4 && !world.over && playing) { goblin.laugh(); say('chain'); }
+    if (count >= 4 && !world.over && playing) { if (count >= 6 || Math.random() < 0.5) wait(0.35, cackle); else goblin.laugh(); say('chain'); }
     wait(0.3, () => { hud.pay(count, pot, total); if (total && count > 1) { sound.payout(count); haptics.buzz(...Array(Math.min(5, count)).fill([14, 45]).flat()); } });
   },
   loose({ enemy, tiles }) {
@@ -1029,7 +1032,7 @@ const react = {
     const ended = world;
     hud.announce('Level cleared!');
     sound.victory();
-    goblin.laugh();
+    wait(0.5, cackle);
     say('won', { pressing: true });
     wait(2, () => { if (world === ended) hud.gameOver(ended, runBest); });
   },

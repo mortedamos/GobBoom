@@ -2,6 +2,7 @@
 // removed, all at one scale, feet on one line and centred on the body.
 // node art/make-sheet.mjs <in.png> <out.png> [size of one picture] [rows: a scale for each row] [olive: greener skin] [one: a single picture, not four]
 // [drops: keep small loose pieces too, such as a falling drop]
+// [fill: mend thin nicks where something was too like the background, such as a red coat's edge]
 // [keep=left,top,right,bottom: leave the brown alone in this part, as fractions]
 import { execFileSync } from 'node:child_process';
 const [, , file, out, size = '256', ...flags] = process.argv;
@@ -31,6 +32,21 @@ for (let i = 0; i < W * H; i++) {
   const k = p.reduce((s, v, c) => s + v * bg[c], 0) / len;
   const off = Math.hypot(...p.map((v, c) => v - k * bg[c]));
   alpha[i] = k < 0.55 ? 255 : Math.max(0, Math.min(255, (off - 26) * 9));
+}
+if (flags.includes('fill')) {
+  // Widen the shape by R and narrow it again: what is still covered was a thin nick.
+  const R = 9; const disc = [];
+  for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) if (x * x + y * y <= R * R) disc.push([x, y]);
+  disc.sort((p, q) => Math.hypot(...p) - Math.hypot(...q));
+  const any = (mask, x, y, v) => disc.find(([i, j]) => x + i >= 0 && y + j >= 0 && x + i < W && y + j < H && mask[(y + j) * W + x + i] === v);
+  const solid = alpha.map((v) => (v > 250 ? 1 : 0)); const wide = new Uint8Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) wide[y * W + x] = any(solid, x, y, 1) ? 1 : 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x;
+    if (solid[i] || !wide[i] || any(wide, x, y, 0)) continue;
+    const [u, v] = any(solid, x, y, 1); const from = ((y + v) * W + x + u) * 4;
+    px.copy(px, i * 4, from, from + 3); alpha[i] = 255;
+  }
 }
 // Only edges are see-through: a red coat on a pink background is still solid.
 const clear = (x, y) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (!(alpha[(y + j) * W + x + i] > 0)) return true; return false; };

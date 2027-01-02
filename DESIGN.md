@@ -77,7 +77,7 @@ Contraptions for trick shots. None can be used up, and what each does never depe
 
 - **Trick shots:** each different kind of gadget in a chain adds one to the multiplier and is called out. Two or more get a fanfare.
 - **Aiming** shows the whole way a bomb will go as dots, where it ends up, and everything that would be knocked over. A catapult shows its aim when you are next to it.
-- **Turning by hand:** right-click a bumper, cannon or catapult, or tap it on a touch screen with no bomb picked. It is free, works from anywhere and as often as you like until you move, in every mode. A small sign over each shows how (`src/view/turns.js`). Online, a turn is sent as a throw of type `turn`, so the relay needed no change. Bots don't turn gadgets.
+- **Turning by hand:** right-click a bumper, cannon or catapult, or tap it on a touch screen with no bomb picked. It is free, works from anywhere and as often as you like until you move, in every mode. A small sign shows how, over the one the mouse is on, or over each of them on touch screens (`src/view/turns.js`). Online, a turn is sent as a throw of type `turn`, so the relay needed no change. Bots don't turn gadgets.
 - **Flung** goblins land unhurt. Enemies land dazed. Dragons and titans are too heavy.
 - Nobody is hurt by a gadget that an *enemy's* bomb sets off, as there would be no warning of it.
 - **Pipes** have three looks for each terrain (`src/view/pipes.js`): hollow logs in the meadow, bamboo in the jungle, brass in the factory. Both ends of a pair match, and up to three pairs in one arena differ.
@@ -245,7 +245,8 @@ After picking Clear 'Em Out, or joining an online game, the player chooses a gob
 - **Glitter bombs:** Laurel's blasts throw pink, purple and a little rainbow glitter high in the air (`src/view/confetti.js`). It flutters down over the tiles her glitter reaches and lies there for a second or two. Only for show.
 - **Spooncroft's lute solo** (`ballad.mp3`, 8 seconds) plays only when he dies, as a player or as a boss. The level's music drops to about a fifth beneath it, and a new game cuts it off. A power ballad during play has just a sparkle and floating notes.
 - **Defeat:** the skull cloud blows away to show the goblin sitting on the ground in tears, each in its own way, and the same picture is on the Kaput card. Gobb does it when a puzzle is lost, even just by running out of bombs.
-- **Catchphrases** appear in a speech bubble at the start of a round, after long chains, and on being hurt, winning, drinking, using a talent and going Kaput. They are text only. All goblins share the same yelps and laughs.
+- **Catchphrases** appear in a speech bubble at the start of a round, after long chains, and on being hurt, winning, drinking, using a talent and going Kaput. They are text only. All goblins share the same yelps.
+- **Laughs:** each goblin has its own (`src/assets/sfx/laugh<goblin>_1.mp3` and so on), 3 seconds at most, as players and as bosses. They laugh at every chain of 6 or more, half of those of 4 or 5, when they win, at the gate, and as a boss arrives. One laugh plays at a time, and never the same one twice running. The tiny Gobb of a Goblin Frenzy giggles in code instead.
 - High scores stay in one table per mode, with a column for the goblin.
 
 ## 9. Runs and modes

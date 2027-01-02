@@ -1,0 +1,21 @@
+Game asset: playable goblin character, animation sheet (category: unit).
+
+The FIRST attached picture shows the character. Keep the identity exactly in every panel: the same face, ears, hair, clothes, colors, proportions with an oversized head, and the same drawing style and linework. ALL skin (face, ears, hands, legs, feet) is clearly leaf GREEN in every panel, never brown, tan, pink or purple. Change ONLY the pose and the expression.
+
+This is a SINGLE image containing a 2x2 grid of 4 equal square panels (2 wide, 2 tall). CRITICAL: there is exactly ONE character in this image, appearing exactly once per panel -- never two, never a duplicate or twin in the same panel. All 4 panels show the SAME character at the SAME drawing scale: the HEAD is the same size in all four panels, even where the body is lying down.
+
+Style: cel-shaded outline style, thick clean black outlines around the silhouette and major interior linework, sharp details, cel-shaded FLAT colors with a limited palette (2-3 hard-edged tonal steps per surface, no soft gradients, no glow, no transparency). Weathered fantasy palette with a few clear accent colors. Single consistent light direction from the upper left in every panel. This asset must stay legible when shrunk to about 80 pixels tall: strong contrast between neighboring color regions, a bold and distinctive silhouette, a small number of simple shapes.
+
+The character: She has long, thick, wavy dark auburn hair tumbling past her shoulders with a few beads braided in, and big gold hoop earrings in her large pointed ears. She wears a scavenged pirate outfit that is clearly too big for her: an oversized dark red long coat with gold trim and rolled-up sleeves, open over a cream ruffled blouse and a wide brown corset belt with a brass buckle that shows her waist, brown knee breeches, and a big floppy black tricorn hat with a feather. A black eye patch is pushed UP onto her forehead so that both eyes are visible. She must read instantly as a WOMAN: soft heart-shaped face, small button nose, long lashes, full lips, defined waist. No wrinkles or warts.
+
+Panel by panel (each must be instantly readable at a tiny size, as comical as a classic cartoon):
+- Panel 1 (top-left): FAST ASLEEP, sprawled on her back against a small brown sack of gold coins that she uses as a pillow, one arm hugging the sack, legs crossed at the ankle, hat tipped down over her brow, eyes shut, mouth open in a snore. Cozy and relaxed, seen from the same elevated 3/4 view, low and WIDE in the panel. No "Z" letters.
+- Panel 2 (top-right): LAUGHING hysterically, hands on hips, chest out, head thrown back, eyes squeezed shut, roaring a swaggering pirate laugh. On their feet. Hands empty.
+- Panel 3 (bottom-left): BLOWN UP, flying helplessly through the air after an explosion: body tumbling backwards, arms and legs flailing in all directions, both feet far off the ground, a few black soot smudges on skin and clothes, her hat flying off just above her head but still touching her hair, coat tails flapping. Not hurt, no blood, comical. NO explosion, smoke, fire or debris drawn.
+- Panel 4 (bottom-right): DRINKING, standing, one boot up on a small wooden keg, one fist on her hip, head tipped back, swigging from a brown bottle held to her lips. Anything held is attached to the hands.
+
+Framing: each panel uses an elevated 3/4 top-down strategy-game view, the character turned slightly toward the RIGHT side of the image, centered, with about 12% padding on all sides and the whole body visible. Nothing may touch or cross the panel edge. Nothing floats loose: every object touches the character. Do NOT paint a ground shadow, motion lines or any ground.
+
+Background: a single flat, solid, saturated magenta (#FF00FF) background in every panel, completely uniform, running edge to edge with no frames, boxes, black lines, white margins or gaps between the panels, no gradient, no shadow or glow cast onto it -- this will be chroma-keyed out, so nothing in the subject itself should be magenta, pink, purple or near-magenta.
+
+Do not include any text, letters, watermark, logo, panel numbers, UI elements, or border decoration in the image.

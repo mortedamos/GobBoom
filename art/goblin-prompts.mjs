@@ -93,3 +93,79 @@ Background: a single flat, solid, saturated ${color}, completely uniform, with n
 No text, letters, watermark or logo.
 `);
 }
+
+// A second sheet for each goblin: asleep, laughing, blown up and drinking. Drawn from its own
+// standing picture. Each: [asleep, laughing, blown up, drinking].
+const POSES = {
+  gobb: ['curled up on his side on the ground like a baby, knees tucked up, eyes shut, sucking his thumb', 'clutching his round belly with both hands, knees knocking, eyes squeezed shut, mouth wide open in a dim-witted guffaw', 'seen from the front, upright but tilted over backwards, eyes crossed, tongue flapping out. He has EXACTLY two arms and two legs: count them', 'his whole bald head, both pale eyes and both ears clearly visible, holding a wooden mug by its handle in ONE hand and guzzling from it at his mouth, cheeks bulging, eyes crossed looking at the mug, white froth all round his mouth, the other hand rubbing his belly'],
+  mumbleypeg: ['sprawled on her back against a small brown sack of gold coins that she uses as a pillow, one arm hugging the sack, legs crossed at the ankle, hat tipped down over her brow, eyes shut, mouth open in a snore', 'hands on hips, chest out, head thrown back, eyes squeezed shut, roaring a swaggering pirate laugh', 'her hat flying off just above her head but still touching her hair, coat tails flapping', 'one boot up on a small wooden keg, one fist on her hip, head tipped back, swigging from a brown bottle held to her lips'],
+  stabscotch: ['flopped on his back on the ground, snoring with his mouth wide open, arms flung out limply to either side with the palms up, hands far apart and NOT praying, one bare foot sticking up, his tall mitre hat slipped down over one eye', 'arms spread wide to the heavens, head thrown back, eyes wide and crazed, bellowing a fanatical laugh', 'robes blown up round his knees to show skinny green legs, holding his tall mitre hat on with one hand', 'holding a big golden goblet high in both hands like a sacred chalice, tipping it to his open mouth, eyes rolled up in rapture'],
+  laurel: ['curled up asleep on her side on the ground, knees tucked up, cheek resting on her folded hands, eyes shut, smiling sweetly', 'doubled over with one hand over her belly and the other slapping her raised knee, eyes squeezed shut, mouth wide open showing little fangs in a wicked cackle', 'tutu blown inside out like an upturned umbrella over her striped leggings, hair streaming, tiara slipping', 'gulping greedily from a big wooden mug held in one hand, the little finger of that hand stuck out daintily, her other hand on her hip'],
+  pilcrow: ['sitting on the ground leaning back with his legs stretched out and boots crossed, arms folded over his chest, hood pulled down low, napping like a hunter with ONE EYE OPEN. Inside the black shadow of the hood: on the left, one BIG wide-open round glowing amber eye with a black pupil; on the right, one shut eye, just a thin curved amber line; below them, a small jagged-toothed snoozing mouth', 'hunched forward, shoulders up, rubbing his hands together in a sinister snicker; inside the black hood the eyes are two narrow amber arcs and the toothy grin is huge', 'cloak flapping wildly, hood STILL UP and still full of black shadow, the two amber eyes huge and round, the toothy mouth a round shout, arrows spilling from his quiver but still touching it', 'sneaking a sip: the brim of a wooden mug, held in both hands, disappears into the black shadow of his hood, amber eyes looking sideways over it'],
+  plumbbob: ['collapsed flat on his belly on the ground, face turned to the side on his folded arm, bottom a little in the air, goggles pushed up on his forehead, eyes shut, mouth open and drooling, the tips of his grey hair burnt black', 'leaning back with both clawed hands raised in front of him, fingers hooked, shrieking with unhinged laughter, mouth enormous', 'loose straps and glass vials flying but still attached, goggles knocked crooked, still GRINNING with delight', 'head tipped back, pouring a round glass beaker of bubbling bright green liquid into his wide-open mouth with one hand, the other hand\'s fingers splayed in excitement'],
+  spooncroft: ['lying curled on his side on the ground, hugging his small lute tightly like a teddy bear, long coat spread over him like a blanket, hair over his face, eyes shut', 'the back of one hand to his forehead and the other arm flung out to the side, head thrown back, eyes shut, in a big theatrical, melodramatic laugh', 'long coat and black hair streaming, one arm flung out like a tragic actor, mouth open in an operatic wail', 'a dramatic toast: one arm flung wide, the other hand tipping a big silver goblet of dark red wine to his lips, eyes shut in sorrow'],
+  rahrah: ['finally crashed: flat on her back on the ground, arms and legs spread out like a starfish, eyes SHUT for once, mouth wide open snoring, two empty wooden mugs lying against her side, touching her', 'bent forward slapping both knees, huge bulging eyes wide open, mouth enormous, cackling madly', 'arms and legs out like a star, mane of orange curls exploding in every direction, huge bulging eyes, mouth open in a thrilled scream', 'pouring TWO wooden mugs into her wide-open mouth at once, one in each hand, huge bulging eyes wide open, brown drops splashing round her lips'],
+  grizzleghast: ['sitting upright on the ground, arms folded inside his wide sleeves, chin sunk into his beard, his tall floppy wizard hat slipped right down over his eyes, mouth open in a snore', 'hunched and wheezing with laughter, one hand holding his side and the other pointing forward mockingly, eyes screwed shut, few crooked teeth showing', 'enormous robes ballooning round him, hat blown straight up but still touching his head, beard blown sideways, eyes huge', 'holding a wooden mug under his long nose with both hands and sniffing it suspiciously, one eyebrow raised, one eye squinting into it'],
+};
+for (const [id, [asleep, laughing, flung, drinking]] of Object.entries(POSES)) {
+  const woman = WOMEN.includes(id);
+  const alone = id === 'laurel';         // she sleeps in her wings, in a picture of its own
+  const clothes = GOBLINS[id]?.[1] || 'He is COMPLETELY BALD, with a smooth round olive-green head, a long nose, big pale eyes, crossed brown leather straps over his bare chest and a ragged brown loincloth. NO knives in any panel.';
+  writeFileSync(`art/prompts/goblin_${id}_poses_2x2.txt`, `Game asset: playable goblin character, animation sheet (category: unit).
+
+The FIRST attached picture shows the character. Keep the identity exactly in every panel: the same face, ears, hair, clothes, colors, proportions with an oversized head, and the same drawing style and linework. ALL skin (face, ears, hands, legs, feet) is clearly leaf GREEN in every panel, never brown, tan, pink or purple. Change ONLY the pose and the expression.
+
+${GRID('there is exactly ONE character in this image, appearing exactly once per panel -- never two, never a duplicate or twin in the same panel. All 4 panels show the SAME character at the SAME drawing scale: the HEAD is the same size in all four panels, even where the body is lying down.')}
+
+${STYLE}
+
+The character: ${clothes.replace(/In ALL FOUR panels he/, 'In all four panels he').replace(/ not even while throwing or cheering,/, '')}${woman ? ' She must read instantly as a WOMAN: soft heart-shaped face, small button nose, long lashes, full lips, defined waist. No wrinkles or warts.' : ''}
+
+Panel by panel (each must be instantly readable at a tiny size, as comical as a classic cartoon):
+- Panel 1 (top-left): FAST ASLEEP, ${asleep}. Cozy and relaxed, seen from the same elevated 3/4 view, low and WIDE in the panel. No "Z" letters.
+- Panel 2 (top-right): LAUGHING hysterically, ${laughing}. On their feet. Hands empty.
+- Panel 3 (bottom-left): BLOWN UP, flying helplessly through the air after an explosion: body tumbling backwards, arms and legs flailing in all directions, both feet far off the ground, a few black soot smudges on skin and clothes, ${flung}. Not hurt, no blood, comical. NO explosion, smoke, fire or debris drawn.
+- Panel 4 (bottom-right): DRINKING, standing, ${drinking}. Anything held is attached to the hands.
+${alone ? '\nShe has NO wings at all in this picture: nothing pink or lilac behind her.\n' : ''}
+Framing: each panel uses an elevated 3/4 top-down strategy-game view, the character turned slightly toward the RIGHT side of the image, centered, with about 12% padding on all sides and the whole body visible. Nothing may touch or cross the panel edge. Nothing floats loose: every object touches the character. Do NOT paint a ground shadow, motion lines or any ground.
+
+${frame(id === 'laurel' ? BLUE : MAGENTA).split('\n\n').slice(1).join('\n\n')}
+`);
+}
+writeFileSync('art/prompts/goblin_laurel_asleep.txt', `Game asset: a playable goblin character fast asleep, ONE single picture (category: unit).
+
+The FIRST attached picture shows the character. Keep the identity exactly: the same face, GREEN skin, ears, hair, tiara, clothes, colors, proportions with an oversized head, and the same drawing style. The SECOND attached picture is one of her two fairy wings.
+
+New pose: FAST ASLEEP, lying on her side on the ground, curled up in a ball with her knees tucked up, her cheek on her folded hands, eyes shut with long lashes, smiling sweetly. Her two pink and lilac fairy wings are folded down over her body like a cozy blanket, tucked right round her: they do NOT stick up or out. Her head, one arm and her bare toes peek out. The whole shape is low and WIDE, about twice as wide as it is tall.
+
+${STYLE.replace(' in every panel', '')}
+
+Framing: an elevated 3/4 top-down strategy-game view. Exactly ONE character, full body visible, large and centered, with about 10% padding on all sides. Nothing may touch the edge of the picture. Do NOT paint a ground shadow or any ground. No "Z" letters.
+
+Background: a single flat, solid, saturated ${BLUE[0]}, completely uniform, with no frames, borders, lines, gradient, shadow or glow. It will be chroma-keyed out, so nothing in the subject itself should be ${BLUE[1]}.
+
+No text, letters, watermark or logo.
+`);
+
+// Drawn again on their own: on the sheet they came out with three legs, or no hat.
+const FLUNG = {
+  gobb: 'a small BALD goblin with crossed brown straps and a ragged brown loincloth, no knives. Eyes crossed, tongue flapping out',
+  mumbleypeg: 'her big dark tricorn hat with its feather is still ON her head, black eye patch over the eye on the right of the image, red coat tails flapping, mouth open in a yell',
+};
+for (const [id, how] of Object.entries(FLUNG)) {
+  writeFileSync(`art/prompts/goblin_${id}_flung.txt`, `Game asset: a playable goblin character blown up by a bomb, ONE single picture (category: unit).
+
+The attached picture shows the character. Keep the identity exactly: the same face, leaf GREEN skin, ears, hair, clothes, colors, proportions with an oversized head, and the same drawing style. Change ONLY the pose and the expression.
+
+New pose: flying helplessly through the air, seen from the FRONT, body tilted back about 40 degrees, head toward the upper left, feet toward the lower right. ${how}.
+ANATOMY, count the limbs: EXACTLY TWO arms, flung out to either side with open hands, and EXACTLY TWO legs, kicking apart, with one foot each. Four limbs in total and no more. A few black soot smudges. Not hurt, no blood, comical.
+
+${STYLE.replace(' in every panel', '')}
+
+Framing: an elevated 3/4 top-down strategy-game view. Exactly ONE character, full body visible, centered, with about 12% padding on all sides. Nothing may touch the edge of the picture. NO explosion, smoke, debris, motion lines, ground or shadow.
+
+Background: a single flat, solid, saturated ${MAGENTA[0]}, completely uniform, with no frames, borders, lines, gradient, shadow or glow. It will be chroma-keyed out, so nothing in the subject itself should be ${MAGENTA[1]}.
+
+No text, letters, watermark or logo.
+`);
+}

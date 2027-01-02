@@ -1,0 +1,21 @@
+Game asset: playable goblin character, animation sheet (category: unit).
+
+The FIRST attached picture shows the character. Keep the identity exactly in every panel: the same face, ears, hair, clothes, colors, proportions with an oversized head, and the same drawing style and linework. ALL skin (face, ears, hands, legs, feet) is clearly leaf GREEN in every panel, never brown, tan, pink or purple. Change ONLY the pose and the expression.
+
+This is a SINGLE image containing a 2x2 grid of 4 equal square panels (2 wide, 2 tall). CRITICAL: there is exactly ONE character in this image, appearing exactly once per panel -- never two, never a duplicate or twin in the same panel. All 4 panels show the SAME character at the SAME drawing scale: the HEAD is the same size in all four panels, even where the body is lying down.
+
+Style: cel-shaded outline style, thick clean black outlines around the silhouette and major interior linework, sharp details, cel-shaded FLAT colors with a limited palette (2-3 hard-edged tonal steps per surface, no soft gradients, no glow, no transparency). Weathered fantasy palette with a few clear accent colors. Single consistent light direction from the upper left in every panel. This asset must stay legible when shrunk to about 80 pixels tall: strong contrast between neighboring color regions, a bold and distinctive silhouette, a small number of simple shapes.
+
+The character: He has long, thick black hair hanging down over one eye, a very long dark charcoal coat that almost reaches the ground, a burgundy waistcoat, and big white lace cuffs and a lace cravat. A small lute is slung across his back, its neck visible over one shoulder.
+
+Panel by panel (each must be instantly readable at a tiny size, as comical as a classic cartoon):
+- Panel 1 (top-left): FAST ASLEEP, lying curled on his side on the ground, hugging his small lute tightly like a teddy bear, long coat spread over him like a blanket, hair over his face, eyes shut. Cozy and relaxed, seen from the same elevated 3/4 view, low and WIDE in the panel. No "Z" letters.
+- Panel 2 (top-right): LAUGHING hysterically, the back of one hand to his forehead and the other arm flung out to the side, head thrown back, eyes shut, in a big theatrical, melodramatic laugh. On their feet. Hands empty.
+- Panel 3 (bottom-left): BLOWN UP, flying helplessly through the air after an explosion: body tumbling backwards, arms and legs flailing in all directions, both feet far off the ground, a few black soot smudges on skin and clothes, long coat and black hair streaming, one arm flung out like a tragic actor, mouth open in an operatic wail. Not hurt, no blood, comical. NO explosion, smoke, fire or debris drawn.
+- Panel 4 (bottom-right): DRINKING, standing, a dramatic toast: one arm flung wide, the other hand tipping a big silver goblet of dark red wine to his lips, eyes shut in sorrow. Anything held is attached to the hands.
+
+Framing: each panel uses an elevated 3/4 top-down strategy-game view, the character turned slightly toward the RIGHT side of the image, centered, with about 12% padding on all sides and the whole body visible. Nothing may touch or cross the panel edge. Nothing floats loose: every object touches the character. Do NOT paint a ground shadow, motion lines or any ground.
+
+Background: a single flat, solid, saturated magenta (#FF00FF) background in every panel, completely uniform, running edge to edge with no frames, boxes, black lines, white margins or gaps between the panels, no gradient, no shadow or glow cast onto it -- this will be chroma-keyed out, so nothing in the subject itself should be magenta, pink, purple or near-magenta.
+
+Do not include any text, letters, watermark, logo, panel numbers, UI elements, or border decoration in the image.

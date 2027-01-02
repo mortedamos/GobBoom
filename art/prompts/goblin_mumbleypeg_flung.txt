@@ -1,0 +1,14 @@
+Game asset: a playable goblin character blown up by a bomb, ONE single picture (category: unit).
+
+The attached picture shows the character. Keep the identity exactly: the same face, leaf GREEN skin, ears, hair, clothes, colors, proportions with an oversized head, and the same drawing style. Change ONLY the pose and the expression.
+
+New pose: flying helplessly through the air, seen from the FRONT, body tilted back about 40 degrees, head toward the upper left, feet toward the lower right. her big dark tricorn hat with its feather is still ON her head, black eye patch over the eye on the right of the image, red coat tails flapping, mouth open in a yell.
+ANATOMY, count the limbs: EXACTLY TWO arms, flung out to either side with open hands, and EXACTLY TWO legs, kicking apart, with one foot each. Four limbs in total and no more. A few black soot smudges. Not hurt, no blood, comical.
+
+Style: cel-shaded outline style, thick clean black outlines around the silhouette and major interior linework, sharp details, cel-shaded FLAT colors with a limited palette (2-3 hard-edged tonal steps per surface, no soft gradients, no glow, no transparency). Weathered fantasy palette with a few clear accent colors. Single consistent light direction from the upper left. This asset must stay legible when shrunk to about 80 pixels tall: strong contrast between neighboring color regions, a bold and distinctive silhouette, a small number of simple shapes.
+
+Framing: an elevated 3/4 top-down strategy-game view. Exactly ONE character, full body visible, centered, with about 12% padding on all sides. Nothing may touch the edge of the picture. NO explosion, smoke, debris, motion lines, ground or shadow.
+
+Background: a single flat, solid, saturated magenta (#FF00FF), completely uniform, with no frames, borders, lines, gradient, shadow or glow. It will be chroma-keyed out, so nothing in the subject itself should be magenta, pink, purple or near-magenta.
+
+No text, letters, watermark or logo.

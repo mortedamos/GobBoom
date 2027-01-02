@@ -158,6 +158,7 @@ export class GoblinView {
     this.throwT = 9;
     this.helloT = 9;
     this.laughT = 9;
+    this.laughs = 1.2;
     this.landT = 9;
     this.sootT = 9;
     this.deadT = null;       // seconds since it went kaput, once it has landed
@@ -253,7 +254,8 @@ export class GoblinView {
   // Here I am!
   hello() { this.helloT = 0; }
   // Doubled up at its own handiwork.
-  laugh() { this.laughT = 0; }
+  // secs: as long as the sound of it.
+  laugh(secs = 1.2) { this.laughT = 0; this.laughs = Math.max(1.2, secs); }
   onThrow() { this.throwT = 0; this.idle = 0; }
   onLanded() { this.landT = 0; }
   onFling(soot = true) { if (soot) this.sootT = 0; }
@@ -290,8 +292,8 @@ export class GoblinView {
       sx = 2 - sy;
       turn = -0.24;
       frame = Math.floor(time * 15 / Math.PI) % 2 ? FRAMES.hop : FRAMES.stand;
-    } else if (this.laughT < 1.2 && !world.dead) {
-      const k = Math.min(1, (1.2 - this.laughT) / 0.2);
+    } else if (this.laughT < this.laughs && !world.dead) {
+      const k = Math.min(1, (this.laughs - this.laughT) / 0.2);
       const ha = Math.abs(Math.sin(this.laughT * 17));
       lift = ha * 0.07 * k;
       sy = 1 - ha * 0.13 * k;

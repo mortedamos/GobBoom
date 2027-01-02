@@ -50,9 +50,10 @@ export class TurnSigns {
     return best?.g || null;
   }
 
+  // Only the gadget under the mouse has one. A finger can't hover, so on touch screens they all do.
   // over: the gadget under the mouse. hide: while a touch player is choosing where to throw.
   update(world, over, finger, hide, time) {
-    const list = hide || !world.myTurn ? [] : world.turnables;
+    const list = hide || !world.myTurn ? [] : finger ? world.turnables : over ? [over] : [];
     this.maps ||= [sign(false), sign(true)];
     list.forEach((g, i) => {
       const s = this.signs[i] ||= new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true }));

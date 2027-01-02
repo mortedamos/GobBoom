@@ -25,7 +25,7 @@ const SCALE = [0, 2, 4, 7, 9];         // a pentatonic scale: chains always soun
 const note = (step) => 220 * 2 ** ((SCALE[step % 5] + 12 * Math.floor(step / 5)) / 12);
 
 export class Sound {
-  constructor() { this.ctx = null; this.muted = false; this.away = false; this.recentBooms = []; this.clips = {}; this.ringing = []; this.pitch = 1; this.song = 'title'; this.songs = {}; }
+  constructor() { this.ctx = null; this.muted = false; this.away = false; this.recentBooms = []; this.clips = {}; this.ringing = []; this.pitch = 1; this.mirth = 0; this.joke = null; this.song = 'title'; this.songs = {}; }
 
   // Fetched ahead, so that the first click doesn't wait on the network.
   warm() { for (const url of [TRACKS.title, ...CLIPS.big]) if (url) fetch(url).then((r) => r.arrayBuffer()).catch(() => {}); }
@@ -188,7 +188,7 @@ export class Sound {
           const n = Math.min(d.length - start, buffer.sampleRate * 0.5);
           let sum = 0;
           for (let i = start; i < start + n; i++) sum += d[i] ** 2;
-          this.clips[kind].push({ buffer, start: start / buffer.sampleRate, level: 0.3 / Math.max(0.05, Math.sqrt(sum / n)) });
+          this.clips[kind].push({ buffer, start: start / buffer.sampleRate, level: kind.startsWith('laugh') ? 1 : 0.3 / Math.max(0.05, Math.sqrt(sum / n)) });      // laughs build up, and are level already
         }).catch((error) => console.warn('No boom:', error.message));
       }
     }
@@ -197,9 +197,11 @@ export class Sound {
   // Plays a recording; false if none has loaded, so the caller can fall back.
   // length: seconds before it fades out.
   // length: seconds before it fades, or 0 for all of it. whole: a busy moment can't cut it short.
-  clip(kind, gain, rate = 1, length = 0, whole = false) {
+  // but: not this one, if there are others.
+  clip(kind, gain, rate = 1, length = 0, whole = false, but = null) {
     if (!this.ctx) return true;
-    const list = this.clips[kind];
+    let list = this.clips[kind];
+    if (but && list?.length > 1) list = list.filter((v) => v.buffer !== but);
     if (!list?.length) return false;
     const c = this.ctx;
     const now = c.currentTime;
@@ -350,13 +352,26 @@ export class Sound {
   kaput() { this.clip('kaput', 0.6, 1.05); [392, 370, 349, 262].forEach((f, i) => this.tone('sawtooth', f, i === 3 ? f * 0.7 : f, 0.12, i === 3 ? 0.9 : 0.24, { delay: 0.5 + i * 0.27, attack: 0.02, echo: true })); }
   clink() { [1900, 2500].forEach((f, i) => this.tone('sine', f, f * 0.98, 0.1, 0.3, { delay: i * 0.05 })); }
   gulp() { for (let i = 0; i < 3; i++) this.tone('sine', 170 + i * 25, 420 + i * 40, 0.3, 0.1, { delay: i * 0.14 }); this.tone('triangle', 660, 990, 0.12, 0.3, { delay: 0.45 }); }
-  // Heh heh heh heh!
-  laugh() {
+  // Goblins with a laugh of their own: laughlaurel_1.mp3 and so on.
+  voiced(who) { return !!CLIPS[`laugh${who}`]; }
+  // Heh heh heh heh! One at a time, and never the same twice running. Returns how long it lasts,
+  // or 0 if somebody is laughing already.
+  laugh(who) {
+    const now = this.ctx?.currentTime ?? 0;
+    if (now < this.mirth) return 0;
+    const voice = this.ctx && this.voiced(who) && this.clip(`laugh${who}`, 1.1, 1, 0, true, this.joke);
+    if (voice) {
+      this.joke = voice.src.buffer;
+      const secs = this.joke.duration / voice.src.playbackRate.value;
+      this.mirth = now + secs + 0.5;
+      return secs;
+    }
     for (let i = 0; i < 6; i++) {
       const f = 520 - i * 32 + (i % 2) * 40;
       this.tone('sawtooth', f * 1.25, f * 0.8, 0.13, 0.11, { delay: i * 0.17, attack: 0.01 });
       this.hiss('bandpass', 1500, 1100, 0.1, 0.09, { delay: i * 0.17, q: 3 });
     }
+    return 1.2;
   }
   // Somebody else's bombs, a few rooms away: all rumble, and then bits falling down.
   // Tiny goblins, one after another.

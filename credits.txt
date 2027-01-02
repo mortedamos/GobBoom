@@ -27,6 +27,8 @@ https://suno.com/@abstractchord957
 
 The character art was made with Google Gemini, some of it for Kingdom Marches, another game by Shawn Nicolen.
 
+The goblins' laughs were made with Google Gemini.
+
 The game's code was written with the help of an AI assistant (Claude, by Anthropic), directed by the project owner.
 
 ---

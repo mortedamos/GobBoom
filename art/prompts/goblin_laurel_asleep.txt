@@ -1,0 +1,13 @@
+Game asset: a playable goblin character fast asleep, ONE single picture (category: unit).
+
+The FIRST attached picture shows the character. Keep the identity exactly: the same face, GREEN skin, ears, hair, tiara, clothes, colors, proportions with an oversized head, and the same drawing style. The SECOND attached picture is one of her two fairy wings.
+
+New pose: FAST ASLEEP, lying on her side on the ground, curled up in a ball with her knees tucked up, her cheek on her folded hands, eyes shut with long lashes, smiling sweetly. Her two pink and lilac fairy wings are folded down over her body like a cozy blanket, tucked right round her: they do NOT stick up or out. Her head, one arm and her bare toes peek out. The whole shape is low and WIDE, about twice as wide as it is tall.
+
+Style: cel-shaded outline style, thick clean black outlines around the silhouette and major interior linework, sharp details, cel-shaded FLAT colors with a limited palette (2-3 hard-edged tonal steps per surface, no soft gradients, no glow, no transparency). Weathered fantasy palette with a few clear accent colors. Single consistent light direction from the upper left. This asset must stay legible when shrunk to about 80 pixels tall: strong contrast between neighboring color regions, a bold and distinctive silhouette, a small number of simple shapes.
+
+Framing: an elevated 3/4 top-down strategy-game view. Exactly ONE character, full body visible, large and centered, with about 10% padding on all sides. Nothing may touch the edge of the picture. Do NOT paint a ground shadow or any ground. No "Z" letters.
+
+Background: a single flat, solid, saturated pure blue (#0000FF), completely uniform, with no frames, borders, lines, gradient, shadow or glow. It will be chroma-keyed out, so nothing in the subject itself should be blue or near-blue (pinks and purples are fine).
+
+No text, letters, watermark or logo.
